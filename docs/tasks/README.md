@@ -22,7 +22,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T11](T11.md) | C Finale | Testmodus für Quality Control | T08, T09 | **fertig** |
 | [T12](T12.md) | C Finale | Sound und Hinweiston der Tells | T07 | **fertig** |
 | [T13](T13.md) | C Finale | Isometrische Ansicht: alle neuen Dinge auch dort | T09 | **fertig** |
-| [T20](T20.md) | D ROOT ACCESS (Mehrspieler) | [Architect zuerst] Mehrspieler: Server entscheidet, Verbindung, Lobby (T20a fertig, T20b bis T20d offen) | T01 bis T14 | in Arbeit |
+| [T20](T20.md) | D ROOT ACCESS (Mehrspieler) | [Architect zuerst] Mehrspieler: Server entscheidet, Verbindung, Lobby (T20a und T20b fertig, T20c und T20d offen) | T01 bis T14 | in Arbeit |
 | [T21](T21.md) | D ROOT ACCESS (Mehrspieler) | Terminals und SI-Netz: Hacken, Körper bleibt stehen | T20 | offen |
 | [T22](T22.md) | D ROOT ACCESS (Mehrspieler) | Scanner und Schleusen-Abstimmung | T20 | offen |
 | [T23](T23.md) | D ROOT ACCESS (Mehrspieler) | PvE-Director und Items (Dual-Use) | T20 | offen |
