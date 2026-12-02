@@ -285,7 +285,11 @@ export class RoundGame {
       else if (ev.type === 'pickup') this.say(`${WEAPON_LABELS[ev.weapon]} aufgenommen – Q wechselt die Waffe`);
       else if (ev.type === 'switch') this.say(`Waffe: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} erledigt`);
-      else if (ev.type === 'cleared') this.say(`Raum gesäubert · +${ev.heal} Gesundheit · der Ausgang ist offen`);
+      else if (ev.type === 'cleared') this.say(this.state.exitOpen ? `Raum gesäubert · +${ev.heal} Gesundheit · der Ausgang ist offen` : `Raum gesäubert · +${ev.heal} Gesundheit · aber der Ausgang bleibt zu – hier stimmt etwas nicht`);
+      else if (ev.type === 'exit-opened') this.say('Der Ausgang öffnet sich');
+      else if (ev.type === 'exit-locked') this.say('Der Ausgang ist verriegelt');
+      else if (ev.type === 'exit-unlocked') this.say('Der Ausgang ist wieder offen');
+      else if (ev.type === 'back-shot') this.say(`Rückenschuss! −${ev.damage} Gesundheit`);
       else if (ev.type === 'tell') this.say(`Warnung: ${TELL_TEXT[ev.sabotage] ?? ev.sabotage}`);
       else if (ev.type === 'jammed') this.say('Deine Waffe ist blockiert – 1 Minigame · 2 Warten · 3 Tastenspam (Leertaste)');
       else if (ev.type === 'repaired') this.say('Waffe repariert');

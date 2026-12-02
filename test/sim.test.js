@@ -5,7 +5,7 @@ import { botPlayer, idleController, scriptedController } from '../shared/control
 import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
-import { DT, PLAYER_ID, createRound, eligibleSabotages, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
+import { DT, PLAYER_ID, createRound, eligibleSabotages, exitHeldByImpostor, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
 import { REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
@@ -678,4 +678,91 @@ test('the next sabotage waits for the gap after the repair', () => {
   const endedAt = s.sabotage.lastEndTime;
   assert.ok(endedAt >= jamSecond + REPAIR.wait.waitSeconds - 0.1);
   assert.equal(s.sabotage.active, null);
+});
+
+// --- T07: exit lock, back shot and the closed exit to the final room ------------------------
+
+/** A quiet round in which only `only` may be used; steps until its tell begins. */
+function onlySabotage(only, { roomNumber = 3, seed = 'only' } = {}) {
+  const s = quiet({ seed, roomNumber });
+  for (const id of Object.keys(SABOTAGE)) if (id !== only) s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  for (let i = 0; i < 60 * 60 && s.sabotage.active?.id !== only; i++) step(s, {});
+  assert.equal(s.sabotage.active?.id, only, `${only} begins`);
+  return s;
+}
+
+test('exit-lock: the open exit closes for 8 seconds after the tell and cannot be passed', () => {
+  const s = quiet({ seed: 'lock', roomNumber: 3 });
+  for (const id of Object.keys(SABOTAGE)) if (id !== 'exit-lock') s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  step(s, {});
+  assert.equal(s.exitOpen, true, 'the cleared room has an open exit');
+  for (let i = 0; i < 60 * 60 && !s.exitLocked; i++) step(s, {});
+  assert.equal(s.exitLocked, true);
+  assert.equal(s.exitOpen, false);
+  // Standing on the exit does not take the player on while it is locked.
+  s.room.tiles.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && !s.__t && (s.__t = { x: x + 0.5, y: y + 0.5 })));
+  s.player.x = s.__t.x; s.player.y = s.__t.y;
+  const room = s.roomNumber;
+  run(s, {}, 60 * 4);
+  assert.equal(s.roomNumber, room);
+  const lockedFor = (() => { let n = 0; while (s.exitLocked && n < 60 * 20) { step(s, {}); n++; } return n; })();
+  assert.equal(s.exitOpen, true, 'the exit opens again');
+  assert.ok(lockedFor < 60 * 5, 'the rest of the 8 seconds');
+});
+
+test('exit-lock is not used while the exit is closed', () => {
+  const s = createRound({ roomsData, seed: 'closed-exit', roomNumber: 3 });
+  s.time = 100;
+  assert.equal(s.exitOpen, false);
+  assert.ok(!eligibleSabotages(s).includes('exit-lock'));
+});
+
+test('back-shot: the tell lasts 1.5 seconds, then one shot takes 15 health points', () => {
+  const s = onlySabotage('back-shot');
+  const hp = s.player.hp;
+  const tellSteps = Math.round(SABOTAGE['back-shot'].tellSeconds * 60);
+  run(s, {}, tellSteps - 3);
+  assert.equal(s.player.hp, hp, 'no damage during the tell');
+  assert.equal(s.sabotage.active?.id, 'back-shot');
+  run(s, {}, 6);
+  assert.equal(s.player.hp, hp - 15);
+  assert.equal(s.sabotage.active, null);
+  run(s, {}, 60 * 5);
+  assert.equal(s.player.hp, hp - 15, 'one shot only');
+});
+
+test('FRIENDLY-RISK: the exit to the final room stays closed until the Impostor has started two sabotages', () => {
+  const s = quiet({ seed: 'risk', roomNumber: 4 });
+  step(s, {});
+  assert.equal(s.cleared, true);
+  assert.equal(s.exitOpen, false, 'cleared, but held closed');
+  assert.equal(exitHeldByImpostor(s), true);
+  let openedAt = null;
+  for (let i = 0; i < 60 * 120 && openedAt === null; i++) {
+    step(s, {});
+    if (s.exitOpen) openedAt = s.sabotage.started;
+  }
+  assert.equal(openedAt, TUNING.minSabotagesBeforeFinal);
+  assert.ok(s.time >= TUNING.firstSabotageSecond);
+});
+
+test('FRIENDLY-RISK does not apply to other rooms or without an Impostor', () => {
+  const a = quiet({ seed: 'free', roomNumber: 3 });
+  step(a, {});
+  assert.equal(a.exitOpen, true);
+  const b = quiet({ seed: 'free2', roomNumber: 4 });
+  b.allies = b.allies.filter((x) => x.id !== b.impostorId); // the Impostor is gone
+  step(b, {});
+  assert.equal(b.exitOpen, true);
+});
+
+test('a jam and an exit lock never run at the same time', () => {
+  const s = quiet({ seed: 'serial', roomNumber: 3 });
+  let both = 0;
+  for (let i = 0; i < 60 * 300; i++) {
+    step(s, hold({ repairWay: 'wait' }));
+    if (s.player.jam && s.exitLocked) both += 1;
+  }
+  assert.equal(both, 0);
+  assert.ok(s.sabotage.started >= 3);
 });

@@ -11,7 +11,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
-import { ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
+import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -62,6 +62,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     roomNumber,
     room: null,
     exitOpen: false,
+    exitLocked: false, // closed again by the exit-lock sabotage
     cleared: false,
     roomsCleared: 0,
     phase: 'playing', // playing | cleared (single room) | won | lost
@@ -333,6 +334,7 @@ function repairStep(state, input) {
 }
 
 EFFECTS['weapon-jam'] = {
+  applicable: (state) => !state.player.jam,
   begin(state) {
     state.player.jam = newJam();
     state.events.push({ type: 'jammed' });
@@ -341,6 +343,36 @@ EFFECTS['weapon-jam'] = {
     state.player.jam = null; // also when the Impostor is destroyed (T08)
   },
 };
+
+// --- Exit lock, back shot and the closed exit to the final room (FRIENDLY-RISK) ---
+
+EFFECTS['exit-lock'] = {
+  applicable: (state) => state.exitOpen && !state.exitLocked && state.roomNumber < FINAL_ROOM,
+  begin(state) {
+    state.exitLocked = true;
+    state.exitOpen = false; // the open exit closes and cannot be passed for the effect time
+    state.events.push({ type: 'exit-locked' });
+  },
+  end(state) {
+    state.exitLocked = false;
+    if (state.cleared && !exitHeldByImpostor(state)) state.exitOpen = true;
+    state.events.push({ type: 'exit-unlocked' });
+  },
+};
+
+EFFECTS['back-shot'] = {
+  begin(state) {
+    const imp = state.allies.find((a) => a.id === state.impostorId);
+    damagePlayer(state, BACK_SHOT_DAMAGE, imp?.x ?? state.player.x, imp?.y ?? state.player.y);
+    state.events.push({ type: 'back-shot', damage: BACK_SHOT_DAMAGE });
+  },
+};
+
+/** The exit to the final room stays closed while the Impostor lives and has started too few sabotages. */
+export function exitHeldByImpostor(state) {
+  const imp = state.allies.find((a) => a.id === state.impostorId);
+  return state.roomNumber === FINAL_ROOM - 1 && Boolean(imp) && state.sabotage.started < TUNING.minSabotagesBeforeFinal;
+}
 
 /** An Ally acts through its controller like every actor: it moves, aims and shoots (ALLIES). */
 function actAlly(state, ally, input) {
@@ -483,7 +515,8 @@ export function eligibleSabotages(state) {
         def.firstRoom <= state.roomNumber &&
         (!def.finalRoomOnly || state.roomNumber === FINAL_ROOM) &&
         used.count < def.maxPerRound &&
-        state.time - used.endTime >= def.cooldownSeconds
+        state.time - used.endTime >= def.cooldownSeconds &&
+        (EFFECTS[id]?.applicable?.(state) ?? true)
       );
     })
     .map(([id]) => id);
@@ -525,6 +558,10 @@ function impostorStep(state) {
     if (state.glitch[id] <= 0) delete state.glitch[id];
   }
   const imp = state.allies.find((a) => a.id === state.impostorId);
+  if (state.cleared && !state.exitOpen && !state.exitLocked && !exitHeldByImpostor(state) && state.phase === 'playing') {
+    state.exitOpen = true;
+    state.events.push({ type: 'exit-opened' });
+  }
   if (!imp || state.outcome) return;
 
   const act = sab.active;
@@ -582,7 +619,7 @@ function settle(state) {
   // The final room is cleared by destroying the Server (docs/tasks/T09), not by its enemies.
   if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared && state.roomNumber !== FINAL_ROOM) {
     state.cleared = true;
-    state.exitOpen = true;
+    state.exitOpen = !state.exitLocked && !exitHeldByImpostor(state);
     state.roomsCleared += 1;
     if (state.singleRoom) finish(state, 'win', 'roomCleared');
     p.hp = Math.min(TUNING.playerMaxHealth, p.hp + TUNING.roomClearHeal);

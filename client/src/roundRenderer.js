@@ -210,6 +210,7 @@ export class RoundRenderer {
     // Outlines behind blocks: nobody is hidden by the view (WALL-CUTAWAY).
     if (this.view === 'iso') for (const a of actors) this.outline(a);
 
+    this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
     if (fx.aimLine !== false) this.aimLine(state);
     if (fx.hurt > 0) {
@@ -306,6 +307,7 @@ export class RoundRenderer {
       const [x, y] = this.pt(a.x, a.y);
       this.healthBar(x, y - T * 0.62, TUNING.allyMaxHealth, a.hp, '#e8c24a', T * 0.7);
     }
+    this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
     this.flatCrosshair(state);
     if (fx.hurt > 0) {
@@ -374,6 +376,26 @@ export class RoundRenderer {
     ctx.moveTo(x, y - 10);
     ctx.lineTo(x, y + 10);
     ctx.stroke();
+  }
+
+  /** The red aim line of a back shot during its tell: from the Impostor to the player (threats are red). */
+  backShotLine(state) {
+    const act = state.sabotage?.active;
+    if (!act || act.id !== 'back-shot' || act.phase !== 'tell') return;
+    const imp = state.allies.find((a) => a.id === state.impostorId);
+    if (!imp) return;
+    const { ctx } = this;
+    const lift = this.view === 'iso' ? 8 : 0;
+    const [x0, y0] = this.pt(imp.x, imp.y, lift);
+    const [x1, y1] = this.pt(state.player.x, state.player.y, lift);
+    ctx.strokeStyle = Math.floor(performance.now() / 120) % 2 ? '#ff5c5c' : '#ffb1b1';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   depth(x, y) {
