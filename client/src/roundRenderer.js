@@ -3,6 +3,7 @@
 // switching the view keeps position, health and weapons.
 
 import { PROJECTIONS } from '/shared/projection.js';
+import { assets } from './assets.js';
 import { ENEMIES } from '/shared/tuning.js';
 import { ENEMY_RADIUS, PLAYER_RADIUS, heldWeapon } from '/shared/sim.js';
 import { TILE_CHARS } from '/shared/room.js';
@@ -231,9 +232,12 @@ export class RoundRenderer {
         if (c === TILE_CHARS.WALL) continue;
         const fill =
           c === TILE_CHARS.EXIT ? (state.exitOpen ? F.exitOpen : F.exitClosed) : c === TILE_CHARS.ENTRANCE ? F.entrance : F.floor;
-        rect(tx, ty, 1, 1, fill);
-        rect(tx, ty, 1, 0.03, F.grid);
-        rect(tx, ty, 0.03, 1, F.grid);
+        const tex = c === TILE_CHARS.EXIT ? (state.exitOpen ? 'door-exit-open' : 'door-exit-closed') : c === TILE_CHARS.ENTRANCE ? 'door-entrance' : 'floor';
+        if (!this.tileTexture(tex, tx, ty)) {
+          rect(tx, ty, 1, 1, fill);
+          rect(tx, ty, 1, 0.03, F.grid);
+          rect(tx, ty, 0.03, 1, F.grid);
+        }
       }
     }
 
@@ -241,6 +245,7 @@ export class RoundRenderer {
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
         if (room.tiles[ty][tx] !== TILE_CHARS.WALL) continue;
+        if (this.tileTexture(ty === 0 ? 'wall-back' : 'wall-side', tx, ty)) continue;
         if (ty === 0) {
           rect(tx, ty, 1, 1, F.wallDark);
           rect(tx, ty, 1, 0.08, F.wallEdge);
@@ -272,6 +277,7 @@ export class RoundRenderer {
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
         if (room.tiles[ty][tx] !== TILE_CHARS.COVER) continue;
+        if (this.tileTexture('desk', tx, ty)) continue;
         rect(tx, ty, 1, 0.78, F.deskTop);
         rect(tx, ty + 0.78, 1, 0.22, F.deskFace);
         rect(tx, ty, 1, 0.05, F.deskEdge);
@@ -293,6 +299,12 @@ export class RoundRenderer {
     }
   }
 
+  /** Draws the texture of a tile of the flat view, if the texture team delivered one. */
+  tileTexture(key, tx, ty) {
+    const [x, y] = this.pt(tx, ty);
+    return assets.draw(this.ctx, key, 'flat', x, y, this.zoom);
+  }
+
   flatActor(a, fx) {
     const { ctx } = this;
     const T = 32 * this.zoom;
@@ -305,6 +317,8 @@ export class RoundRenderer {
     ctx.beginPath();
     ctx.ellipse(x, y + T * 0.2, T * (kind === 'slide-bot' ? 0.6 : 0.46), T * 0.26, 0, 0, Math.PI * 2);
     ctx.stroke();
+    const textured = assets.draw(ctx, isPlayer ? 'player' : kind, 'flat', x, y, this.zoom, performance.now() / 1000);
+    if (textured) return this.flatMuzzle(a, x, y, 2);
     const sprite = SPRITES[kind];
     const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
     const px = Math.max(2, Math.round((T * size) / 8));
@@ -317,13 +331,17 @@ export class RoundRenderer {
         ctx.fillRect(Math.round(x + (rx - 4) * px), Math.round(y + (ry - 5) * px), px, px);
       });
     });
-    if (isPlayer) {
-      // The muzzle shows where the avatar aims.
-      const [ax, ay] = this.pt(a.aimX, a.aimY);
-      const len = Math.hypot(ax - x, ay - y) || 1;
-      ctx.fillStyle = '#ffe08a';
-      ctx.fillRect(Math.round(x + ((ax - x) / len) * T * 0.5) - px / 2, Math.round(y + ((ay - y) / len) * T * 0.5) - px / 2, px, px);
-    }
+    this.flatMuzzle(a, x, y, px);
+  }
+
+  /** The muzzle shows where the avatar aims. */
+  flatMuzzle(a, x, y, px) {
+    if (a.id !== 'player') return;
+    const T = 32 * this.zoom;
+    const [ax, ay] = this.pt(a.aimX, a.aimY);
+    const len = Math.hypot(ax - x, ay - y) || 1;
+    this.ctx.fillStyle = '#ffe08a';
+    this.ctx.fillRect(Math.round(x + ((ax - x) / len) * T * 0.5) - px / 2, Math.round(y + ((ay - y) / len) * T * 0.5) - px / 2, px, px);
   }
 
   flatCrosshair(state) {
@@ -367,6 +385,8 @@ export class RoundRenderer {
   chest(c) {
     const { ctx } = this;
     const [x, y] = this.pt(c.x, c.y);
+    const [tx, ty] = this.view === 'flat' ? this.pt(Math.floor(c.x), Math.floor(c.y)) : [x, y];
+    if (assets.draw(ctx, 'chest', this.view, tx, ty, this.zoom)) return;
     const r = 0.38 * this.proj.toScreen(1, 0).sx * this.zoom * (this.view === 'iso' ? 0.7 : 1);
     ctx.fillStyle = C.chest;
     ctx.fillRect(x - r, y - r * 0.8, r * 2, r * 1.4);

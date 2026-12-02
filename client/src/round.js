@@ -7,6 +7,7 @@ import { placeholderEnemies } from '/shared/controllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
 import { DT, PLAYER_ID, createRound, step } from '/shared/sim.js';
 import { ENEMY_LABELS, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
+import { assets } from './assets.js';
 import { RoundRenderer } from './roundRenderer.js';
 
 const VIEW_KEY = 'tenure.roundView'; // separate from the level viewer's choice
@@ -98,6 +99,7 @@ export class RoundGame {
 
   async load() {
     this.roomsData ??= await (await fetch('/rooms.json')).json();
+    if (!assets.loaded) await assets.load();
   }
 
   async start() {
