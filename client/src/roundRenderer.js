@@ -220,7 +220,7 @@ export class RoundRenderer {
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
         if (room.tiles[ty][tx] !== TILE_CHARS.COVER) continue;
-        if (this.tileTexture('desk', tx, ty)) continue;
+        if (this.tileTexture(assets.has(`cover-${room.number}`, 'flat') ? `cover-${room.number}` : 'desk', tx, ty)) continue;
         rect(tx, ty, 1, 0.78, F.deskTop);
         rect(tx, ty + 0.78, 1, 0.22, F.deskFace);
         rect(tx, ty, 1, 0.05, F.deskEdge);
@@ -231,6 +231,7 @@ export class RoundRenderer {
     for (const c of state.chests.filter((x) => !x.taken)) this.chest(c);
     const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
     for (const a of order) this.flatActor(a, fx);
+    for (const entry of fx.logout ?? []) this.logoutFigure(entry);
     for (const e of state.enemies) {
       const [x, y] = this.pt(e.x, e.y);
       this.healthBar(x, y - T * 0.62, ENEMIES[e.type].health, e.hp, C.hpEnemy, T * 0.8);
@@ -277,6 +278,58 @@ export class RoundRenderer {
     return assets.draw(this.ctx, key, 'flat', x, y, this.zoom);
   }
 
+  /**
+   * The texture of an Actor for what it does: `<key>-shoot` while it attacks, `<key>-walk` while it moves,
+   * else `<key>`. A missing strip falls back to the next one (task T18). The view keeps its own memory of
+   * positions; it never writes into the state of the round.
+   */
+  stateKey(a, base) {
+    this.track ??= new Map();
+    const now = performance.now();
+    const prev = this.track.get(a.id);
+    const moved = prev ? Math.hypot(a.x - prev.x, a.y - prev.y) > 0.002 : false;
+    const walkUntil = moved ? now + 120 : (prev?.walkUntil ?? 0);
+    this.track.set(a.id, { x: a.x, y: a.y, walkUntil });
+    const period = a.id === 'player' ? 0.25 : a.type ? (ENEMIES[a.type]?.attackSeconds ?? 1) : 0.5;
+    const shooting = typeof a.cooldown === 'number' && a.cooldown > period - 0.2 && a.cooldown <= period + 1e-6 && (a.id === 'player' || a.type === 'drone');
+    if (shooting && assets.has(`${base}-shoot`, 'flat')) return `${base}-shoot`;
+    if (now < walkUntil && assets.has(`${base}-walk`, 'flat')) return `${base}-walk`;
+    return base;
+  }
+
+  /**
+   * LOG-OUT: a defeated person dissolves into warm pixels instead of dropping dead. The strip `<key>-logout`
+   * is used when delivered; otherwise the figure fades while amber pixels rise. No death pose, no blood.
+   */
+  logoutFigure(entry) {
+    const { ctx } = this;
+    const T = 32 * this.zoom;
+    const [x, y] = this.pt(entry.x, entry.y);
+    const k = Math.max(0, entry.left / entry.seconds); // 1 at the start, 0 at the end
+    const sprite = SPRITES.ally;
+    const px = Math.max(2, Math.round((T * 0.86) / 8));
+    const strip = `${entry.key}-logout`;
+    if (assets.has(strip, 'flat')) {
+      assets.draw(ctx, strip, 'flat', x, y, this.zoom, (1 - k) * entry.seconds);
+      return;
+    }
+    ctx.globalAlpha = k;
+    sprite.rows.forEach((row, ry) => [...row].forEach((ch, rx) => {
+      if (ch === '.') return;
+      ctx.fillStyle = sprite.colors[ch];
+      ctx.fillRect(Math.round(x + (rx - 4) * px), Math.round(y + (ry - 5) * px - (1 - k) * T * 0.3), px, px);
+    }));
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#e0a64a';
+    for (let i = 0; i < 14; i++) {
+      const a = (i * 2.4 + entry.x * 7) % (Math.PI * 2);
+      const r = (1 - k) * T * 0.6;
+      ctx.globalAlpha = k;
+      ctx.fillRect(Math.round(x + Math.cos(a) * r * 0.7), Math.round(y - (1 - k) * T * 0.9 + Math.sin(a) * r * 0.3), px, px);
+    }
+    ctx.globalAlpha = 1;
+  }
+
   flatActor(a, fx) {
     const { ctx } = this;
     const T = 32 * this.zoom;
@@ -296,7 +349,8 @@ export class RoundRenderer {
     const phase = Math.floor(performance.now() / 70);
     // Each Ally may have its own texture (ALLY-LOOK): ally-1 for a1, and so on, else the shared "ally".
     const own = kind === 'ally' ? `ally-${String(a.id).replace(/\D/g, '')}` : kind;
-    const key = assets.has(own, 'flat') ? own : kind;
+    const base = assets.has(own, 'flat') ? own : kind;
+    const key = this.stateKey(a, base);
     if (this.texturedActor(key, x, y, { white: flash || hurt, glitching, phase })) return this.flatMuzzle(a, x, y, 2);
     const sprite = SPRITES[kind];
     const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
@@ -418,6 +472,9 @@ export class RoundRenderer {
   shot(s) {
     const { ctx } = this;
     const [x, y] = this.pt(s.x, s.y);
+    // The shots of the player and of the Allies are ink rounds, the others are red (threats).
+    const key = s.owner === 'player' || s.owner === 'ally' || /^a\d$/.test(s.owner) ? 'shot-player' : 'shot-enemy';
+    if (assets.draw(ctx, key, 'flat', x, y, this.zoom, performance.now() / 1000)) return;
     ctx.fillStyle = s.owner === 'player' ? C.shotPlayer : C.shotEnemy;
     const r = Math.max(2, 3 * this.zoom);
     ctx.fillRect(x - r, y - r, r * 2, r * 2);

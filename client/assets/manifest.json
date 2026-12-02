@@ -552,6 +552,760 @@
           0.8
         ]
       }
+    },
+    "player-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "player: walking cycle. Falls back to the plain 'player' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "player-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "player: shooting or attacking. Falls back to the plain 'player' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "player-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "player: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'player' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-1-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-1: walking cycle. Falls back to the plain 'ally-1' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-1-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-1: shooting or attacking. Falls back to the plain 'ally-1' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-1-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-1: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'ally-1' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-2-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-2: walking cycle. Falls back to the plain 'ally-2' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-2-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-2: shooting or attacking. Falls back to the plain 'ally-2' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-2-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-2: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'ally-2' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-3-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-3: walking cycle. Falls back to the plain 'ally-3' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-3-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-3: shooting or attacking. Falls back to the plain 'ally-3' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-3-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "ally-3: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'ally-3' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "grunt-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "grunt: walking cycle. Falls back to the plain 'grunt' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.72
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "grunt-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "grunt: shooting or attacking. Falls back to the plain 'grunt' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.72
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "grunt-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "grunt: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'grunt' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.72
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "drone-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "drone: walking cycle. Falls back to the plain 'drone' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 4,
+        "fps": 6,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "drone-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "drone: shooting or attacking. Falls back to the plain 'drone' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 4,
+        "fps": 6,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "drone-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "drone: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'drone' texture.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 4,
+        "fps": 6,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "slide-bot-walk": {
+      "file": null,
+      "kind": "figure",
+      "description": "slide-bot: walking cycle. Falls back to the plain 'slide-bot' texture.",
+      "flat": {
+        "frame": [
+          48,
+          48
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.67
+        ]
+      },
+      "iso": {
+        "frame": [
+          48,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "slide-bot-shoot": {
+      "file": null,
+      "kind": "figure",
+      "description": "slide-bot: shooting or attacking. Falls back to the plain 'slide-bot' texture.",
+      "flat": {
+        "frame": [
+          48,
+          48
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.67
+        ]
+      },
+      "iso": {
+        "frame": [
+          48,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "slide-bot-logout": {
+      "file": null,
+      "kind": "figure",
+      "description": "slide-bot: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'slide-bot' texture.",
+      "flat": {
+        "frame": [
+          48,
+          48
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.67
+        ]
+      },
+      "iso": {
+        "frame": [
+          48,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "cover-1": {
+      "file": null,
+      "kind": "tile",
+      "description": "Cover look of room 1 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "cover-2": {
+      "file": null,
+      "kind": "tile",
+      "description": "Cover look of room 2 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "cover-3": {
+      "file": null,
+      "kind": "tile",
+      "description": "Cover look of room 3 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "cover-4": {
+      "file": null,
+      "kind": "tile",
+      "description": "Cover look of room 4 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "cover-5": {
+      "file": null,
+      "kind": "tile",
+      "description": "Cover look of room 5 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
     }
   }
 }

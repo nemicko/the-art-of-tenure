@@ -377,6 +377,8 @@ export class RoundGame {
     this.fx.hurt = Math.max(0, this.fx.hurt - dt);
     this.toast.left = Math.max(0, this.toast.left - dt);
     this.fx.glitch = this.state.glitch;
+    for (const entry of this.fx.logout ?? []) entry.left -= dt;
+    this.fx.logout = (this.fx.logout ?? []).filter((e) => e.left > 0);
     this.fx.accuse = this.accuse && this.state.sabotage.started >= 1;
     this.renderer.draw(this.state, this.fx);
     this.renderHud();
@@ -402,9 +404,14 @@ export class RoundGame {
       else if (ev.type === 'back-shot') this.say(`Back shot! −${ev.damage} health`);
       else if (ev.type === 'server-hit') this.fx.flash.server = 0.1;
       else if (ev.type === 'server-calls-drones') this.say('Server: To support you, two colleagues from the chatbot department have been called in.');
-      else if (ev.type === 'exposed') this.say('The Impostor is exposed! Its sabotages are over.');
-      else if (ev.type === 'wrong-accusation') this.say(`Wrongly accused! −${ev.damage} health, +${ev.seconds} s on the round time`);
-      else if (ev.type === 'sabotage-cancelled') this.say('Sabotage interrupted – the tell still counts');
+      else if (ev.type === 'exposed') {
+        this.say('The Impostor is exposed! Its sabotages are over.');
+        this.logOut(ev);
+      }
+      else if (ev.type === 'wrong-accusation') {
+        this.logOut(ev);
+        this.say(`Wrongly accused! −${ev.damage} health, +${ev.seconds} s on the round time`);
+      } else if (ev.type === 'sabotage-cancelled') this.say('Sabotage interrupted – the tell still counts');
       else if (ev.type === 'tell') this.say(`Warning: ${TELL_TEXT[ev.sabotage] ?? ev.sabotage}`);
       else if (ev.type === 'jammed') this.say('Your weapon is jammed – 1 minigame · 2 wait · 3 mash (Space)');
       else if (ev.type === 'repaired') this.say('Weapon repaired');
@@ -416,6 +423,16 @@ export class RoundGame {
       }
     }
     if (this.state.outcome && $('round-overlay').hidden) this.showOutcome();
+  }
+
+  /** LOG-OUT: the person dissolves and "<name> left the game" appears in amber at the bottom left. */
+  logOut(ev) {
+    if (ev.x === undefined) return;
+    this.fx.logout = [...(this.fx.logout ?? []), { key: `ally-${String(ev.ally).replace(/\D/g, '')}`, x: ev.x, y: ev.y, left: 0.7, seconds: 0.7 }];
+    const li = document.createElement('li');
+    li.textContent = `Colleague ${String(ev.ally).replace(/\D/g, '')} left the game`;
+    $('logout-feed').append(li);
+    setTimeout(() => li.remove(), 5000);
   }
 
   say(text) {

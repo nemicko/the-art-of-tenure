@@ -630,12 +630,12 @@ function hitAlly(state, ally, shot) {
   if (ally.hp > 0) return; // a Hit that does not destroy an Ally has no other consequence
   state.allies = state.allies.filter((a) => a.id !== ally.id);
   delete state.glitch[ally.id];
-  if (isImpostor) exposeImpostor(state);
+  if (isImpostor) exposeImpostor(state, ally);
   else {
     state.genuineAlliesDestroyed += 1;
     state.penaltySeconds += TUNING.wrongAccusationSeconds;
     damagePlayer(state, TUNING.wrongAccusationDamage, ally.x, ally.y);
-    state.events.push({ type: 'wrong-accusation', ally: ally.id, damage: TUNING.wrongAccusationDamage, seconds: TUNING.wrongAccusationSeconds });
+    state.events.push({ type: 'wrong-accusation', ally: ally.id, x: ally.x, y: ally.y, damage: TUNING.wrongAccusationDamage, seconds: TUNING.wrongAccusationSeconds });
   }
 }
 
@@ -652,7 +652,7 @@ function cancelTell(state) {
 }
 
 /** Destroying the Impostor ends its sabotages and is announced (IMPOSTOR-EXPOSE). */
-function exposeImpostor(state) {
+function exposeImpostor(state, ally) {
   const sab = state.sabotage;
   if (sab.active) {
     const entry = logEntry(state, sab.active.id);
@@ -664,7 +664,7 @@ function exposeImpostor(state) {
   }
   state.player.jam = null;
   state.impostorExposed = true;
-  state.events.push({ type: 'exposed', ally: state.impostorId });
+  state.events.push({ type: 'exposed', ally: state.impostorId, x: ally.x, y: ally.y });
 }
 
 function damagePlayer(state, damage, x, y) {
