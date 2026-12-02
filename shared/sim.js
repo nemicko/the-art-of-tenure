@@ -11,7 +11,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
-import { ENEMIES, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS } from './tuning.js';
+import { ENEMIES, FINAL_ROOM, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -72,6 +72,9 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       cooldown: 0,
     },
     chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
+    glitch: {}, // Ally id -> seconds left of a glitch; a tell and a false tell look the same
+    sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds },
     allies: ALLY_IDS.map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
     enemies: [],
     chests: [],
@@ -80,6 +83,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     nextEnemyId: 1,
     events: [],
   };
+  state.impostorId = rng.pick(ALLY_IDS);
   enterRoom(state, roomNumber, { variant, mirror, enemies });
   return state;
 }
@@ -219,6 +223,7 @@ export function step(state, controllers = {}) {
   moveShots(state);
   settle(state);
   passExit(state);
+  impostorStep(state);
 
   state.roomTick += 1;
   state.tick += 1;
@@ -380,6 +385,109 @@ function damagePlayer(state, damage, x, y) {
   if (state.outcome) return;
   p.hp = Math.max(0, p.hp - damage);
   state.events.push({ type: 'player-hit', damage, hp: p.hp, x, y });
+}
+
+// --- The Impostor: tells and sabotage pace (IMPOSTOR-SABOTAGE, FALSE-TELL, SABOTAGE-PACE) ---
+
+/**
+ * What a sabotage does once its tell is over. A handler is { begin(state), tick(state), end(state) }.
+ * Without a handler the sabotage is only a tell (docs/tasks T06 and T07 add the effects).
+ */
+export const EFFECTS = {};
+
+const genuineAllies = (state) => state.allies.filter((a) => a.id !== state.impostorId);
+
+function glitch(state, ally, seconds) {
+  state.glitch[ally.id] = Math.max(state.glitch[ally.id] ?? 0, seconds);
+}
+
+/** The sabotages that may start now, by the pace rules. */
+export function eligibleSabotages(state) {
+  const sab = state.sabotage;
+  if (sab.active || state.time < TUNING.firstSabotageSecond) return [];
+  if (state.time - sab.lastEndTime < TUNING.sabotageGapSeconds) return [];
+  return Object.entries(SABOTAGE)
+    .filter(([id, def]) => {
+      const used = sab.perAction[id] ?? { count: 0, endTime: -Infinity };
+      return (
+        def.firstPlayable &&
+        def.firstRoom <= state.roomNumber &&
+        (!def.finalRoomOnly || state.roomNumber === FINAL_ROOM) &&
+        used.count < def.maxPerRound &&
+        state.time - used.endTime >= def.cooldownSeconds
+      );
+    })
+    .map(([id]) => id);
+}
+
+function startTell(state, id) {
+  const def = SABOTAGE[id];
+  const sab = state.sabotage;
+  const imp = state.allies.find((a) => a.id === state.impostorId);
+  sab.active = { id, phase: 'tell', left: def.tellSeconds, glitchIds: [imp.id] };
+  sab.started += 1;
+  sab.perAction[id] = { count: (sab.perAction[id]?.count ?? 0) + 1, endTime: -Infinity };
+  glitch(state, imp, def.tellSeconds);
+  // One genuine Ally glitches at the same time, for the same time (FALSE-TELL).
+  const others = genuineAllies(state);
+  if (others.length) {
+    const partner = others[state.rng.int(0, others.length - 1)];
+    glitch(state, partner, def.tellSeconds);
+    sab.active.glitchIds.push(partner.id);
+  }
+  state.events.push({ type: 'tell', sabotage: id, seconds: def.tellSeconds });
+}
+
+function endSabotage(state) {
+  const sab = state.sabotage;
+  const id = sab.active.id;
+  EFFECTS[id]?.end?.(state);
+  sab.perAction[id].endTime = state.time;
+  sab.lastEndTime = state.time;
+  sab.active = null;
+  state.events.push({ type: 'sabotage-end', sabotage: id });
+}
+
+/** Runs the tells, the sabotage in progress and the false tells of this step. */
+function impostorStep(state) {
+  const sab = state.sabotage;
+  for (const id of Object.keys(state.glitch)) {
+    state.glitch[id] -= DT;
+    if (state.glitch[id] <= 0) delete state.glitch[id];
+  }
+  const imp = state.allies.find((a) => a.id === state.impostorId);
+  if (!imp || state.outcome) return;
+
+  const act = sab.active;
+  if (act) {
+    act.left -= DT;
+    if (act.phase === 'tell' && act.left <= 1e-9) {
+      const def = SABOTAGE[act.id];
+      const handler = EFFECTS[act.id];
+      for (const id of act.glitchIds) delete state.glitch[id]; // the tell is over, so is the glitch
+      act.phase = 'effect';
+      act.left = def.endsBy === 'time' ? def.effectSeconds : 0;
+      handler?.begin?.(state);
+      if (!handler || def.endsBy === 'instant') endSabotage(state);
+    } else if (act.phase === 'effect') {
+      EFFECTS[act.id]?.tick?.(state);
+      const def = SABOTAGE[act.id];
+      if (def.endsBy === 'time' && act.left <= 1e-9) endSabotage(state);
+    }
+    return;
+  }
+
+  const options = eligibleSabotages(state);
+  if (options.length) {
+    startTell(state, state.rng.pick(options));
+    return;
+  }
+  // Between the tells a random genuine Ally glitches alone, at the stated interval.
+  if (state.time >= sab.nextFalseTell) {
+    sab.nextFalseTell = state.time + TUNING.falseTellIntervalSeconds;
+    const others = genuineAllies(state);
+    if (others.length) glitch(state, others[state.rng.int(0, others.length - 1)], TUNING.falseTellSeconds);
+  }
 }
 
 /** Round time is the play time plus the penalties (ROUND-TIME). */

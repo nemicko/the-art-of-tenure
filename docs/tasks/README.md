@@ -13,7 +13,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T14](T14.md) | A Grundlage | Gegner-KI von Quality Control einbauen | T02 | **fertig** |
 | [T03](T03.md) | A Grundlage | Runde als Ganzes: Zeitlimit, Sieg, Niederlage, Ergebnis-Bildschirm | T02 | **fertig** |
 | [T04](T04.md) | B Kollegen und Imposter | Kollegen: drei Allies folgen und schießen | T02 | **fertig** |
-| [T05](T05.md) | B Kollegen und Imposter | Imposter und Tells: ein versteckter Ally, Glitch, falsche Tells | T04 | offen |
+| [T05](T05.md) | B Kollegen und Imposter | Imposter und Tells: ein versteckter Ally, Glitch, falsche Tells | T04 | **fertig** |
 | [T06](T06.md) | B Kollegen und Imposter | Sabotage 1: weapon-jam mit Reparatur (Minigame, Warten, Tastenspam) | T05 | offen |
 | [T07](T07.md) | B Kollegen und Imposter | Sabotage 2: exit-lock und back-shot | T06 | offen |
 | [T08](T08.md) | B Kollegen und Imposter | Beschuldigen: Shift, Imposter erledigen, falsche Anklage | T05 | offen |

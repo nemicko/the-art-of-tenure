@@ -247,6 +247,7 @@ export class RoundGame {
     for (const id of Object.keys(this.fx.flash)) this.fx.flash[id] = Math.max(0, this.fx.flash[id] - dt);
     this.fx.hurt = Math.max(0, this.fx.hurt - dt);
     this.toast.left = Math.max(0, this.toast.left - dt);
+    this.fx.glitch = this.state.glitch;
     this.renderers[this.view].draw(this.state, this.fx);
     this.renderHud();
     requestAnimationFrame((t) => this.frame(t));
@@ -292,7 +293,8 @@ export class RoundGame {
     };
     $('round-overlay').hidden = false;
     $('round-outcome').textContent = o.result === 'win' ? 'Geschafft' : 'Die Fakultät ist erledigt';
-    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} Rundenzeit ${formatTime(roundTime(this.state))} · geräumte Räume ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
+    const imposter = `Kollege ${this.state.impostorId.slice(1)}`;
+    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} Der Imposter war ${imposter}. Rundenzeit ${formatTime(roundTime(this.state))} · geräumte Räume ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
     $('round-restart').focus();
   }
 

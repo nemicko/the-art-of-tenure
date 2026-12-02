@@ -5,8 +5,8 @@ import { botPlayer, idleController, scriptedController } from '../shared/control
 import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
-import { DT, PLAYER_ID, createRound, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
-import { TUNING, WEAPONS } from '../shared/tuning.js';
+import { DT, PLAYER_ID, createRound, eligibleSabotages, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
+import { SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
 const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], singleRoom: true, ...extra });
@@ -463,4 +463,100 @@ test('the Allies go on into the next room with their health', () => {
   assert.equal(s.roomNumber, 2);
   assert.equal(s.allies[1].hp, 25);
   for (const a of s.allies) assert.equal(s.room.tiles[Math.floor(a.y)][Math.floor(a.x)], 'A');
+});
+
+// --- T05: the Impostor and its tells ------------------------------------------------
+
+const quiet = (extra = {}) => {
+  const s = createRound({ roomsData, seed: 'tells', roomNumber: 3, enemies: [], ...extra });
+  s.enemies = [];
+  return s;
+};
+
+test('exactly one Ally is the Impostor, drawn from the seed, and the view does not tell who', () => {
+  const ids = new Set();
+  for (let i = 0; i < 30; i++) {
+    const s = createRound({ roomsData, seed: `imp${i}` });
+    assert.ok(s.allies.some((a) => a.id === s.impostorId));
+    ids.add(s.impostorId);
+  }
+  assert.ok(ids.size >= 2, 'it is not always the same Ally');
+  assert.equal(createRound({ roomsData, seed: 'same' }).impostorId, createRound({ roomsData, seed: 'same' }).impostorId);
+  const view = JSON.stringify(observe(createRound({ roomsData, seed: 'hidden' })));
+  assert.ok(!view.includes('impostor') && !view.includes('glitch'));
+});
+
+test('no sabotage in room 1 and none before the first sabotage second', () => {
+  const s = createRound({ roomsData, seed: 'early' });
+  s.enemies = [];
+  run(s, {}, 60 * 60);
+  assert.equal(s.sabotage.started, 0, 'room 1 has no sabotage');
+  const t = quiet();
+  run(t, {}, 60 * (TUNING.firstSabotageSecond - 1));
+  assert.equal(t.sabotage.started, 0);
+  run(t, {}, 60 * 3);
+  assert.equal(t.sabotage.started, 1, 'the first tell comes right after the first sabotage second');
+});
+
+test('during a tell the Impostor and one genuine Ally glitch, for the tell time', () => {
+  const s = quiet();
+  let seen = null;
+  for (let i = 0; i < 60 * 40 && !seen; i++) {
+    step(s, {});
+    if (s.sabotage.active?.phase === 'tell') seen = { ids: Object.keys(s.glitch), id: s.sabotage.active.id };
+  }
+  assert.ok(seen, 'a tell happens');
+  assert.equal(seen.ids.length, 2);
+  assert.ok(seen.ids.includes(s.impostorId));
+  const tell = SABOTAGE[seen.id].tellSeconds;
+  run(s, {}, Math.ceil(tell * 60) + 5);
+  assert.ok(!s.glitch[s.impostorId], 'the glitch of the Impostor ends with the tell');
+});
+
+test('the Impostor never glitches outside a tell, and a genuine Ally glitches alone between tells', () => {
+  const s = quiet({ seed: 'long' });
+  let alone = 0;
+  for (let i = 0; i < 60 * 300; i++) {
+    step(s, {});
+    const ids = Object.keys(s.glitch);
+    if (ids.includes(s.impostorId)) assert.equal(s.sabotage.active?.phase, 'tell', `the Impostor glitched outside a tell at ${s.time.toFixed(1)} s`);
+    if (ids.length === 1 && !ids.includes(s.impostorId) && !s.sabotage.active) alone += 1;
+  }
+  assert.ok(alone >= 60, `false tells alone: ${alone} steps`);
+});
+
+test('the pace rules hold: gap, cooldown, maximum per round and first room', () => {
+  const s = quiet({ seed: 'pace' });
+  const log = [];
+  for (let i = 0; i < 60 * 590; i++) {
+    const before = s.sabotage.active?.id;
+    step(s, {});
+    for (const e of s.events.splice(0)) {
+      if (e.type === 'tell') log.push({ kind: 'tell', id: e.sabotage, t: s.time });
+      if (e.type === 'sabotage-end') log.push({ kind: 'end', id: e.sabotage, t: s.time });
+    }
+    if (!before && s.sabotage.active) assert.ok(s.sabotage.active.id);
+  }
+  const tells = log.filter((l) => l.kind === 'tell');
+  const ends = log.filter((l) => l.kind === 'end');
+  assert.ok(tells.length >= 3);
+  assert.ok(tells[0].t >= TUNING.firstSabotageSecond);
+  for (let i = 1; i < tells.length; i++) assert.ok(tells[i].t - ends[i - 1].t >= TUNING.sabotageGapSeconds - 0.05, 'the gap between two sabotages');
+  for (const id of new Set(tells.map((t) => t.id))) {
+    const own = tells.filter((t) => t.id === id);
+    assert.ok(own.length <= SABOTAGE[id].maxPerRound);
+    assert.ok(SABOTAGE[id].firstPlayable && SABOTAGE[id].firstRoom <= 3);
+    for (let i = 1; i < own.length; i++) {
+      const prevEnd = ends.filter((e) => e.id === id && e.t <= own[i].t).at(-1).t;
+      assert.ok(own[i].t - prevEnd >= SABOTAGE[id].cooldownSeconds - 0.05, `${id} cooldown`);
+    }
+  }
+});
+
+test('nothing is eligible while a sabotage is active', () => {
+  const s = quiet();
+  s.time = 100;
+  assert.ok(eligibleSabotages(s).length > 0);
+  s.sabotage.active = { id: 'exit-lock', phase: 'tell', left: 1 };
+  assert.deepEqual(eligibleSabotages(s), []);
 });

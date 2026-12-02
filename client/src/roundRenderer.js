@@ -203,7 +203,7 @@ export class RoundRenderer {
       if (it.kind === 'block') this.block(it, actors);
       else if (it.kind === 'chest') this.chest(it.c);
       else if (it.kind === 'enemy') this.enemy(it.e, fx);
-      else if (it.kind === 'ally') this.allyIso(it.a);
+      else if (it.kind === 'ally') this.allyIso(it.a, fx);
       else this.player(state.player, fx);
     }
 
@@ -339,11 +339,15 @@ export class RoundRenderer {
     const px = Math.max(2, Math.round((T * size) / 8));
     const flash = !isPlayer && (fx.flash?.[a.id] ?? 0) > 0;
     const hurt = isPlayer && (fx.hurt ?? 0) > 0.25;
+    // A glitching Ally (a tell or a false tell, they look the same): torn rows in machine cyan.
+    const glitching = fx.glitch?.[a.id] > 0;
+    const phase = Math.floor(performance.now() / 70);
     sprite.rows.forEach((row, ry) => {
+      const shift = glitching && (ry + phase) % 3 === 0 ? ((phase % 2) * 2 - 1) * px : 0;
       [...row].forEach((ch, rx) => {
         if (ch === '.') return;
-        ctx.fillStyle = flash || hurt ? '#ffffff' : sprite.colors[ch];
-        ctx.fillRect(Math.round(x + (rx - 4) * px), Math.round(y + (ry - 5) * px), px, px);
+        ctx.fillStyle = flash || hurt ? '#ffffff' : glitching && (rx + ry + phase) % 4 === 0 ? '#9fe8f2' : sprite.colors[ch];
+        ctx.fillRect(Math.round(x + (rx - 4) * px + shift), Math.round(y + (ry - 5) * px), px, px);
       });
     });
     this.flatMuzzle(a, x, y, px);
@@ -437,12 +441,12 @@ export class RoundRenderer {
     this.healthBar(x, y - r - 8, ENEMIES[e.type].health, e.hp, C.hpEnemy, r * 2);
   }
 
-  allyIso(a) {
+  allyIso(a, fx = {}) {
     const { ctx } = this;
     const [x, y] = this.pt(a.x, a.y, 8);
     const r = this.radiusPx(0.35);
     this.shadow(a.x, a.y, r);
-    ctx.fillStyle = '#e8c24a';
+    ctx.fillStyle = fx.glitch?.[a.id] > 0 && Math.floor(performance.now() / 70) % 2 ? '#9fe8f2' : '#e8c24a';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
