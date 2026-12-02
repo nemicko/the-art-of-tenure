@@ -43,7 +43,8 @@ createdAt: datetime required
 
 ### Bindings
 
-- binds: `server/db.js#openDatabase` — as: model — table `players` in SQLite, still without `keyHash`; it does not yet realize this Record (`tenure` STORE-LOCAL)
+- binds: `table:aliases` — as: model — SQLite, numbered migration 2 (`tenure` STORE-LOCAL, ALIAS-KEY); the key is kept as the SHA-256 hash `key_hash`
+- binds: `server/db.js#openDatabase` — as: model
 - provenance: inferred
 
 ## Record: Result
@@ -84,6 +85,13 @@ submittedAt: datetime required
 - `version`
 - `submittedAt`
 
+### Bindings
+
+- binds: `table:results` — as: model — SQLite, numbered migration 2; written once, never changed (`tenure` RESULT-OWNER)
+- binds: `shared/resultRules.js#resultFromRound` — as: model — the browser and the game server build a Result from a finished round the same way
+- provenance: inferred
+
+
 ## Operation: RegisterAlias
 
 ### Summary
@@ -108,6 +116,13 @@ alias: string required
 ### Returns
 
 - On Registered, the Alias and its secret key. The key hash is never returned.
+
+### Bindings
+
+- binds: `route:POST /api/aliases` — as: route — `server/app.js`
+- binds: `client/src/main.js` — as: component — the name screen registers the Alias and keeps the key
+- provenance: inferred
+
 
 ## Operation: SubmitResult
 
@@ -151,6 +166,14 @@ version: string required
 
 - The stored Result and its place in the leaderboard.
 
+### Bindings
+
+- binds: `route:POST /api/results` — as: route — `server/app.js`
+- binds: `shared/resultRules.js#checkResult` — as: handler — the checks of Expects; the failed check is named in the answer
+- binds: `server/net.js#attachOnline` — as: handler — an online round is stored by the game server itself (`tenure.online` ONLINE-RESULT), without this route
+- provenance: inferred
+
+
 ## View: Leaderboard
 
 ### Summary
@@ -164,3 +187,9 @@ The shared leaderboard of all submitted Results.
 ### Layout
 
 - Results are ordered as stated in RESULT-RANK.
+
+### Bindings
+
+- binds: `route:GET /api/leaderboard` — as: route — `server/db.js` orders by RESULT-RANK
+- binds: `client/src/round.js#submitResult` — as: component — the outcome screen shows the best results and the place
+- provenance: inferred

@@ -16,7 +16,7 @@ Development liefert die spielbare Browser-Szene und integriert die Gegner-Contro
 
 - **PLAYER-CONTROLS** — Development setzt die Tastatur- und Maussteuerung, Schussauflösung und Trefferanzeige gemäß `tenure.gameplay#Requirements[MOVE-AIM-FIRE]`, `tenure.gameplay#Requirements[TARGETS]`, `tenure.gameplay#Requirements[HIT-RULE]` und `tenure.gameplay#Requirements[HIT-FEEDBACK]` um.
 - **WEAPON-SWITCH** — Development setzt Auswahl, Aufnahme und Wechsel gemäß `tenure.gameplay#Requirements[WEAPON-CHOICE]` um. Das HUD zeigt die aktive Waffe gemäß `tenure.gameplay#Requirements[HUD]`.
-- **INTEGRATION** — Development nutzt zunächst einen Test-Controller und bindet anschließend die Controller aus Quality Control an. Beide Ansichten laufen auf demselben Zustand gemäß `tenure.gameplay#Requirements[VIEW-SWITCH]`. — from [tenure#Requirements[SHARED-RULES]]
+- **INTEGRATION** — Development nutzt zunächst einen Test-Controller und bindet anschließend die Controller aus Quality Control an. Die flache Ansicht (`tenure.gameplay#Requirements[FLAT-VIEW]`, die einzige Ansicht seit der Entscheidung aller Gruppen vom 2. Dezember) zeichnet nur den Zustand der gemeinsamen Simulation. — from [tenure#Requirements[SHARED-RULES]]
 
 ## Organisation: Developer
 
@@ -42,4 +42,13 @@ Die startbare Hörsaal-Szene mit integrierter Steuerung, Waffen und Gegnern.
 
 - Die Tastatur bewegt den Avatar, der Mauszeiger bestimmt den Zielpunkt und Linksklick feuert. Der Schuss endet an der ersten gültigen Kollision. Ein Treffer löst sichtbares Feedback und die passende Änderung der Gesundheitsanzeige aus. — [satisfies](aim:tenure.hoersaal_demo.development#Requirements[PLAYER-CONTROLS])
 - Die Szene startet mit dem Rotstift. E nimmt die zweite Waffe an der Kiste auf. Q wechselt zwischen beiden. Anzeige und Schüsse entsprechen der jeweils aktiven Waffe. — [reads](aim:tenure.gameplay#Record:Weapon), [satisfies](aim:tenure.hoersaal_demo.development#Requirements[WEAPON-SWITCH])
-- Beim Wechsel der Projektion bleiben Position, Gesundheit und Waffenstand erhalten. Die Gegner-Controller verwenden denselben Simulationsvertrag wie der Avatar. — [satisfies](aim:tenure.hoersaal_demo.development#Requirements[INTEGRATION])
+- Die Ansicht zeichnet nur den Zustand der Simulation und schreibt nie hinein. Die Gegner-Controller verwenden denselben Simulationsvertrag wie der Avatar. — [satisfies](aim:tenure.hoersaal_demo.development#Requirements[INTEGRATION])
+
+### Bindings
+
+- binds: `client/src/round.js` — as: component — Tastatur und Maus als Controller des Avatars, Anzeige, Waffenanzeige
+- binds: `shared/sim.js#step` — as: handler — Schüsse, Treffer, Aufnehmen und Wechseln der Waffe, Takt der Gegner
+- binds: `shared/enemyControllers.js#enemyController` — as: handler — Controller von Quality Control hinter dem Simulationsvertrag
+- binds: `shared/scene.js#sceneRound` — as: model — die Szene aus `design/hoersaal-demo/scene.json`
+- binds: `test/scene.test.js` — as: test — die Rechenbeispiele G1, G2, D1 bis D3 und W1 (D4 ist ein offener Befund, `todo`)
+- provenance: inferred
