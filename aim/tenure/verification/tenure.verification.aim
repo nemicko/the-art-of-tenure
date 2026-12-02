@@ -126,11 +126,16 @@ checks: string required
   - responsible: Development
   - blocking: true
   - checks: "tenure#Requirements[DESTROY-SERVER]"
-- **weapons** — The player starts with one weapon, finds more from defeated enemies or in chests, carries at most two, and the weapons differ in damage and rate of fire as stated.
+- **weapons** — The player starts with one weapon, finds more in the chests of rooms 2 and 3, carries at most two, and the weapons differ in damage and rate of fire as stated.
   - stage: Candidate
   - responsible: Development
   - blocking: true
   - checks: "tenure.gameplay#Requirements[WEAPON-CHOICE]"
+- **enemy-ai** — A grunt approaches around cover and attacks on contact, a drone keeps its distance and fires only with sight, both at the attack interval of Record Enemy, and the same seed and player inputs repeat the same enemy actions; shown by automated tests.
+  - stage: Build
+  - responsible: QualityControl
+  - blocking: true
+  - checks: "tenure#Requirements[ACTOR-CONTROL]"
 - **allies** — Two to four Allies enter the round and shoot at enemies on their own, exactly one of them is the Impostor, and nothing on screen marks it before it is exposed.
   - stage: Candidate
   - responsible: Development

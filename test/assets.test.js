@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+// The manifest of the texture team (client/assets/README.md): every listed
+// file exists, is a PNG and fits the frame size stated for its view.
+const root = new URL('../client/assets/', import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL('manifest.json', root), 'utf8'));
+
+function pngSize(file) {
+  const b = readFileSync(file);
+  assert.equal(b.subarray(1, 4).toString(), 'PNG', `${file} is not a PNG`);
+  return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+}
+
+test('the manifest lists textures with a size for both views', () => {
+  assert.equal(manifest.version, 1);
+  for (const [key, def] of Object.entries(manifest.textures)) {
+    for (const view of ['flat', 'iso']) {
+      const cfg = def[view];
+      assert.ok(cfg && cfg.frame?.length === 2, `${key}.${view} needs a frame size`);
+      assert.ok(cfg.frames >= 1 && cfg.fps >= 0, `${key}.${view} needs frames and fps`);
+      assert.ok(cfg.anchor?.length === 2, `${key}.${view} needs an anchor`);
+    }
+  }
+});
+
+test('every delivered texture exists and its size fits the frame', () => {
+  for (const [key, def] of Object.entries(manifest.textures)) {
+    for (const [view, file] of [['flat', def.file], ['iso', def.fileIso]]) {
+      if (!file) continue;
+      const path = new URL(`textures/${file}`, root);
+      assert.ok(existsSync(path), `${key}: textures/${file} is missing`);
+      const { width, height } = pngSize(path);
+      const [w, h] = def[view].frame;
+      assert.equal(height, h, `${key} (${view}): height ${height}, frame ${h}`);
+      assert.equal(width, w * def[view].frames, `${key} (${view}): width ${width}, ${def[view].frames} frames of ${w}`);
+    }
+  }
+});
