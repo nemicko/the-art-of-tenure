@@ -23,6 +23,7 @@ export const ALLY_IDS = Object.freeze(['a1', 'a2', 'a3']);
 export const SHOT_SPEED = 20; // tiles per second, player shots
 export const ENEMY_SHOT_SPEED = 9;
 export const ENEMY_SHOT_RANGE = 14;
+export const SERVER_ID = 'server';
 export const PICKUP_DISTANCE = 1.6;
 const SPREAD = { 'red-pen': 0, 'chalk-shotgun': 0.18, 'citation-gun': 0.03 };
 export const ENTER_GRACE_TICKS = 60; // one second
@@ -87,6 +88,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     glitch: {}, // Ally id -> seconds left of a glitch; a tell and a false tell look the same
     sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds },
     allies: ALLY_IDS.map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
+    server: null, // the Server of the final room (SERVER-LAST)
     enemies: [],
     chests: [],
     shots: [],
@@ -140,6 +142,24 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
     const cell = room.allyStarts[i % Math.max(1, room.allyStarts.length)] ?? startCell;
     Object.assign(a, { ...tileCenter(cell), aimX: start.x, aimY: start.y });
   });
+  state.server = null;
+  if (number === FINAL_ROOM) {
+    const cells = [];
+    room.tiles.forEach((row, y) => [...row].forEach((c, x) => c === TILE_CHARS.SERVER && cells.push({ x, y })));
+    const minX = Math.min(...cells.map((c) => c.x));
+    const minY = Math.min(...cells.map((c) => c.y));
+    const maxX = Math.max(...cells.map((c) => c.x)) + 1;
+    const maxY = Math.max(...cells.map((c) => c.y)) + 1;
+    state.server = {
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+      box: { minX, minY, maxX, maxY },
+      hp: TUNING.serverMaxHealth,
+      ringCooldown: TUNING.serverRingIntervalSeconds,
+      rings: 0,
+      dronesCalled: false,
+    };
+  }
   state.events.push({ type: 'room-entered', room: number, variant: chosen, mirror: flip });
 }
 
@@ -184,6 +204,7 @@ export function observe(state) {
     exitOpen: state.exitOpen,
     room: { number: state.room.number, width: state.room.width, height: state.room.height, tiles: state.room.tiles },
     player: { ...state.player, weapons: [...state.player.weapons], jam: state.player.jam ? JSON.parse(JSON.stringify(state.player.jam)) : null },
+    server: state.server ? { x: state.server.x, y: state.server.y, hp: state.server.hp } : null,
     allies: state.allies.map((a) => ({ ...a })),
     enemies: state.enemies.map((e) => ({ ...e })),
     chests: state.chests.map((c) => ({ ...c })),
@@ -235,7 +256,10 @@ export function step(state, controllers = {}) {
   actPlayer(state, inputs[PLAYER_ID]);
   for (const ally of state.allies) actAlly(state, ally, inputs[ally.id]);
   // Nobody fights until the player is in and the entrance has closed (LEVEL-CURVE).
-  if (state.roomTick >= ENTER_GRACE_TICKS) for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
+  if (state.roomTick >= ENTER_GRACE_TICKS) {
+    for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
+    if (state.server) actServer(state);
+  }
   moveShots(state);
   settle(state);
   passExit(state);
@@ -468,7 +492,12 @@ function moveShots(state) {
       shot.y += shot.dy * d;
       shot.left -= d;
       travel -= d;
-      if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen)) {
+      const srv = state.server;
+      const insideServer = Boolean(srv) && inBox(shot, srv.box);
+      if (insideServer && (shot.owner === PLAYER_ID || shot.owner.startsWith('a'))) {
+        hitServer(state, srv, shot);
+        ended = true;
+      } else if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen) && !(insideServer && shot.owner === SERVER_ID)) {
         state.events.push({ type: 'wall', x: shot.x, y: shot.y });
         ended = true;
       } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
@@ -490,6 +519,40 @@ function moveShots(state) {
     if (!ended) alive.push(shot);
   }
   state.shots = alive;
+}
+
+const inBox = (p, b) => p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY;
+
+/** A Hit on the Server; at half health it calls two drones, once (SERVER-LAST). */
+function hitServer(state, srv, shot) {
+  srv.hp = Math.max(0, srv.hp - shot.damage);
+  state.events.push({ type: 'server-hit', damage: shot.damage, hp: srv.hp, x: shot.x, y: shot.y });
+  if (!srv.dronesCalled && srv.hp <= TUNING.serverMaxHealth / 2 && srv.hp > 0) {
+    srv.dronesCalled = true;
+    const spawns = state.room.spawns.slice(0, 2);
+    for (const cell of spawns) {
+      const { x, y } = tileCenter(cell);
+      state.enemies.push({ id: `e${state.nextEnemyId++}`, type: 'drone', x, y, hp: ENEMIES.drone.health, cooldown: ENEMIES.drone.attackSeconds, aimX: x, aimY: y });
+    }
+    state.events.push({ type: 'server-calls-drones', count: spawns.length });
+  }
+}
+
+/** The Server fires a ring of shots at the stated interval (SERVER-LAST, Record Tuning). */
+function actServer(state) {
+  const srv = state.server;
+  if (srv.hp <= 0 || state.outcome) return;
+  srv.ringCooldown -= DT;
+  if (srv.ringCooldown > 0) return;
+  srv.ringCooldown += TUNING.serverRingIntervalSeconds;
+  const n = TUNING.serverRingShots;
+  const turn = (srv.rings % 2) * (Math.PI / n); // every second ring is turned, so there is a gap to step through
+  for (let i = 0; i < n; i++) {
+    const angle = turn + (i * 2 * Math.PI) / n;
+    addShot(state, SERVER_ID, srv.x, srv.y, angle, ENEMY_SHOT_SPEED, TUNING.serverRingDamage, ENEMY_SHOT_RANGE);
+  }
+  srv.rings += 1;
+  state.events.push({ type: 'server-ring', x: srv.x, y: srv.y });
 }
 
 function hitEnemy(state, enemy, shot) {
@@ -669,6 +732,7 @@ function settle(state) {
   for (const e of state.enemies.filter((x) => x.hp <= 0)) state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
+  if (state.server && state.server.hp <= 0) finish(state, 'win', 'serverDestroyed'); // a win beats a loss in the same step
   // The final room is cleared by destroying the Server (docs/tasks/T09), not by its enemies.
   if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared && state.roomNumber !== FINAL_ROOM) {
     state.cleared = true;
@@ -690,8 +754,6 @@ function passExit(state) {
   const next = state.roomNumber + 1;
   state.events.push({ type: 'room-left', room: state.roomNumber });
   enterRoom(state, next);
-  // TODO(T09): the Server and its destruction decide the final room; until then reaching it ends the round.
-  if (next === FINAL_ROOM) finish(state, 'win', 'serverRoomReached');
 }
 
 /** Runs the round for `ticks` steps with the given controllers; returns the state. */

@@ -296,6 +296,8 @@ export class RoundGame {
       else if (ev.type === 'exit-locked') this.say('Der Ausgang ist verriegelt');
       else if (ev.type === 'exit-unlocked') this.say('Der Ausgang ist wieder offen');
       else if (ev.type === 'back-shot') this.say(`Rückenschuss! −${ev.damage} Gesundheit`);
+      else if (ev.type === 'server-hit') this.fx.flash.server = 0.1;
+      else if (ev.type === 'server-calls-drones') this.say('Server: Zur Unterstützung wurden zwei Kolleginnen aus der Abteilung Chatbots hinzugezogen.');
       else if (ev.type === 'exposed') this.say('Der Imposter ist enttarnt! Seine Sabotagen sind vorbei.');
       else if (ev.type === 'wrong-accusation') this.say(`Falsch angeklagt! −${ev.damage} Gesundheit, +${ev.seconds} s auf die Rundenzeit`);
       else if (ev.type === 'sabotage-cancelled') this.say('Sabotage unterbrochen – der Tell zählt trotzdem');
@@ -305,7 +307,8 @@ export class RoundGame {
       else if (ev.type === 'repair-miss') this.say('Daneben – das Minigame pausiert kurz');
       else if (ev.type === 'room-entered') {
         this.syncRoom();
-        if (ev.room > 1 || this.state.tick > 0) this.say(`Raum ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – der Eingang schließt sich`);
+        if (ev.room === FINAL_ROOM) this.say('Server: Wir freuen uns, Sie in unserem Rechenzentrum zu begrüßen. Ihre Stelle wird gerade optimiert.');
+        else if (ev.room > 1 || this.state.tick > 0) this.say(`Raum ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – der Eingang schließt sich`);
       }
     }
     if (this.state.outcome && $('round-overlay').hidden) this.showOutcome();
@@ -320,8 +323,7 @@ export class RoundGame {
     const o = this.state.outcome;
     const REASONS = {
       roomCleared: 'Alle Gegner im Raum sind besiegt.',
-      serverRoomReached: 'Der Server-Raum ist erreicht (der Server selbst folgt).',
-      serverDestroyed: 'Der Server ist zerstört.',
+      serverDestroyed: 'Der Server ist zerstört – die Stellen der Fakultät sind gerettet.',
       health: 'Deine Gesundheit ist auf 0 gesunken.',
       timeLimit: 'Der Berufungsausschuss hat entschieden: Die Zeit ist abgelaufen.',
     };
@@ -367,6 +369,11 @@ export class RoundGame {
       el.classList.toggle('empty', !w);
     });
     this.renderRepair(s);
+    $('hud-server-block').style.visibility = s.server ? 'visible' : 'hidden';
+    if (s.server) {
+      $('hud-server-fill').style.width = `${(100 * s.server.hp) / TUNING.serverMaxHealth}%`;
+      $('hud-server-text').textContent = `${s.server.hp} / ${TUNING.serverMaxHealth}`;
+    }
     // Shift applies after the first tell; hidden by visibility so the layout never shifts.
     $('key-shift').style.visibility = $('key-shift-label').style.visibility = s.sabotage.started < 1 ? 'hidden' : 'visible';
     $('key-shift').classList.toggle('hot', this.accuse);

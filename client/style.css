@@ -227,3 +227,4 @@ canvas[hidden] { display: none; }
 .repair-bar .marker.ok { background: #7ad07a; }
 .repair-bar.locked { opacity: 0.5; }
 #key-shift-label { color: var(--muted); }
+.server-fill { background: #4fe0f2; }

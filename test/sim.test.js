@@ -272,13 +272,15 @@ test('the exit stays closed while enemies are alive', () => {
 test('the rooms follow the room plan up to the server room', () => {
   const s = createRound({ roomsData, seed: 'all-rooms' });
   const seen = [s.roomNumber];
-  for (let guard = 0; guard < 20 && s.phase === 'playing'; guard++) {
+  for (let guard = 0; guard < 5 && s.phase === 'playing' && s.roomNumber < 5; guard++) {
     s.enemies = [];
+    if (s.roomNumber === 4) s.sabotage.started = 2; // the closed exit of FRIENDLY-RISK is tested on its own
     for (let i = 0; i < 1500 && s.phase === 'playing' && s.roomNumber === seen.at(-1); i++) step(s, { [PLAYER_ID]: walkToExit });
     if (s.roomNumber !== seen.at(-1)) seen.push(s.roomNumber);
   }
   assert.deepEqual(seen, [1, 2, 3, 4, 5]);
-  assert.equal(s.phase, 'won'); // until the server of T09 decides the final room
+  assert.equal(s.phase, 'playing', 'the Server decides the final room, not reaching it');
+  assert.ok(s.server);
 });
 
 test('the chests of rooms 2 and 3 hold the two other weapons', () => {
@@ -380,23 +382,6 @@ test('clearing the room of the demo wins with the reason roomCleared', () => {
   step(s, {});
   assert.deepEqual(s.outcome, { result: 'win', reason: 'roomCleared' });
 });
-
-test('reaching the server room ends a whole round for now (until T09)', () => {
-  const s = createRound({ roomsData, seed: 'final' });
-  s.roomNumber = 4;
-  s.enemies = [];
-  s.exitOpen = true;
-  s.cleared = true;
-  const exit = s.room;
-  // jump the player onto an exit tile of this room
-  exit.tiles.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && !s.__ex && (s.__ex = { x: x + 0.5, y: y + 0.5 })));
-  s.player.x = s.__ex.x; s.player.y = s.__ex.y;
-  step(s, {});
-  assert.equal(s.roomNumber, 5);
-  assert.deepEqual(s.outcome, { result: 'win', reason: 'serverRoomReached' });
-});
-
-// --- T04: the Allies -------------------------------------------------------------
 
 test('three Allies start at the ally starts of the room with the stated health', () => {
   const s = createRound({ roomsData, seed: 'allies' });
@@ -886,4 +871,107 @@ test('a wrong accusation can end the round: health or time', () => {
   b.s.tick = Math.round(b.s.time * 60);
   shoot(b.s, b.aim, true, 60 * 3);
   assert.deepEqual(b.s.outcome, { result: 'loss', reason: 'timeLimit' });
+});
+
+// --- T09: the Server room ---------------------------------------------------------------------
+
+const serverRoom = (extra = {}) => {
+  const s = createRound({ roomsData, seed: 'server', roomNumber: 5, ...extra });
+  s.sabotage.started = 2;
+  for (const id of Object.keys(SABOTAGE)) s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  s.sabotage.nextFalseTell = 1e9;
+  return s;
+};
+
+test('the Server stands in the final room with its health, and the room starts without enemies', () => {
+  const s = serverRoom();
+  assert.equal(s.enemies.length, 0);
+  assert.equal(s.server.hp, TUNING.serverMaxHealth);
+  const { minX, minY, maxX, maxY } = s.server.box;
+  assert.equal((maxX - minX) * (maxY - minY), 4, 'the Server is 2 by 2 tiles');
+  assert.equal(createRound({ roomsData, seed: 'x', roomNumber: 3 }).server, null);
+  step(s, {});
+  assert.equal(s.cleared, false, 'the final room is not cleared by its enemies');
+});
+
+test('player and Ally shots damage the Server and end at it', () => {
+  const s = serverRoom();
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 30);
+  assert.ok(s.server.hp < TUNING.serverMaxHealth);
+  assert.equal((TUNING.serverMaxHealth - s.server.hp) % WEAPONS['red-pen'].damage, 0);
+  const hp = s.server.hp;
+  s.allies[0].x = s.server.x - 3; s.allies[0].y = s.server.y;
+  run(s, { ...allyControllers(s), [PLAYER_ID]: () => ({ aimX: 1, aimY: 1 }) }, 60);
+  assert.ok(s.server.hp < hp, 'an Ally shoots at the Server');
+});
+
+test('the Server fires a ring of 8 shots every 3 seconds, which hurt only the player', () => {
+  const s = serverRoom();
+  s.player.x = s.server.x - 6; s.player.y = s.server.y + 4;
+  s.allies.forEach((a) => { a.x = s.server.x + 4; a.y = s.server.y; });
+  const rings = [];
+  let hurt = 0;
+  for (let i = 0; i < 60 * 10; i++) {
+    step(s, {});
+    for (const e of s.events.splice(0)) {
+      if (e.type === 'server-ring') rings.push(s.time);
+      if (e.type === 'player-hit') hurt += 1;
+    }
+  }
+  assert.ok(rings.length >= 2 && rings.length <= 3, `${rings.length} rings`);
+  assert.ok(Math.abs(rings[1] - rings[0] - TUNING.serverRingIntervalSeconds) < 0.05);
+  assert.equal(TUNING.playerMaxHealth - s.player.hp, hurt * TUNING.serverRingDamage, 'every hit is 8');
+  for (const a of s.allies) assert.equal(a.hp, TUNING.allyMaxHealth);
+});
+
+test('a ring has 8 shots', () => {
+  const s = serverRoom();
+  s.server.ringCooldown = 0.001;
+  s.roomTick = 999;
+  s.player.x = 2.5; s.player.y = 2.5;
+  step(s, {});
+  assert.equal(s.shots.filter((x) => x.owner === 'server').length, TUNING.serverRingShots);
+});
+
+test('at half health the Server calls two drones, once', () => {
+  const s = serverRoom();
+  s.server.hp = TUNING.serverMaxHealth / 2 + 5;
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 20);
+  assert.equal(s.enemies.filter((e) => e.type === 'drone').length, 2);
+  assert.equal(s.server.dronesCalled, true);
+  const before = s.enemies.length;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 40);
+  assert.ok(s.enemies.length <= before, 'no more drones');
+});
+
+test('destroying the Server wins the round, even in the same step as a loss', () => {
+  const s = serverRoom();
+  s.server.hp = 5;
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 30);
+  assert.deepEqual(s.outcome, { result: 'win', reason: 'serverDestroyed' });
+  assert.equal(s.phase, 'won');
+
+  const t = serverRoom({ seed: 'same-moment' });
+  t.server.hp = 0;
+  t.player.hp = 0;
+  step(t, {});
+  assert.equal(t.outcome.result, 'win', 'a win beats a loss in the same moment');
+});
+
+test('a whole round can be won: through the rooms to the Server', () => {
+  const s = createRound({ roomsData, seed: 'whole' });
+  let guard = 0;
+  while (s.roomNumber < 5 && guard++ < 10) {
+    s.enemies = [];
+    s.sabotage.started = 2;
+    for (let i = 0; i < 1500 && s.roomNumber === (s.roomNumber) && i < 1500; i++) { const r = s.roomNumber; step(s, { [PLAYER_ID]: walkToExit }); if (s.roomNumber !== r) break; }
+  }
+  assert.equal(s.roomNumber, 5);
+  s.server.hp = 1;
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 40);
+  assert.equal(s.outcome?.reason, 'serverDestroyed');
 });
