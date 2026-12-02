@@ -213,12 +213,15 @@ export class RoundRenderer {
       else this.player(state.player, fx);
     }
 
+    // The sign hangs on the back wall; drawn after the wall blocks so that the blocks next to it do not cover it.
+    this.isoSign(1, 1, WALL_H);
+
     // Outlines behind blocks: nobody is hidden by the view (WALL-CUTAWAY).
     if (this.view === 'iso') for (const a of actors) this.outline(a);
 
     this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
-    if (fx.aimLine !== false) this.aimLine(state);
+    if (fx.aimLine !== false) this.aimLine(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.35, fx.hurt)})`;
       ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
@@ -461,6 +464,27 @@ export class RoundRenderer {
     ctx.globalAlpha = 1;
   }
 
+  /** The room sign on the back wall, drawn on the south face of the wall (ROOM-NAMES). */
+  isoSign(tx, faceY, wallH) {
+    const { ctx } = this;
+    const [ox, oy] = this.pt(tx + 0.15, faceY, wallH * 0.28);
+    ctx.save();
+    // Along the face one pixel to the right is half a pixel down (the 2:1 diamond), up stays up.
+    ctx.transform(this.zoom, 0.5 * this.zoom, 0, this.zoom, ox, oy);
+    const width = 4.6 * 32;
+    const height = wallH * 0.55;
+    ctx.fillStyle = '#1c2a2f';
+    ctx.fillRect(0, -height, width, height);
+    ctx.strokeStyle = '#9fd4dc';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, -height + 0.5, width - 1, height - 1);
+    ctx.fillStyle = '#e0a64a';
+    ctx.font = `bold ${Math.round(height * 0.62)}px "Courier New", monospace`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText((this.signText ?? '').toUpperCase(), 6, -height / 2);
+    ctx.restore();
+  }
+
   chest(c) {
     const { ctx } = this;
     const [x, y] = this.pt(c.x, c.y);
@@ -587,7 +611,7 @@ export class RoundRenderer {
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  aimLine(state) {
+  aimLine(state, fx = {}) {
     const { ctx } = this;
     const p = state.player;
     const w = heldWeapon(state);
@@ -606,5 +630,13 @@ export class RoundRenderer {
     ctx.beginPath();
     ctx.arc(x1, y1, 6, 0, Math.PI * 2);
     ctx.stroke();
+    if (fx.accuse) {
+      // Accusing: shots may hit Allies now, so the crosshair gets an amber ring.
+      ctx.strokeStyle = '#e0a64a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x1, y1, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 }

@@ -33,3 +33,9 @@ test('the round screen is there once, with its canvases and the repair panel ins
   const stage = round.slice(round.indexOf('<div class="stage">'));
   for (const id of ['round-flat', 'round-iso', 'repair-panel', 'round-overlay']) assert.ok(stage.includes(`id="${id}"`), `#${id} is in the stage`);
 });
+
+test('the views only draw: no renderer writes into the state of the round', () => {
+  const code = readFileSync(new URL('../client/src/roundRenderer.js', import.meta.url), 'utf8');
+  assert.ok(!/state(\.\w+)+\s*=[^=]/.test(code), 'the renderer assigns to a property of the state');
+  assert.ok(!/state\.__/.test(code));
+});
