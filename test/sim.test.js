@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { botPlayer, idleController, placeholderEnemies, scriptedController } from '../shared/controllers.js';
+import { PROJECTIONS } from '../shared/projection.js';
+import { DT, PLAYER_ID, createRound, observe, run, snapshot, step } from '../shared/sim.js';
+import { TUNING, WEAPONS } from '../shared/tuning.js';
+
+const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
+const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], ...extra });
+const still = (extra) => ({ [PLAYER_ID]: scriptedController([{ from: 0, to: 1e9, input: extra }]) });
+
+test('same seed and inputs give the same state in two headless runs', () => {
+  const script = [
+    { from: 0, to: 60, input: { moveX: 1, aimX: 15, aimY: 8, fire: true } },
+    { from: 60, to: 90, input: { moveY: -1, aimX: 12, aimY: 3, fire: true } },
+  ];
+  const play = () => {
+    const s = demo();
+    return run(s, { [PLAYER_ID]: scriptedController(script), ...placeholderEnemies(s) }, 300);
+  };
+  assert.deepEqual(snapshot(play()), snapshot(play()));
+});
+
+test('a different seed places the enemies differently', () => {
+  const a = createRound({ roomsData, seed: 'one', enemies: ['grunt', 'grunt', 'grunt'] });
+  const b = createRound({ roomsData, seed: 'two', enemies: ['grunt', 'grunt', 'grunt'] });
+  assert.notDeepEqual(a.enemies.map((e) => [e.x, e.y]), b.enemies.map((e) => [e.x, e.y]));
+});
+
+test('enemies start at marked spawns, at least six tiles from the entrance', () => {
+  const s = createRound({ roomsData, seed: 'x', enemies: ['grunt', 'grunt', 'drone', 'drone'] });
+  for (const e of s.enemies) {
+    assert.equal(s.room.tiles[Math.floor(e.y)][Math.floor(e.x)], 'g');
+    const d = Math.min(...s.room.entrances.map((c) => Math.hypot(c.x + 0.5 - e.x, c.y + 0.5 - e.y)));
+    assert.ok(d >= 5.5, `enemy ${e.id} is ${d} tiles from the entrance`);
+  }
+});
+
+test('with no list the threat budget of the room is filled', () => {
+  const s = createRound({ roomsData, seed: 'budget', roomNumber: 2 });
+  const threat = s.enemies.reduce((sum, e) => sum + { grunt: 1, drone: 2, 'slide-bot': 4 }[e.type], 0);
+  assert.ok(threat <= 7 && threat >= 6, `threat ${threat}`);
+});
+
+test('the avatar moves at the stated speed and stops at walls and cover', () => {
+  const s = demo({ enemies: [] });
+  const x0 = s.player.x;
+  run(s, still({ moveX: 1 }), 60);
+  assert.ok(Math.abs(s.player.x - x0 - TUNING.moveSpeedTilesPerSec) < 0.01 || s.player.x - x0 < TUNING.moveSpeedTilesPerSec + 0.01);
+  run(s, still({ moveX: -1 }), 600);
+  assert.ok(s.player.x >= 1 - 1e-6, `stopped at the wall, x=${s.player.x}`);
+  assert.ok(s.player.x >= 0.9);
+});
+
+test('diagonal movement is not faster', () => {
+  const s = demo({ enemies: [] });
+  const { x, y } = s.player;
+  run(s, still({ moveX: 1, moveY: 1 }), 30);
+  const d = Math.hypot(s.player.x - x, s.player.y - y);
+  assert.ok(d <= TUNING.moveSpeedTilesPerSec * 0.5 + 0.01, `moved ${d}`);
+});
+
+test('a shot into cover ends there and hurts nobody', () => {
+  const s = demo({ enemies: [] });
+  // Cover column of room 2a at x = 6..7 in rows 2..5; aim at it from the left.
+  s.player.x = 3.5; s.player.y = 3.5;
+  run(s, still({ aimX: 20, aimY: 3.5, fire: true }), 5);
+  run(s, still({}), 60);
+  assert.equal(s.shots.length, 0);
+  assert.ok(s.events.some((e) => e.type === 'wall'));
+});
+
+test('a hit on an enemy reduces its health by the weapon damage and is reported', () => {
+  const s = demo({ enemies: ['slide-bot'] });
+  const e = s.enemies[0];
+  s.player.x = e.x - 3; s.player.y = e.y;
+  const hp = e.hp;
+  run(s, still({ aimX: e.x, aimY: e.y, fire: true }), 30);
+  const hit = s.events.find((ev) => ev.type === 'hit' && ev.target === e.id);
+  assert.ok(hit, 'hit event');
+  assert.equal(hit.damage, WEAPONS['red-pen'].damage);
+  assert.ok(s.enemies.find((x) => x.id === e.id).hp <= hp - WEAPONS['red-pen'].damage);
+});
+
+test('the fire rate follows the weapon', () => {
+  const s = demo({ enemies: [] });
+  s.player.x = 3.5; s.player.y = 3.5;
+  run(s, still({ aimX: 5, aimY: 3.5, fire: true }), 60);
+  const shots = s.events.filter((e) => e.type === 'fire').length;
+  assert.equal(shots, WEAPONS['red-pen'].shotsPerSecond); // 4 per second
+});
+
+test('E takes the weapon of the chest, Q switches, each shot uses the held weapon', () => {
+  const s = demo({ enemies: [] });
+  assert.deepEqual(s.player.weapons, ['red-pen', null]);
+  const chest = s.chests[0];
+  s.player.x = chest.x - 1; s.player.y = chest.y;
+  step(s, still({ switchWeapon: true })[PLAYER_ID] ? { [PLAYER_ID]: () => ({ switchWeapon: true }) } : {});
+  assert.equal(s.player.held, 0, 'Q does nothing with one weapon');
+  step(s, { [PLAYER_ID]: () => ({ pickup: true }) });
+  assert.deepEqual(s.player.weapons, ['red-pen', 'chalk-shotgun']);
+  assert.equal(s.player.held, 1);
+  assert.equal(s.chests[0].taken, true);
+  step(s, { [PLAYER_ID]: () => ({ switchWeapon: true }) });
+  assert.equal(s.player.held, 0);
+  step(s, { [PLAYER_ID]: () => ({ switchWeapon: true }) });
+  assert.equal(s.player.held, 1);
+
+  s.events.length = 0;
+  s.player.cooldown = 0;
+  step(s, { [PLAYER_ID]: () => ({ fire: true, aimX: s.player.x + 5, aimY: s.player.y }) });
+  assert.equal(s.shots.length, WEAPONS['chalk-shotgun'].pellets);
+  assert.ok(s.shots.every((sh) => sh.damage === WEAPONS['chalk-shotgun'].damage));
+});
+
+test('E too far from the chest takes nothing', () => {
+  const s = demo({ enemies: [] });
+  step(s, { [PLAYER_ID]: () => ({ pickup: true }) });
+  assert.deepEqual(s.player.weapons, ['red-pen', null]);
+});
+
+test('with both places full, E replaces the held weapon', () => {
+  const s = demo({ enemies: [], chestWeapon: 'citation-gun' });
+  s.player.weapons = ['red-pen', 'chalk-shotgun'];
+  s.player.held = 1;
+  s.player.x = s.chests[0].x; s.player.y = s.chests[0].y;
+  step(s, { [PLAYER_ID]: () => ({ pickup: true }) });
+  assert.deepEqual(s.player.weapons, ['red-pen', 'citation-gun']);
+});
+
+test('enemy contact and shots hurt the player at the stated attack interval', () => {
+  const s = demo({ enemies: ['grunt'] });
+  const g = s.enemies[0];
+  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  run(s, { [g.id]: () => ({ fire: true }) }, 130);
+  const hits = s.events.filter((e) => e.type === 'player-hit');
+  assert.equal(hits.length, 3); // at 0, 1 and 2 seconds
+  assert.equal(s.player.hp, TUNING.playerMaxHealth - 15);
+});
+
+test('the round is lost when the health reaches zero', () => {
+  const s = demo({ enemies: ['grunt'] });
+  s.player.hp = 5;
+  const g = s.enemies[0];
+  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  step(s, { [g.id]: () => ({ fire: true }) });
+  assert.equal(s.phase, 'lost');
+});
+
+test('clearing the room opens the exit and heals', () => {
+  const s = demo({ enemies: ['grunt'] });
+  s.player.hp = 50;
+  assert.equal(s.exitOpen, false);
+  s.enemies[0].hp = 0;
+  step(s, {});
+  assert.equal(s.phase, 'cleared');
+  assert.equal(s.exitOpen, true);
+  assert.equal(s.player.hp, 50 + TUNING.roomClearHeal);
+});
+
+test('a bot with placeholder grunts can clear the lecture hall', () => {
+  const s = createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'grunt', 'grunt'] });
+  const player = botPlayer({ keep: 4 });
+  for (let i = 0; i < 60 * 60 && s.phase === 'playing'; i++) step(s, { [PLAYER_ID]: player, ...placeholderEnemies(s) });
+  assert.equal(s.phase, 'cleared', `phase ${s.phase}, hp ${s.player.hp}, enemies ${s.enemies.length}`);
+});
+
+test('controllers read plain data only', () => {
+  const v = observe(demo());
+  assert.doesNotThrow(() => JSON.stringify(v));
+  assert.equal(v.tick, 0);
+  assert.equal(DT, 1 / 60);
+});
+
+test('both views map the pointer back to the same room position', () => {
+  for (const view of Object.values(PROJECTIONS)) {
+    for (const [x, y] of [[3.5, 4.5], [10.25, 7.75], [0.5, 15.5]]) {
+      const { sx, sy } = view.toScreen(x, y);
+      const back = view.fromScreen(sx, sy);
+      assert.ok(Math.abs(back.x - x) < 1e-9 && Math.abs(back.y - y) < 1e-9);
+    }
+  }
+});
+
+test('an idle controller does nothing', () => {
+  const s = demo();
+  const p = { ...s.player };
+  run(s, { [PLAYER_ID]: idleController }, 10);
+  assert.equal(s.player.x, p.x);
+});

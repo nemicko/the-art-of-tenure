@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { IsoRenderer } from './isoRenderer.js';
 import { FlatRenderer } from './flatRenderer.js';
+import { RoundGame } from './round.js';
 import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
 
@@ -13,6 +14,7 @@ const VIEWS = ['iso', 'flat'];
 const $ = (id) => document.getElementById(id);
 const nameScreen = $('name-screen');
 const levelScreen = $('level-screen');
+const roundScreen = $('round-screen');
 const nameForm = $('name-form');
 const nameInput = $('player-name');
 const nameError = $('name-error');
@@ -26,7 +28,29 @@ let renderers = null;
 function showScreen(screen) {
   nameScreen.hidden = screen !== nameScreen;
   levelScreen.hidden = screen !== levelScreen;
+  roundScreen.hidden = screen !== roundScreen;
 }
+
+// --- Round (lecture hall demo) ----------------------------------------------
+
+let round = null;
+
+async function openRound() {
+  showScreen(roundScreen);
+  round ??= new RoundGame();
+  round.setView(round.view);
+  try {
+    await round.start();
+  } catch (err) {
+    $('round-status').textContent = `Start fehlgeschlagen: ${err.message}`;
+  }
+}
+
+$('start-round').addEventListener('click', openRound);
+$('round-back').addEventListener('click', () => {
+  round?.stop();
+  showScreen(levelScreen);
+});
 
 function storedPlayer() {
   try {
@@ -101,6 +125,7 @@ function enterLevelScreen(player) {
   showView(storedView());
   const seedFromUrl = new URLSearchParams(location.search).get('seed');
   loadLevel(seedFromUrl ?? randomSeed());
+  if (new URLSearchParams(location.search).has('demo')) openRound();
 }
 
 async function loadLevel(seed) {

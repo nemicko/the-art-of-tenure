@@ -82,3 +82,10 @@ test('bad seed and bad format are refused', async () => {
   assert.equal((await post('/api/levels', { seed: 'no spaces' })).status, 400);
   assert.equal((await fetch(`${base}/api/levels/ok?format=yaml`)).status, 400);
 });
+
+test('the room maps are served', async () => {
+  const res = await fetch(`${base}/rooms.json`);
+  assert.equal(res.status, 200);
+  const data = await res.json();
+  assert.ok(data.rooms.some((r) => r.room === 2 && r.variant === 'a'));
+});

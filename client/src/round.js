@@ -1,0 +1,233 @@
+// The playable round in the browser: keyboard and mouse become the input of
+// the avatar's controller, the shared simulation runs in fixed steps, and
+// either view draws the same state (tenure.gameplay MOVE-AIM-FIRE,
+// WEAPON-CHOICE, HUD, VIEW-SWITCH).
+
+import { placeholderEnemies } from '/shared/controllers.js';
+import { DEMO_SCENE } from '/shared/demoScene.js';
+import { DT, PLAYER_ID, createRound, step } from '/shared/sim.js';
+import { ENEMY_LABELS, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
+import { RoundRenderer } from './roundRenderer.js';
+
+const VIEW_KEY = 'tenure.roundView'; // separate from the level viewer's choice
+const VIEWS = ['flat', 'iso'];
+const $ = (id) => document.getElementById(id);
+
+const KEYS = {
+  KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+};
+
+function storedView() {
+  try {
+    return localStorage.getItem(VIEW_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export class RoundGame {
+  constructor() {
+    this.canvases = { iso: $('round-iso'), flat: $('round-flat') };
+    this.renderers = { iso: new RoundRenderer(this.canvases.iso, 'iso'), flat: new RoundRenderer(this.canvases.flat, 'flat') };
+    this.view = VIEWS.includes(storedView()) ? storedView() : 'flat';
+    this.roomsData = null;
+    this.state = null;
+    this.running = false;
+    this.pressed = new Set();
+    this.edges = { pickup: false, switchWeapon: false };
+    this.mouse = { x: 0, y: 0, down: false, inside: false };
+    this.fx = { flash: {}, hurt: 0, aimLine: true };
+    this.last = 0;
+    this.acc = 0;
+    this.toast = { text: '', left: 0 };
+    this.bind();
+    for (const b of document.querySelectorAll('[data-round-view]')) {
+      b.addEventListener('click', () => this.setView(b.dataset.roundView));
+    }
+    $('round-restart').addEventListener('click', () => this.restart());
+    this.setView(this.view);
+  }
+
+  async load() {
+    this.roomsData ??= await (await fetch('/rooms.json')).json();
+  }
+
+  async start() {
+    await this.load();
+    this.restart();
+    if (!this.running) {
+      this.running = true;
+      this.last = performance.now();
+      requestAnimationFrame((t) => this.frame(t));
+    }
+  }
+
+  stop() {
+    this.running = false;
+    this.pressed.clear();
+    this.mouse.down = false;
+  }
+
+  restart() {
+    const seed = new URLSearchParams(location.search).get('seed') ?? DEMO_SCENE.seed;
+    const { enemies, chestWeapon, roomNumber, variant, mirror } = DEMO_SCENE;
+    this.state = createRound({ roomsData: this.roomsData, seed, roomNumber, variant, mirror, enemies: [...enemies], chestWeapon });
+    for (const r of Object.values(this.renderers)) {
+      r.room = null;
+      r.setRoom(this.state.room);
+    }
+    this.fx = { flash: {}, hurt: 0, aimLine: true };
+    this.acc = 0;
+    $('round-overlay').hidden = true;
+    this.say('WASD bewegen · Maus zielen · Linksklick feuern');
+    $('round-room').textContent = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
+    this.renderHud();
+  }
+
+  setView(view) {
+    if (!VIEWS.includes(view)) return;
+    this.view = view;
+    this.canvases.iso.hidden = view !== 'iso';
+    this.canvases.flat.hidden = view !== 'flat';
+    for (const b of document.querySelectorAll('[data-round-view]')) {
+      b.setAttribute('aria-pressed', String(b.dataset.roundView === view));
+    }
+    try {
+      localStorage.setItem(VIEW_KEY, view);
+    } catch {
+      // The choice is only not remembered.
+    }
+    this.renderers[view].resize();
+  }
+
+  // --- Devices: the human controller -------------------------------------
+
+  bind() {
+    window.addEventListener('keydown', (e) => {
+      if (!this.running || e.target instanceof HTMLInputElement) return;
+      if (KEYS[e.code]) {
+        this.pressed.add(KEYS[e.code]);
+        e.preventDefault();
+      } else if (e.code === 'KeyE' && !e.repeat) this.edges.pickup = true;
+      else if (e.code === 'KeyQ' && !e.repeat) this.edges.switchWeapon = true;
+      else if (e.code === 'KeyR' && this.state?.phase !== 'playing') this.restart();
+    });
+    window.addEventListener('keyup', (e) => {
+      if (KEYS[e.code]) this.pressed.delete(KEYS[e.code]);
+    });
+    window.addEventListener('blur', () => {
+      this.pressed.clear();
+      this.mouse.down = false;
+    });
+    for (const canvas of Object.values(this.canvases)) {
+      canvas.addEventListener('mousemove', (e) => this.onMouse(e, canvas));
+      canvas.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        this.onMouse(e, canvas);
+        this.mouse.down = true;
+        e.preventDefault();
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouse.down = false;
+    });
+  }
+
+  onMouse(event, canvas) {
+    const rect = canvas.getBoundingClientRect();
+    this.mouse.x = event.clientX - rect.left;
+    this.mouse.y = event.clientY - rect.top;
+    this.mouse.inside = true;
+  }
+
+  /** The controller of the avatar: reads the devices once per simulation step. */
+  humanController = () => {
+    const p = this.pressed;
+    const target = this.renderers[this.view].pointerToTile(this.mouse.x, this.mouse.y);
+    const input = {
+      moveX: (p.has('right') ? 1 : 0) - (p.has('left') ? 1 : 0),
+      moveY: (p.has('down') ? 1 : 0) - (p.has('up') ? 1 : 0),
+      fire: this.mouse.down && this.state.phase !== 'lost',
+      pickup: this.edges.pickup,
+      switchWeapon: this.edges.switchWeapon,
+    };
+    if (this.mouse.inside) Object.assign(input, { aimX: target.x, aimY: target.y });
+    this.edges.pickup = false;
+    this.edges.switchWeapon = false;
+    return input;
+  };
+
+  // --- Loop ---------------------------------------------------------------
+
+  frame(now) {
+    if (!this.running) return;
+    const dt = Math.min(0.25, (now - this.last) / 1000);
+    this.last = now;
+    this.acc += dt;
+    let steps = 0;
+    while (this.acc >= DT && steps < 8) {
+      this.acc -= DT;
+      steps += 1;
+      if (this.state.phase !== 'lost') {
+        step(this.state, { [PLAYER_ID]: this.humanController, ...placeholderEnemies(this.state) });
+        this.consume();
+      }
+    }
+    for (const id of Object.keys(this.fx.flash)) this.fx.flash[id] = Math.max(0, this.fx.flash[id] - dt);
+    this.fx.hurt = Math.max(0, this.fx.hurt - dt);
+    this.toast.left = Math.max(0, this.toast.left - dt);
+    this.renderers[this.view].draw(this.state, this.fx);
+    this.renderHud();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** Turns the events of the steps into feedback (HIT-FEEDBACK). */
+  consume() {
+    for (const ev of this.state.events.splice(0)) {
+      if (ev.type === 'hit') this.fx.flash[ev.target] = 0.12;
+      else if (ev.type === 'player-hit') this.fx.hurt = 0.4;
+      else if (ev.type === 'pickup') this.say(`${WEAPON_LABELS[ev.weapon]} aufgenommen – Q wechselt die Waffe`);
+      else if (ev.type === 'switch') this.say(`Waffe: ${WEAPON_LABELS[ev.weapon]}`);
+      else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} erledigt`);
+      else if (ev.type === 'cleared') this.say(`Raum gesäubert · +${ev.heal} Gesundheit · der Ausgang ist offen`);
+    }
+    if (this.state.phase === 'lost') this.showOutcome(false);
+    else if (this.state.phase === 'cleared' && $('round-overlay').hidden) this.showOutcome(true);
+  }
+
+  say(text) {
+    this.toast = { text, left: 4 };
+    $('round-status').textContent = text;
+  }
+
+  showOutcome(won) {
+    $('round-overlay').hidden = false;
+    $('round-outcome').textContent = won ? 'Raum gesäubert' : 'Die Fakultät ist erledigt';
+    $('round-detail').textContent = won
+      ? `Zeit ${this.state.time.toFixed(1)} s · Gesundheit ${this.state.player.hp}`
+      : `Die Gesundheit ist bei 0. Zeit ${this.state.time.toFixed(1)} s`;
+    $('round-restart').focus();
+  }
+
+  // --- HUD ----------------------------------------------------------------
+
+  renderHud() {
+    const s = this.state;
+    if (!s) return;
+    const hp = s.player.hp;
+    $('hud-hp-fill').style.width = `${(100 * hp) / TUNING.playerMaxHealth}%`;
+    $('hud-hp-text').textContent = `${hp} / ${TUNING.playerMaxHealth}`;
+    s.player.weapons.forEach((w, i) => {
+      const el = $(`hud-weapon-${i}`);
+      el.textContent = w ? `${i + 1} · ${WEAPON_LABELS[w]} (${WEAPONS[w].damage}×${WEAPONS[w].pellets}, ${WEAPONS[w].shotsPerSecond}/s)` : `${i + 1} · leer`;
+      el.classList.toggle('active', i === s.player.held && Boolean(w));
+      el.classList.toggle('empty', !w);
+    });
+    $('hud-enemies').textContent = `Gegner: ${s.enemies.length}`;
+    $('hud-time').textContent = `${s.time.toFixed(1)} s`;
+    const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
+    $('key-e').classList.toggle('hot', nearChest);
+  }
+}

@@ -34,6 +34,7 @@
         <header class="toolbar">
           <span>Spieler: <strong id="current-player"></strong></span>
           <button id="change-name" type="button" class="link">Namen ändern</button>
+          <button id="start-round" type="button">Hörsaal-Demo spielen</button>
           <form id="seed-form" class="seed-form">
             <label for="seed">Seed</label>
             <input id="seed" name="seed" type="text" maxlength="64" placeholder="leer = zufällig" />
@@ -56,6 +57,52 @@
           <p class="hint">WASD / Pfeiltasten: Kamera bewegen · Mausrad: Zoom</p>
           <p id="level-info" class="info"></p>
         </div>
+      </section>
+
+      <!-- Screen 3: the playable round (lecture hall demo) -->
+      <section id="round-screen" class="screen" hidden>
+        <header class="toolbar">
+          <strong>Hörsaal-Demo</strong>
+          <span>Raum: <strong id="round-room"></strong></span>
+          <button id="round-back" type="button" class="link">Zurück</button>
+          <span class="view-switch" role="group" aria-label="Ansicht">
+            <button type="button" data-round-view="flat" aria-pressed="true">Flach 2D</button>
+            <button type="button" data-round-view="iso" aria-pressed="false">Isometrisch</button>
+          </span>
+        </header>
+        <div class="hud" aria-label="Anzeige">
+          <div class="hud-block">
+            <span class="hud-label">Gesundheit</span>
+            <div class="bar"><div id="hud-hp-fill" class="bar-fill"></div></div>
+            <span id="hud-hp-text"></span>
+          </div>
+          <div class="hud-block">
+            <span class="hud-label">Waffen (Q wechselt)</span>
+            <div class="weapons">
+              <span id="hud-weapon-0" class="weapon"></span>
+              <span id="hud-weapon-1" class="weapon"></span>
+            </div>
+          </div>
+          <div class="hud-block"><span id="hud-enemies"></span><span id="hud-time"></span></div>
+        </div>
+        <div class="stage">
+          <canvas id="round-flat"></canvas>
+          <canvas id="round-iso" hidden></canvas>
+          <div id="round-overlay" class="overlay" hidden>
+            <h2 id="round-outcome"></h2>
+            <p id="round-detail"></p>
+            <button id="round-restart" type="button">Nochmal (R)</button>
+          </div>
+        </div>
+        <footer class="legend">
+          <span class="key">WASD / Pfeile</span> Bewegen
+          <span class="key">Maus</span> Zielen
+          <span class="key">Linksklick</span> Feuern
+          <span id="key-e" class="key">E</span> Aufnehmen
+          <span class="key">Q</span> Wechseln
+          <span class="key">R</span> Neustart
+          <span id="round-status" class="status"></span>
+        </footer>
       </section>
     </main>
     <footer id="app-version" class="app-version"></footer>

@@ -1,0 +1,345 @@
+// The rules of a round as one deterministic simulation (tenure SHARED-RULES).
+// It runs the same in the browser, on the server and in tests: fixed steps of
+// simulation time, every random choice drawn from the seed, no clock, no screen.
+//
+// Every actor acts only through the input of its controller (ACTOR-CONTROL):
+//   input = { moveX, moveY, aimX, aimY, fire, pickup, switchWeapon }
+// moveX/moveY are -1..1, aimX/aimY a point in tile coordinates, fire a held
+// button, pickup and switchWeapon are presses of this step only.
+// A controller is a function (view, actorId) => input, where `view` is
+// observe(state). See docs/work-packages/hoersaal-demo/controller-contract.md.
+
+import { createRng, hashSeed, normalizeSeed } from './rng.js';
+import { circleBlocked, isSolidAt, loadRoom, moveCircle, tileCenter } from './room.js';
+import { ENEMIES, ROOM_PLAN, TUNING, WEAPONS } from './tuning.js';
+
+/** One simulation step is 1/60 second. */
+export const DT = 1 / 60;
+export const PLAYER_RADIUS = 0.35;
+export const ENEMY_RADIUS = 0.4;
+export const SHOT_SPEED = 20; // tiles per second, player shots
+export const ENEMY_SHOT_SPEED = 9;
+export const ENEMY_SHOT_RANGE = 14;
+export const PICKUP_DISTANCE = 1.6;
+const SPREAD = { 'red-pen': 0, 'chalk-shotgun': 0.18, 'citation-gun': 0.03 };
+const CONTACT_REACH = 0.3; // enemy touches the player when the bodies are this close
+
+export const PLAYER_ID = 'player';
+
+/**
+ * Starts a round in one room.
+ *   roomsData : the parsed design/rooms/rooms.json
+ *   seed      : string, every random choice comes from it
+ *   roomNumber, variant, mirror : the map; mirror flips it top to bottom
+ *   enemies   : optional list of enemy types; otherwise the room's threat budget is filled
+ *   chestWeapon : the weapon the chest holds, if the map has a chest
+ */
+export function createRound({ roomsData, seed, roomNumber = 2, variant = 'a', mirror = false, enemies, chestWeapon }) {
+  const normalized = normalizeSeed(seed);
+  const rng = createRng(hashSeed(normalized));
+  let room = loadRoom(roomsData, roomNumber, variant);
+  if (mirror) room = mirrorRoom(room);
+
+  const entrance = room.entrances[0] ?? room.playerStarts[0];
+  const startCell = room.playerStarts[0] ?? { x: entrance.x + 1, y: entrance.y };
+  const start = tileCenter(startCell);
+
+  const types = enemies ?? fillBudget(rng, roomNumber);
+  const free = room.spawns.filter((s) => distanceToCells(s, room.entrances.length ? room.entrances : [startCell]) >= 6);
+  const spawns = shuffle(rng, free.length >= types.length ? free : room.spawns);
+  const list = types.slice(0, spawns.length).map((type, i) => {
+    const { x, y } = tileCenter(spawns[i]);
+    return { id: `e${i + 1}`, type, x, y, hp: ENEMIES[type].health, cooldown: ENEMIES[type].attackSeconds, aimX: x, aimY: y };
+  });
+
+  const chests = room.chests.map((cell, i) => ({
+    id: `c${i + 1}`,
+    ...tileCenter(cell),
+    weapon: chestWeapon ?? 'chalk-shotgun',
+    taken: false,
+  }));
+
+  return {
+    seed: normalized,
+    rng,
+    tick: 0,
+    time: 0,
+    roomNumber,
+    room,
+    exitOpen: false,
+    phase: 'playing', // playing | cleared | lost
+    player: {
+      id: PLAYER_ID,
+      x: start.x,
+      y: start.y,
+      aimX: start.x + 1,
+      aimY: start.y,
+      hp: TUNING.playerMaxHealth,
+      weapons: ['red-pen', null],
+      held: 0,
+      cooldown: 0,
+    },
+    enemies: list,
+    chests,
+    shots: [],
+    nextShotId: 1,
+    events: [],
+    cleared: false,
+  };
+}
+
+function mirrorRoom(room) {
+  const tiles = [...room.tiles].reverse();
+  return loadRoom({ rooms: [{ room: room.number, variant: room.variant, idea: room.idea, tiles }] }, room.number, room.variant);
+}
+
+function fillBudget(rng, roomNumber) {
+  let budget = ROOM_PLAN.find((r) => r.number === roomNumber)?.threatBudget ?? 0;
+  const allowed = Object.entries(ENEMIES).filter(([, e]) => e.firstRoom <= roomNumber);
+  const out = [];
+  for (;;) {
+    const affordable = allowed.filter(([, e]) => e.threat <= budget);
+    if (affordable.length === 0) return out;
+    const [type, e] = rng.pick(affordable);
+    out.push(type);
+    budget -= e.threat;
+  }
+}
+
+function distanceToCells(cell, cells) {
+  return Math.min(...cells.map((c) => Math.hypot(c.x - cell.x, c.y - cell.y)));
+}
+
+function shuffle(rng, items) {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/** What a controller may read: plain data, no functions, no random generator. */
+export function observe(state) {
+  return {
+    tick: state.tick,
+    time: state.time,
+    phase: state.phase,
+    exitOpen: state.exitOpen,
+    room: { number: state.room.number, width: state.room.width, height: state.room.height, tiles: state.room.tiles },
+    player: { ...state.player, weapons: [...state.player.weapons] },
+    enemies: state.enemies.map((e) => ({ ...e })),
+    chests: state.chests.map((c) => ({ ...c })),
+    shots: state.shots.map((s) => ({ ...s })),
+  };
+}
+
+/** The state without the random generator and the event queue, to compare two runs. */
+export function snapshot(state) {
+  const { rng, events, room, ...rest } = state; // eslint-disable-line no-unused-vars
+  return JSON.parse(JSON.stringify({ ...rest, room: { number: room.number, variant: room.variant } }));
+}
+
+export function heldWeapon(state) {
+  return state.player.weapons[state.player.held];
+}
+
+const clean = (input = {}) => ({
+  moveX: clamp(Number(input.moveX) || 0, -1, 1),
+  moveY: clamp(Number(input.moveY) || 0, -1, 1),
+  aimX: Number.isFinite(input.aimX) ? input.aimX : null,
+  aimY: Number.isFinite(input.aimY) ? input.aimY : null,
+  fire: Boolean(input.fire),
+  pickup: Boolean(input.pickup),
+  switchWeapon: Boolean(input.switchWeapon),
+});
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+/**
+ * Advances the round by one fixed step. `controllers` maps an actor id
+ * ('player', 'e1', ...) to its controller; an actor without one stands still.
+ */
+export function step(state, controllers = {}) {
+  if (state.phase === 'lost') return state;
+  const view = observe(state);
+  const inputs = {};
+  for (const id of [PLAYER_ID, ...state.enemies.map((e) => e.id)]) {
+    inputs[id] = clean(controllers[id]?.(view, id));
+  }
+
+  actPlayer(state, inputs[PLAYER_ID]);
+  for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
+  moveShots(state);
+  settle(state);
+
+  state.tick += 1;
+  state.time = state.tick * DT;
+  return state;
+}
+
+function actPlayer(state, input) {
+  const p = state.player;
+  if (input.aimX !== null) {
+    p.aimX = input.aimX;
+    p.aimY = input.aimY;
+  }
+  const len = Math.hypot(input.moveX, input.moveY);
+  if (len > 0) {
+    const speed = TUNING.moveSpeedTilesPerSec * DT;
+    moveCircle(state.room, p, (input.moveX / len) * speed, (input.moveY / len) * speed, PLAYER_RADIUS, state.exitOpen);
+  }
+  p.cooldown = Math.max(0, p.cooldown - DT);
+
+  if (input.switchWeapon) {
+    const other = 1 - p.held;
+    if (p.weapons[other]) {
+      p.held = other;
+      state.events.push({ type: 'switch', weapon: p.weapons[other] });
+    }
+  }
+  if (input.pickup) pickUp(state);
+
+  if (input.fire && p.cooldown <= 0) {
+    const weapon = WEAPONS[p.weapons[p.held]];
+    p.cooldown = 1 / weapon.shotsPerSecond;
+    const base = Math.atan2(p.aimY - p.y, p.aimX - p.x);
+    const spread = SPREAD[p.weapons[p.held]] ?? 0;
+    for (let i = 0; i < weapon.pellets; i++) {
+      const angle = base + (weapon.pellets > 1 || spread > 0 ? (state.rng.next() * 2 - 1) * spread : 0);
+      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles);
+    }
+    state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
+  }
+}
+
+/** E: takes the weapon of the nearest chest. A free place is filled; with both full the held weapon is replaced. */
+function pickUp(state) {
+  const p = state.player;
+  const chest = state.chests
+    .filter((c) => !c.taken && Math.hypot(c.x - p.x, c.y - p.y) <= PICKUP_DISTANCE)
+    .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+  if (!chest) return;
+  const free = p.weapons.indexOf(null);
+  const place = free === -1 ? p.held : free;
+  p.weapons[place] = chest.weapon;
+  p.held = place;
+  chest.taken = true;
+  state.events.push({ type: 'pickup', weapon: chest.weapon, x: chest.x, y: chest.y });
+}
+
+function actEnemy(state, enemy, input) {
+  const def = ENEMIES[enemy.type];
+  if (input.aimX !== null) {
+    enemy.aimX = input.aimX;
+    enemy.aimY = input.aimY;
+  }
+  const len = Math.hypot(input.moveX, input.moveY);
+  if (len > 0) {
+    const speed = def.speedTilesPerSec * DT;
+    moveCircle(state.room, enemy, (input.moveX / len) * speed, (input.moveY / len) * speed, ENEMY_RADIUS, state.exitOpen);
+  }
+  enemy.cooldown = Math.max(0, enemy.cooldown - DT);
+  if (!input.fire || enemy.cooldown > 0) return;
+
+  const p = state.player;
+  if (def.attack === 'contact') {
+    if (Math.hypot(p.x - enemy.x, p.y - enemy.y) <= PLAYER_RADIUS + ENEMY_RADIUS + CONTACT_REACH) {
+      enemy.cooldown = def.attackSeconds;
+      damagePlayer(state, def.damage, enemy.x, enemy.y);
+    }
+  } else {
+    enemy.cooldown = def.attackSeconds;
+    const angle = Math.atan2(enemy.aimY - enemy.y, enemy.aimX - enemy.x);
+    addShot(state, enemy.id, enemy.x, enemy.y, angle, ENEMY_SHOT_SPEED, def.damage, ENEMY_SHOT_RANGE);
+  }
+}
+
+function addShot(state, owner, x, y, angle, speed, damage, range) {
+  state.shots.push({
+    id: state.nextShotId++,
+    owner,
+    x: x + Math.cos(angle) * 0.4,
+    y: y + Math.sin(angle) * 0.4,
+    dx: Math.cos(angle),
+    dy: Math.sin(angle),
+    speed,
+    damage,
+    left: range,
+  });
+}
+
+const SUBSTEP = 0.1;
+
+/** A shot flies straight and ends at the first wall, cover or valid target (HIT-RULE). */
+function moveShots(state) {
+  const alive = [];
+  for (const shot of state.shots) {
+    let travel = shot.speed * DT;
+    let ended = false;
+    while (travel > 0 && !ended) {
+      const d = Math.min(SUBSTEP, travel, shot.left);
+      shot.x += shot.dx * d;
+      shot.y += shot.dy * d;
+      shot.left -= d;
+      travel -= d;
+      if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen)) {
+        state.events.push({ type: 'wall', x: shot.x, y: shot.y });
+        ended = true;
+      } else if (shot.owner === PLAYER_ID) {
+        const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
+        if (target) {
+          hitEnemy(state, target, shot);
+          ended = true;
+        }
+      } else if (Math.hypot(state.player.x - shot.x, state.player.y - shot.y) <= PLAYER_RADIUS) {
+        damagePlayer(state, shot.damage, shot.x, shot.y);
+        ended = true;
+      }
+      if (!ended && shot.left <= 1e-9) ended = true;
+    }
+    if (!ended) alive.push(shot);
+  }
+  state.shots = alive;
+}
+
+function hitEnemy(state, enemy, shot) {
+  enemy.hp = Math.max(0, enemy.hp - shot.damage);
+  state.events.push({ type: 'hit', target: enemy.id, enemy: enemy.type, damage: shot.damage, hp: enemy.hp, x: shot.x, y: shot.y });
+}
+
+function damagePlayer(state, damage, x, y) {
+  const p = state.player;
+  if (state.phase === 'lost') return;
+  p.hp = Math.max(0, p.hp - damage);
+  state.events.push({ type: 'player-hit', damage, hp: p.hp, x, y });
+}
+
+/** Removes the defeated, opens the exit of a cleared room and ends the round on a loss. */
+function settle(state) {
+  const p = state.player;
+  for (const e of state.enemies.filter((x) => x.hp <= 0)) state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
+  state.enemies = state.enemies.filter((e) => e.hp > 0);
+
+  if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared) {
+    state.cleared = true;
+    state.exitOpen = true;
+    state.phase = 'cleared';
+    p.hp = Math.min(TUNING.playerMaxHealth, p.hp + TUNING.roomClearHeal);
+    state.events.push({ type: 'cleared', heal: TUNING.roomClearHeal });
+  }
+  if (p.hp <= 0 && state.phase !== 'lost') {
+    state.phase = 'lost';
+    state.events.push({ type: 'lost' });
+  }
+}
+
+/** Runs the round for `ticks` steps with the given controllers; returns the state. */
+export function run(state, controllers, ticks) {
+  for (let i = 0; i < ticks; i++) step(state, controllers);
+  return state;
+}
+
+export { circleBlocked };

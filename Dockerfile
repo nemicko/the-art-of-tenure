@@ -23,6 +23,7 @@ COPY package.json ./
 COPY server ./server
 COPY shared ./shared
 COPY client ./client
+COPY design/rooms ./design/rooms
 RUN printf '{"version":"%s","revision":"%s"}\n' "$APP_VERSION" "$SOURCE_REVISION" > client/version.json \
  && mkdir -p /data && chown node:node /data
 
