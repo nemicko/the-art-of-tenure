@@ -1,0 +1,59 @@
+---
+aim: tenure.hoersaal_demo
+kind: intent
+parent: tenure
+nature: project
+---
+
+# Hörsaal-Demo
+
+## Summary
+
+Die nächste Arbeitsrunde liefert einen im Browser testbaren Hörsaal-Prototyp. Die Demo ist abgeschlossen, wenn die Rollen ihre Ergebnisse übergeben haben und die gemeinsame Abnahme belegt ist. Spielregeln und Werte liegen in tenure.gameplay. Die reguläre Releasefreigabe folgt tenure.verification.
+
+Game Design und Architect liefern früh Szene und Controller-Vertrag. Development kann mit einem Test-Controller beginnen, während Quality Control die Gegner-Controller umsetzt und Deployment den Testlauf vorbereitet.
+
+## Requirements
+
+- **DEMO-SCOPE** — Die Demo verwendet Raum `tenure.gameplay#Record:RoomPlan[2]`, eine vorhandene Kartenvariante und einen festen Seed. Sie zeigt Avatarsteuerung, Waffenaufnahme und Waffenwechsel sowie Grunt und Drone.
+- **HANDOFF** — Jede Rolle nennt zu ihrem Ergebnis die AIM-Adressen, den Commit oder Build, den Start- oder Testbefehl und das beobachtete Ergebnis. Offene Entscheidungen gehen mit dem betroffenen AIM-Bezug an die zuständige Rolle.
+- **DEMO-ACCEPTANCE** — Die Abnahme verwendet denselben Build und dieselbe Hörsaal-Szene für alle Prüfschritte. Bestanden ist die Demo, wenn alle Prüfschritte belegt sind und der Gegnercode unabhängig geprüft wurde.
+
+## Persona: DemoReviewer
+
+### Summary
+
+Eine prüfende Person, die den Gegnercode nicht geschrieben hat und ihn im frischen, lesenden Reviewer-Modus gemäß AIM v7.0 §11 beurteilt.
+
+### Access
+
+- Prüft die Hörsaal-Demo — [invokes](aim:tenure.hoersaal_demo#Process:AcceptDemo)
+
+## Process: AcceptDemo
+
+### Summary
+
+Gemeinsame Abnahme eines eindeutig identifizierten Builds mit reproduzierbarer Hörsaal-Szene.
+
+### Steps
+
+1. Starte die festgelegte Szene per Test-URL oder dokumentiertem Container-Start. Vergleiche die Version im Spiel und in /version.json mit der übergebenen Build-Version — [needs](aim:tenure.hoersaal_demo.deployment#Output:TestBuild), [needs](aim:tenure.hoersaal_demo.game_design#Output:SceneHandoff)
+2. Bewege den Avatar mit WASD oder den Pfeiltasten. Ziele mit der Maus und feuere per Linksklick. Prüfe, dass ein Schuss an Deckung endet und ein Treffer auf einen Gegner sofort sichtbar wird und dessen Gesundheitsanzeige verändert — [needs](aim:tenure.hoersaal_demo.development#Output:PlayablePrototype)
+3. Nimm die zweite Waffe mit E an der Kiste auf. Wechsle mit Q zwischen beiden Waffen und vergleiche die Anzeige. Wechsle zwischen Isometrie und flacher Ansicht und prüfe Position, Gesundheit und aktive Waffe im selben Simulationsstand.
+4. Beobachte Annäherung und Kontaktangriff des Grunts sowie Distanzverhalten und Angriff der Drone. Wiederhole die automatisierte Prüfung mit demselben Startzustand, Seed und denselben Spielereingaben. Vergleiche Gegneraktionen und Endzustand und prüfe den unabhängigen Review des Gegnercodes — [needs](aim:tenure.hoersaal_demo.quality_control#Output:EnemyControllersAndTests), [needs](aim:tenure.hoersaal_demo.architect#Output:ControllerContract)
+5. Prüfe die Übergaben der Rollen. Halte den Befund pro Prüfschritt und offene Abweichungen für die zuständige Rolle fest — [satisfies](aim:tenure.hoersaal_demo#Requirements[HANDOFF]), [produces](aim:tenure.hoersaal_demo#Output:DemoEvidence)
+
+## Output: DemoEvidence
+
+### Summary
+
+Der nachvollziehbare Abnahmenachweis für genau die Hörsaal-Demo.
+
+### Format
+
+- document
+
+### Ensures
+
+- Nennt Test-URL oder Startbefehl, Commit, Version, Image-Digest, Seed und Testschritte.
+- Enthält erwartete und beobachtete Ergebnisse aller Prüfschritte sowie den unabhängigen Review. Das Gesamturteil lautet bestanden, wenn alle Prüfschritte bestanden sind und der unabhängige Review vorliegt — [satisfies](aim:tenure.hoersaal_demo#Requirements[DEMO-ACCEPTANCE])

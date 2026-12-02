@@ -1,0 +1,45 @@
+---
+aim: tenure.hoersaal_demo.quality_control
+kind: intent
+parent: tenure.hoersaal_demo
+nature: project
+owner: "Quality Control"
+---
+
+# Arbeitspaket Quality Control
+
+## Summary
+
+Quality Control implementiert die Gegner-KI für Grunt und Drone und liefert die reproduzierbaren Prüfungen.
+
+## Requirements
+
+- **ENEMY-AI** — Quality Control implementiert Grunt und Drone als Computer-Controller gemäß `tenure.gameplay#Record:Enemy[grunt]` und `tenure.gameplay#Record:Enemy[drone]`. Die Controller liefern Eingaben über den gemeinsamen Simulationsvertrag. — from [tenure#Requirements[ACTOR-CONTROL]]
+- **AUTOMATED-TESTS** — Quality Control prüft Annäherung, Kontaktangriff und Angriffstakt des Grunts sowie Distanzverhalten, Deckung und Angriffstakt der Drone mit einem reproduzierbaren Startzustand gemäß `tenure.verification#Requirements[REPEATABLE]`.
+- **BROWSER-CHECK** — Quality Control ordnet Steuerung und Waffenwechsel den Gates `tenure.verification#Record:QualityGate[controls]` und `tenure.verification#Record:QualityGate[weapons]` zu. Die Rolle gleicht die Erwähnung von Gegner-Drops im Gate weapons mit `tenure.gameplay#Requirements[WEAPON-CHOICE]` ab.
+
+## Organisation: QualityControl
+
+### Summary
+
+Die Gruppe, die in dieser Runde die Rolle Quality Control übernimmt.
+
+### Access
+
+- Verantwortet die Übergabe dieses Arbeitspakets — [produces](aim:tenure.hoersaal_demo.quality_control#Output:EnemyControllersAndTests)
+
+## Output: EnemyControllersAndTests
+
+### Summary
+
+Der Gegnercode und die Prüfnachweise, die eine andere Person nachvollziehen kann.
+
+### Format
+
+- file — Git-Stand mit Controller-Code und Prüfnachweisen
+
+### Ensures
+
+- Enthält einen Grunt-Controller für Annäherung und Kontaktangriff sowie einen Drone-Controller für das festgelegte Verhalten bei Distanz und Deckung. — [reads](aim:tenure.gameplay#Record:Enemy), [satisfies](aim:tenure.hoersaal_demo.quality_control#Requirements[ENEMY-AI])
+- Beide automatisierten Fälle belegen den Angriffstakt aus dem Enemy-Record. Der Wiederholungstest führt bei identischem Startzustand, Seed und Verlauf der Spielereingaben zu denselben Gegneraktionen und demselben Endzustand. — [satisfies](aim:tenure.hoersaal_demo.quality_control#Requirements[AUTOMATED-TESTS])
+- Der Browserlauf hält erwartetes und beobachtetes Verhalten für Steuerung, Waffenwechsel und beide Gegnerarten fest. Der unabhängige Review ist im gemeinsamen Abnahmenachweis verlinkt. — [satisfies](aim:tenure.hoersaal_demo.quality_control#Requirements[BROWSER-CHECK])

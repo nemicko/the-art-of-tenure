@@ -1,0 +1,43 @@
+---
+aim: tenure.hoersaal_demo.game_design
+kind: intent
+parent: tenure.hoersaal_demo
+nature: project
+owner: "Game Design"
+---
+
+# Arbeitspaket Game Design
+
+## Summary
+
+Game Design legt die Hörsaal-Szene fest und klärt die für die Demo benötigten Gegnerregeln.
+
+## Requirements
+
+- **SCENE** — Game Design wählt eine vorhandene Variante des Hörsaals, einen festen Seed, eine Kiste mit einer zweiten Waffe aus `tenure.gameplay#Record:Weapon` und eine zum Bedrohungsbudget passende Belegung mit Grunt und Drone. Maßgeblich sind `tenure.gameplay#Requirements[ROOM-MAPS]` und `tenure.gameplay#Requirements[WEAPON-CHOICE]`.
+- **ENEMY-RULES** — Game Design klärt fehlende Regeln und Werte im Gameplay-Intent. Für die Drone legt die Rolle fest, was Abstand halten bedeutet und wie Sichtlinie und Deckung ihr Verhalten beeinflussen.
+
+## Organisation: GameDesign
+
+### Summary
+
+Die Gruppe, die in dieser Runde die Rolle Game Design übernimmt.
+
+### Access
+
+- Verantwortet die Übergabe dieses Arbeitspakets — [produces](aim:tenure.hoersaal_demo.game_design#Output:SceneHandoff)
+
+## Output: SceneHandoff
+
+### Summary
+
+Die Definition der Szene und die beobachtbaren Beispiele für Development und Quality Control.
+
+### Format
+
+- document
+
+### Ensures
+
+- Nennt Kartenvariante, Seed, zweite Waffe, Position der Kiste und Gegnerbelegung so, dass beide Rollen denselben Startzustand herstellen können. Die Szene erlaubt Waffenaufnahme und die Beobachtung beider Gegnertypen in einem Durchlauf. — [reads](aim:tenure.gameplay#Record:RoomPlan), [reads](aim:tenure.gameplay#Record:Weapon), [satisfies](aim:tenure.hoersaal_demo.game_design#Requirements[SCENE]), [satisfies](aim:tenure.hoersaal_demo#Requirements[DEMO-SCOPE])
+- Nennt für Grunt und Drone je einen Ausgangszustand mit erwarteter Beobachtung. Das Drone-Beispiel erfasst auch beide Seiten der Deckung und verweist auf die festgelegten AIM-Regeln und Werte. — [reads](aim:tenure.gameplay#Record:Enemy), [satisfies](aim:tenure.hoersaal_demo.game_design#Requirements[ENEMY-RULES])
