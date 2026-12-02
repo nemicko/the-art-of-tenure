@@ -116,6 +116,7 @@ test('two browsers play one round: the host moves the player, the guest moves a 
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
 
+  net.lobby.sessions.get(code).state.allies.forEach((a, i) => Object.assign(a, { x: 10.5 + i, y: 1.5 })); // out of the way
   await pump(2);
   const v0 = host.last('state').view;
   assert.equal(v0.you.actor, 'player');

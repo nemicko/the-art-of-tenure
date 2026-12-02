@@ -23,6 +23,8 @@ const setup = (opts = {}) => {
   lobby.handle(host, { t: 'create' });
   return { lobby, host, results, session: () => lobby.sessions.get('ABCD') };
 };
+/** Puts the Allies on the free top row of room 1, out of the way of the player. */
+const park = (state) => state.allies.forEach((a, i) => Object.assign(a, { x: 10.5 + i, y: 1.5 }));
 const ticks = (lobby, n) => {
   for (let i = 0; i < n; i++) lobby.tick();
 };
@@ -106,12 +108,13 @@ test('inputs: the host moves the player, the guest moves the claimed Ally, the o
   lobby.handle(g, { t: 'claim', actor: 'a1' });
   lobby.handle(host, { t: 'start' });
   const s = session().state;
+  park(s);
   const p0 = { x: s.player.x, y: s.player.y };
   const a1 = { x: s.allies[0].x, y: s.allies[0].y };
   const a2 = { x: s.allies[1].x, y: s.allies[1].y };
   lobby.handle(host, { t: 'input', moveX: 1, aimX: 9, aimY: 7 });
   lobby.handle(g, { t: 'input', moveY: 1 });
-  ticks(lobby, 90);
+  ticks(lobby, 60);
   assert.ok(s.player.x > p0.x + 1, 'the player went right');
   assert.ok(Math.abs(s.allies[0].x - a1.x) < 0.01 && s.allies[0].y > a1.y + 1, 'the claimed Ally went down, as its guest said');
   assert.notDeepEqual({ x: s.allies[1].x, y: s.allies[1].y }, a2, 'a computer Ally follows the player');
@@ -280,9 +283,11 @@ test('single player stays: a round with only the host runs with computer Allies'
   const { lobby, host, session } = setup();
   lobby.handle(host, { t: 'start' });
   const s = session().state;
+  park(s);
   const a = { x: s.allies[0].x, y: s.allies[0].y };
+  const p0 = s.player.x;
   lobby.handle(host, { t: 'input', moveX: 1 });
   ticks(lobby, 120);
-  assert.ok(s.player.x > a.x, 'the player moved');
+  assert.ok(s.player.x > p0 + 1, 'the player moved');
   assert.notDeepEqual({ x: s.allies[0].x, y: s.allies[0].y }, a, 'the computer Allies follow');
 });

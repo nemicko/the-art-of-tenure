@@ -6,6 +6,7 @@
 import { allyControllers } from '/shared/allyControllers.js';
 import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
+import { sceneRound } from '/shared/scene.js';
 import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, startSabotage, step, timeLeft } from '/shared/sim.js';
 import { randomSeed } from '/shared/rng.js';
 import { REPAIR, ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
@@ -177,8 +178,8 @@ export class RoundGame {
       // A whole round: a fresh seed each time unless the URL fixes one (FRESH-ROUNDS).
       this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? randomSeed() });
     } else {
-      const { enemies, chestWeapon, roomNumber, variant, mirror } = DEMO_SCENE;
-      this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? DEMO_SCENE.seed, roomNumber, variant, mirror, enemies: [...enemies], chestWeapon, singleRoom: true });
+      // The lecture hall scene of Game Design: fixed tiles for the player and the enemies, no Allies (DEMO-SCOPE).
+      this.state = sceneRound(this.roomsData, { ...DEMO_SCENE, seed: fromUrl ?? DEMO_SCENE.seed });
     }
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };

@@ -61,6 +61,7 @@ export function isSolidTile(room, tx, ty, exitOpen = false) {
     c === TILE_CHARS.COVER ||
     c === TILE_CHARS.ENTRANCE ||
     c === TILE_CHARS.COFFEE_MACHINE ||
+    c === TILE_CHARS.CHEST || // a chest counts as cover (PICKUP)
     c === TILE_CHARS.SERVER
   );
 }
@@ -89,13 +90,13 @@ const MAX_STEP = 0.2;
  * Moves a circle by (dx, dy), one axis after the other, in steps short enough
  * not to pass through a wall. The body slides along what blocks it.
  */
-export function moveCircle(room, body, dx, dy, radius, exitOpen = false) {
+export function moveCircle(room, body, dx, dy, radius, exitOpen = false, extraBlocked = null) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / MAX_STEP));
   const sx = dx / steps;
   const sy = dy / steps;
   for (let i = 0; i < steps; i++) {
-    if (sx !== 0 && !circleBlocked(room, body.x + sx, body.y, radius, exitOpen)) body.x += sx;
-    if (sy !== 0 && !circleBlocked(room, body.x, body.y + sy, radius, exitOpen)) body.y += sy;
+    if (sx !== 0 && !circleBlocked(room, body.x + sx, body.y, radius, exitOpen) && !extraBlocked?.(body.x + sx, body.y)) body.x += sx;
+    if (sy !== 0 && !circleBlocked(room, body.x, body.y + sy, radius, exitOpen) && !extraBlocked?.(body.x, body.y + sy)) body.y += sy;
   }
 }
 

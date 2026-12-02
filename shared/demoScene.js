@@ -1,13 +1,20 @@
-// The test scene of the lecture hall demo (docs/work-packages/hoersaal-demo).
-// PROVISIONAL until Game Design fixes the scene in tenure.gameplay: room 2, map
-// variant a, the fixed seed, the second weapon in the chest and the enemies
-// (threat 1 + 1 + 1 + 2 + 2 = 7 of the budget of 7).
+// The test scene of the lecture hall demo (docs/work-packages/hoersaal-demo): the content of
+// design/hoersaal-demo/scene.json by Game Design, which test/scene.test.js compares with this object.
+// shared/scene.js builds the round from it.
 
 export const DEMO_SCENE = Object.freeze({
   seed: 'hoersaal-demo',
-  roomNumber: 2,
+  room: 2,
   variant: 'a',
-  mirror: false,
-  chestWeapon: 'chalk-shotgun',
-  enemies: Object.freeze(['grunt', 'grunt', 'grunt', 'drone', 'drone']),
+  mirrored: false,
+  player: Object.freeze({ tile: Object.freeze([1, 7]) }),
+  allies: Object.freeze([]),
+  chest: Object.freeze({ tile: Object.freeze([18, 2]), weapon: 'chalk-shotgun' }),
+  enemies: Object.freeze([
+    Object.freeze({ type: 'drone', tile: Object.freeze([18, 4]) }),
+    Object.freeze({ type: 'drone', tile: Object.freeze([18, 11]) }),
+    Object.freeze({ type: 'grunt', tile: Object.freeze([15, 5]) }),
+    Object.freeze({ type: 'grunt', tile: Object.freeze([16, 8]) }),
+    Object.freeze({ type: 'grunt', tile: Object.freeze([15, 12]) }),
+  ]),
 });
