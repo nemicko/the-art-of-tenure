@@ -1,3 +1,131 @@
+# Game Design handoff: rotation 3 → rotation 4
+
+From the rotation 3 Game Design team. This section comes first; the rotation 2 handoff below it stays for its reasons and arithmetic, but where the two disagree, this section is newer. Proposals P1–P10 and P12 below have been **accepted** into `tenure.gameplay`. P11 is obsolete because PR #8 was closed without merge.
+
+## Tasks for the next sessions
+
+Every task names its role, what to do, where, and when it is done. Start with the task for your role; work in parallel (AGENTS.md).
+
+### Decisions made in rotation 3 (do not reopen without a reason)
+
+| Decision | Where it is stated |
+| --- | --- |
+| The game is 2D only: one top-down view with a 2.5D look. There is no isometric view and no view switch. | `tenure.gameplay` FLAT-VIEW (decision of all groups, 2 Dec 2026) |
+| **All player-facing text is English.** This covers weapon, enemy and room names, the HUD, buttons, the event feed and Server comments. No intent ever chose German. The intents, room names and mockups are English, and only some code labels were German. | this handoff |
+| Lecture hall demo scene: room 2a, seed `hoersaal-demo`, chest with chalk-shotgun, 3 grunts and 2 drones at fixed tiles | `design/hoersaal-demo/SCENE.md`, `scene.json` |
+| Enemy rules and the missing values | `tenure.gameplay` GRUNT-CHASE, DRONE-DISTANCE, DRONE-SIGHT, BODY, SIGHT, SHOT-FLIGHT, PICKUP, ARRIVAL and Record Tuning |
+| Allies share one body and set of animations, with one prop each: Ally 1 lab coat (cream), Ally 2 cardigan with books (tan), Ally 3 laptop (orange) | ALLY-LOOK |
+| A defeated person logs out (warm pixels, "<name> left the game" in amber at the bottom left), with no death pose and no blood | LOG-OUT |
+| Asset scale: a figure fills its texture frame from `client/assets/manifest.json` (32 × 32 px for player, ally, grunt and drone; 48 for slide-bot; 64 for Server; 8 for shots). The room keeps zoom-to-fit, so FLAT-VIEW is unchanged. Fixed zoom steps with a following camera stay a proposal (option D in `design/assets-preview/scale-study.html`). | this handoff |
+
+### Game Design (next rotation): finish the textures
+
+The asset preview lives in `design/assets-preview/`; open `index.html` by double-click. The models exist, but most are drawn too small and parts are in the wrong language.
+
+1. **Resize models to their frames.** Do this in `data/characters.js`, `data/enemies.js`, `data/weapons.js`, `data/environment.js` and `data/ui.js`, following "Scale at game size" in `CONCEPT.md`:
+   - Figure bodies are about 14 × 7 × 16 voxels (at most 30 × 32 px), with features 2 voxels wide.
+   - Slide-bot fits within 46 × 48 px, Server within 62 × 64 px.
+   - Guns in hand are 8–10 voxels long and 2–3 thick.
+   - Shots fit within 8 × 8 px.
+   - The HUD is drawn at ×2.
+   - Done when `export.html` shows every strip inside its frame without clipping.
+2. **Ally props.** The characters page still has its own archetypes (postdoc, emeritus, adjunct). Change them to ALLY-LOOK: same body, lab coat, cardigan with books, laptop.
+3. **English text** on every page: `screens.html`, `ui.js` and the weapon and enemy labels.
+4. **Export** with `export.html`. Copy the PNG strips into `client/assets/textures/` and paste the entries into `client/assets/manifest.json`, including the anchors from the export. Then run `npm test` (the test `assets.test.js` checks sizes) and look at `http://localhost:8080/?demo=1`.
+5. **Rules still missing:**
+   - Server ring, back-shot and Ally shot speeds
+   - slide-bot and Server body size
+   - how a shortest route treats corners
+   - the repair-way keys (proposed: 1, 2 and 3)
+   - the OutcomeScreen timeline of glitches and sabotages (proposed by the screens page)
+
+### Development
+
+- **D1. Texture keys.** Add optional keys `ally-1`, `ally-2` and `ally-3` that fall back to `ally` (ALLY-LOOK). Take the anchors from `design/assets-preview/export.html`. Done when three different Ally textures show in `?demo=1`.
+- **D2. English labels.**
+  - `shared/tuning.js` WEAPON_LABELS and ENEMY_LABELS: use red pen, chalk shotgun, citation gun, auto-grader, chatbot drone, slide-bot.
+  - `client/index.html` and all client text become English.
+- **D3. Remove the isometric view.** Remove the view switch (Isometrisch / Flach 2D) and the iso drawing in `client/src/roundRenderer.js` and `isoRenderer.js`, and drop task T13 from `docs/tasks/README.md`. Done when only FLAT-VIEW is drawn.
+- **D4. New rules in `shared/sim.js`.** Apply BODY (radius 0.4), SHOT-FLIGHT (14 tiles/s, shotgun 6 pellets over 30°), PICKUP (range 1.5, chest counts as cover), ARRIVAL and DRONE-SIGHT (aim 0.5 s, shot 6 tiles/s). The values are already in `shared/tuning.js`. Done when the worked examples G1 to D4 and W1 in `design/hoersaal-demo/SCENE.md` pass as tests.
+- **D5. LOG-OUT.** Add the dissolve effect and the event-feed line.
+- **D6. Windows line endings.** `test/tuning.test.js` splits on `\n` only and fails on a Windows checkout (`core.autocrlf=true`). Split on `/\r?\n/`.
+- **D7. Proposal, not required.** Fixed zoom steps (×1, ×1.5, ×2) with a following camera when a room does not fit (option D). Agree it with Game Design first, because it changes FLAT-VIEW.
+
+### Quality Control
+
+- **Q1. Harness assumptions.** Align `test/support/enemyHarness.js` and `shared/enemyAI.js` with the intent: body radius 0.4 and contact at 0.8 (not 0.3 and 0.7), the chest blocks sight, and the drone aims 0.5 s before each shot.
+- **Q2. Worked examples as tests.** Turn the examples in `design/hoersaal-demo/SCENE.md` (G1, G2, D1 to D4 and W1) into automated cases. The expected times are computed there, within TIME-TOLERANCE.
+- **Q3. Re-run the gates.** Re-run `stated-values` and `rules-consistent` against the updated `tenure.gameplay`: P1 to P10 and P12 are accepted, and ISO-VIEW and VIEW-SWITCH are removed.
+
+### Architect
+
+- **A1. Root intent.** Rewrite the summary of `aim/tenure/tenure.aim`; it links to the removed ISO-VIEW, a dangling link. Rewrite SHARED-RULES too, which still says "both views … VIEW-SWITCH".
+- **A2. Lecture hall work packages.**
+  - Remove the view-switch steps in `tenure.hoersaal_demo` AcceptDemo step 3, `.architect` ControllerContract and `.development` INTEGRATION.
+  - Confirm the coordinates (tile centres) and how test mode loads `design/hoersaal-demo/scene.json`.
+- **A3. AGENTS.md.** In the "Look" rule, replace the two views with FLAT-VIEW only.
+
+### Deployment
+
+- **E1.** Nothing new from Game Design. `design/assets-preview/` is design material and does not belong in the image.
+
+## What rotation 3 changed in `tenure.gameplay`
+
+| Change | AIM address | Why |
+| --- | --- | --- |
+| **The game is 2D only** (decision of all groups). ISO-VIEW and VIEW-SWITCH are removed. FLAT-VIEW is the one view (32 × 32 tiles from above, 2.5D look with short front faces), and it carries the scale rule of P7. The view switch is gone from GameScreen and StartScreen. | `tenure.gameplay#Requirements[FLAT-VIEW]` | Decision of all groups, 2 December 2026. |
+| Rules for the enemies of the lecture hall demo | `#Requirements[GRUNT-CHASE]`, `[DRONE-DISTANCE]`, `[DRONE-SIGHT]` | Work package `tenure.hoersaal_demo.game_design` ENEMY-RULES |
+| Bodies, sight, shot flight, chest pickup, arrival in a room | `#Requirements[BODY]`, `[SIGHT]`, `[SHOT-FLIGHT]`, `[PICKUP]`, `[ARRIVAL]` | QC and Development needed these to test hits and the drone. |
+| New Tuning rows: bodyRadiusTiles 0.4, playerShotSpeedTilesPerSec 14, pickupRangeTiles 1.5, drone distance 4–6, droneShotRangeTiles 8, droneShotSpeedTilesPerSec 6, droneAimSeconds 0.5. Tuning `value` is now `decimal`. | `#Record:Tuning` | These values were missing. |
+| New Weapon column spreadDegrees (chalk-shotgun 30, others 0) | `#Record:Weapon` | The shotgun spread was missing. |
+| How the Allies look and how a person leaves the round: same body and animations with one subject prop each, and a log-out effect with a "left the game" line | `#Requirements[ALLY-LOOK]`, `[LOG-OUT]` | Team decision; the satire works better than a death pose, and nothing but a tell may set the Impostor apart. |
+| P1–P10 and P12 accepted. TIME-EXACT added, and View StartScreen and View OutcomeScreen added. The Tuning row allyJamRepairSeconds is removed, because Sabotage ally-jam holds the value. | see the rotation 2 proposals | Clears the open items of the Architect and Quality Control. |
+
+The lecture hall demo scene (room 2a, seed, chest with chalk-shotgun, 3 grunts and 2 drones) and seven worked examples are in [`hoersaal-demo/SCENE.md`](hoersaal-demo/SCENE.md), with the start state in [`hoersaal-demo/scene.json`](hoersaal-demo/scene.json).
+
+## Open items for other roles (the 2D decision)
+
+These intents and files still name the isometric view or the view switch. Game Design does not change them (AGENTS.md rule 5). Each owner should update its own.
+
+| Where | What still says two views | Role |
+| --- | --- | --- |
+| `aim/tenure/tenure.aim` summary | "drawn either in the isometric 2.5D view of ISO-VIEW …"; its link to ISO-VIEW is now dangling | Architect |
+| `aim/tenure/tenure.aim` SHARED-RULES | "both views of `tenure.gameplay` VIEW-SWITCH show the same round" | Architect |
+| `tenure.hoersaal_demo.architect` Output ControllerContract | the example maps "both views" through VIEW-SWITCH | Architect |
+| `tenure.hoersaal_demo.development` INTEGRATION | "Beide Ansichten laufen auf demselben Zustand gemäß VIEW-SWITCH" | Development |
+| `tenure.hoersaal_demo` Process AcceptDemo step 3 | "Wechsle zwischen Isometrie und flacher Ansicht" | owner of the demo intent (the Architect or the course lead) |
+| `AGENTS.md` "Look" rule | "two views on one switch: the isometric view, the default (`client/src/isoRenderer.js`)" | owner of AGENTS.md |
+| `README.md` | the isometric view as default in the folder table and the handoff sections | each section's role |
+| `client/src/isoRenderer.js`, the view switch in `client/` | the realization of the removed requirements | Development |
+| `shared/tuning.js` | Done in this pull request: `allyJamRepairSeconds` removed, the eight new Tuning rows and `spreadDegrees` added; `npm test` passes. Development please confirm. | Development |
+| Development PR #14: view switch "Isometrisch / Flach 2D", the iso renderer and task T13 "Isometrische Ansicht" | The game is 2D only, so T13 and the iso drawing can go; the manifest field `fileIso` stays unused. | Development |
+| Development PR #14: one texture key `ally` | ALLY-LOOK gives the three Allies one prop each. Proposal: optional keys `ally-1`, `ally-2`, `ally-3` that fall back to `ally`. | Development |
+| Decor (lamps, posters, graffiti, loudspeakers) | No rule places it; it is cosmetic. Proposal: draw it from the Seed (RANDOM-FROM-SEED) on wall and floor tiles that are free, outside `shared/` rules. Not needed for the demo. | Development, with Game Design |
+
+## Values still missing (Game Design, next rotation)
+
+Not needed for the lecture hall demo, needed before rooms 3 to 5:
+
+- Speed of a Server ring shot, of the back-shot and of an Ally shot. The asset preview assumes 4, 16 and 12 tiles per second.
+- Body radius of the slide-bot and the Server, and the reach of a slide-bot contact.
+- How the player picks a repair way. JAM-REPAIR lets the player choose and switch, but CONTROLS-LEGEND names only Space. The asset preview proposes keys 1, 2 and 3 for minigame, wait and mash, shown in the repair panel, and assumes that a way not selected keeps its progress without decay. If accepted, add the keys to JAM-REPAIR and CONTROLS-LEGEND.
+- How a shortest route treats corners, diagonally past cover or not (asked by Quality Control in PR #13).
+
+## Answers to Quality Control (PR #13, merged into this branch)
+
+Game Design confirms GRUNT-CHASE and DRONE-DISTANCE and keeps the label DRONE-SIGHT. Each now carries the values of Record Tuning. Three points differ from the assumptions in `shared/enemyAI.js` and `test/support/enemyHarness.js`:
+
+| Point | PR #13 assumes | `tenure.gameplay` now states | Role |
+| --- | --- | --- | --- |
+| Body and contact | body 0.3, contact at 0.7 tiles | bodyRadiusTiles 0.4, contact when bodies touch, so at 0.8 (BODY, GRUNT-CHASE) | Quality Control |
+| Chest | blocks movement only | counts as cover, so it blocks movement, sight and shots (PICKUP, SIGHT) | Quality Control |
+| Drone shot timing | fires at most once per 1.5 s | aims visibly for droneAimSeconds 0.5 before each shot, then flies at 6 tiles/s (DRONE-SIGHT) | Quality Control, Development |
+| Player start | one tile inside the entrance | the same, stated as ARRIVAL: tile (1, 7) in room 2a | none |
+
+The worked examples in [hoersaal-demo/SCENE.md](hoersaal-demo/SCENE.md) give the expected times with these values.
+
+---
+
 # Game Design handoff: rotation 2 → rotation 3
 
 From the rotation 2 Game Design team to the next one. State of `main` at `c695bd5` (2 December 2026, after PR #5, #6 and #7).

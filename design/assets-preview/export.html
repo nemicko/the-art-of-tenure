@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Art of Tenure — Texture export</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .ex-pre { margin: 8px 0 0; padding: 10px; max-height: 420px; overflow: auto; background: var(--tk-page); border: 1px solid var(--tk-line); color: var(--tk-ink); font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre; user-select: all; }
+  .ex-warn { color: var(--tk-signal); }
+  .ex-bad { color: var(--tk-threat); }
+  .ex-ok { color: var(--tk-machine); }
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="data/characters.js" onerror="void 0"></script>
+<script src="data/enemies.js" onerror="void 0"></script>
+<script src="data/weapons.js" onerror="void 0"></script>
+<script src="data/environment.js" onerror="void 0"></script>
+<script>
+(function () {
+  'use strict';
+  var K = TenureKit, A = window.TenureAssets || {};
+
+  // Keys, frame sizes and anchors of client/assets/manifest.json (PR #14, development/T06-weapon-jam),
+  // flat view only. src: where the picture comes from in our data files.
+  var KEYS = [
+    { key: 'player', kind: 'figure', de: 'Spieler', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'player', anim: 'player-idle' },
+    { key: 'ally', kind: 'figure', de: 'Kollege (Ally)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-postdoc', anim: 'ally-postdoc-idle' },
+    { key: 'ally-1', kind: 'figure', de: 'Kollege 1 (Vorschlag)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-postdoc', anim: 'ally-postdoc-idle', proposal: true },
+    { key: 'ally-2', kind: 'figure', de: 'Kollege 2 (Vorschlag)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-emeritus', anim: 'ally-emeritus-idle', proposal: true },
+    { key: 'ally-3', kind: 'figure', de: 'Kollege 3 (Vorschlag)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-adjunct', anim: 'ally-adjunct-idle', proposal: true },
+    { key: 'grunt', kind: 'figure', de: 'Auto-Grader', frame: [32, 32], anchor: [0.5, 0.6], set: 'enemies', model: 'grunt', anim: 'grunt-idle' },
+    { key: 'drone', kind: 'figure', de: 'Chatbot-Drohne', frame: [32, 32], anchor: [0.5, 0.6], set: 'enemies', model: 'drone', anim: 'drone-hover' },
+    { key: 'slide-bot', kind: 'figure', de: 'Folien-Roboter', frame: [48, 48], anchor: [0.5, 0.6], set: 'enemies', model: 'slide-bot', anim: 'slide-bot-idle' },
+    { key: 'server', kind: 'figure', de: 'Server', frame: [64, 64], anchor: [0.5, 0.5], set: 'enemies', model: 'server', anim: 'server-idle' },
+    { key: 'shot-player', kind: 'projectile', de: 'Schuss des Spielers', frame: [8, 8], anchor: [0.5, 0.5], sprite: 'shot-red-pen' },
+    { key: 'shot-enemy', kind: 'projectile', de: 'Schuss eines Gegners', frame: [8, 8], anchor: [0.5, 0.5], sprite: 'shot-drone' },
+    { key: 'floor', kind: 'tile', de: 'Bodenkachel', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'floor-a' },
+    { key: 'wall-back', kind: 'tile', de: 'Rückwand', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'wall-back' },
+    { key: 'wall-side', kind: 'tile', de: 'Seiten- und Vorderwand', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'wall-low' },
+    { key: 'desk', kind: 'tile', de: 'Deckung', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'lecture-seats' },
+    { key: 'chest', kind: 'tile', de: 'Waffenkiste', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'chest-closed' },
+    { key: 'door-exit-closed', kind: 'tile', de: 'Ausgang, geschlossen', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'door-closed' },
+    { key: 'door-exit-open', kind: 'tile', de: 'Ausgang, offen', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'door-open' },
+    { key: 'door-entrance', kind: 'tile', de: 'Eingang', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'door-closed' }
+  ];
+
+  function bounds(canvases) {            // union of the drawn pixels of all frames
+    var b = { x0: 1e9, y0: 1e9, x1: -1, y1: -1 };
+    canvases.forEach(function (c) {
+      var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      for (var y = 0; y < c.height; y++) for (var x = 0; x < c.width; x++) if (d[(x + y * c.width) * 4 + 3]) {
+        b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y);
+      }
+    });
+    return b;
+  }
+  function spriteFrames(sp) {            // 2D pixel sprite of the weapons data -> canvases
+    return sp.frames.map(function (rows) {
+      var c = document.createElement('canvas');
+      c.width = rows[0].length; c.height = rows.length;
+      var ctx = c.getContext('2d');
+      rows.forEach(function (row, y) {
+        for (var x = 0; x < row.length; x++) {
+          var ch = row.charAt(x);
+          if (ch === '.' || ch === ' ' || !sp.colors || sp.colors[ch] === undefined) continue;
+          ctx.fillStyle = K.color(sp.colors[ch]);
+          ctx.fillRect(x, y, 1, 1);
+        }
+      });
+      c.tkAnchor = { x: c.width / 2, y: c.height / 2 };
+      return c;
+    });
+  }
+
+  /** Build the strip of one key. Returns { canvas, frames, fps, anchor, notes: [[class, text]] } or { missing }. */
+  function strip(k) {
+    var fw = k.frame[0], fh = k.frame[1], frames, fps = 0, notes = [], foot = [16, 16];
+    if (k.sprite) {
+      var sp = A.weapons && A.weapons.sprites && A.weapons.sprites[k.sprite];
+      if (!sp || !sp.frames) return { missing: 'weapons sprite "' + k.sprite + '"' };
+      frames = spriteFrames(sp);
+      fps = frames.length > 1 ? (sp.fps || 8) : 0;
+    } else {
+      var data = A[k.set] || {}, m = data.models && data.models[k.model];
+      if (!m) return { missing: k.set + ' model "' + k.model + '"' };
+      var an = k.anim && data.animations && data.animations[k.anim];
+      var models = an && an.frames && an.frames.length ? an.frames : [m];
+      fps = models.length > 1 ? (an.fps || 8) : 0;
+      // no outline for floor and wall tiles that must tile; no shadow inside a fixed frame
+      var tiling = k.kind === 'tile' && /^(floor|wall)/.test(k.key);
+      var o = { scale: 1, shadow: false, outline: !tiling };
+      if (k.key === 'floor') o.zStep = 0;                            // the floor is flat: exactly 32 x 32
+      frames = models.map(function (fm) { return K.renderFlat(fm, o); });
+      foot = m.origin ? [2 * m.origin[0], 2 * m.origin[1]] : [m.size[0], m.size[1]];   // origin -> footprint corner, px
+    }
+    var b = bounds(frames), ax = frames[0].tkAnchor.x, ay = frames[0].tkAnchor.y, dx, dy;
+    var anchor = k.anchor.slice();
+    if (b.x1 < 0) return { missing: 'an empty picture' };
+    if (k.kind === 'tile') {
+      dx = Math.round(foot[0] - ax); dy = Math.round(foot[1] - ay);   // the first tile cell of the model = the frame
+      if (b.y0 + dy < -1) notes.push(['ex-warn', (-(b.y0 + dy)) + ' px above the tile are cut (the frame is one tile)']);
+      if (b.y1 + dy > fh) notes.push(['ex-warn', 'deeper than one tile: only the first tile is exported']);
+      if (b.x1 + dx > fw || b.x0 + dx < -1) notes.push(['ex-warn', 'wider than one tile: only the first tile is exported']);
+    } else {
+      dx = Math.round(fw * k.anchor[0] - ax);
+      dy = Math.round(fh * k.anchor[1] - ay);
+      var bh = b.y1 - b.y0 + 1, bw = b.x1 - b.x0 + 1;
+      if (b.y0 + dy < 0 || b.y1 + dy >= fh) {                       // does not fit around the manifest anchor
+        dy = bh <= fh ? Math.max(-b.y0, Math.min(fh - 1 - b.y1, dy)) : fh - 1 - b.y1;
+        anchor[1] = Math.round((ay + dy) / fh * 100) / 100;
+        notes.push(['ex-warn', 'anchor moved to [' + anchor.join(', ') + '] so that the figure fits']);
+      }
+      if (bh > fh) notes.push(['ex-bad', 'too tall: ' + bh + ' px in a ' + fh + ' px frame, the top ' + (bh - fh) + ' px are cut']);
+      if (b.x0 + dx < 0 || b.x1 + dx >= fw) notes.push(['ex-bad', 'too wide: ' + bw + ' px in a ' + fw + ' px frame, cut at the sides']);
+      if (bw <= fw * 0.7 && k.kind === 'figure') notes.push(['ex-warn', 'uses only ' + bw + ' of ' + fw + ' px of width: looks small in the game (see the scale study)']);
+    }
+    var c = document.createElement('canvas');
+    c.width = fw * frames.length; c.height = fh; c.className = 'tk-px';
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    frames.forEach(function (f, i) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(i * fw, 0, fw, fh); ctx.clip();
+      ctx.drawImage(f, i * fw + dx, dy);
+      ctx.restore();
+    });
+    if (!notes.length) notes.push(['ex-ok', 'fits the frame']);
+    return { canvas: c, frames: frames.length, fps: fps, anchor: anchor, notes: notes };
+  }
+  function enlarge(src, s) {
+    var c = document.createElement('canvas');
+    c.width = src.width * s; c.height = src.height * s; c.className = 'tk-px';
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+
+  function build() {
+    var main = K.page({ title: 'Texture export', subtitle: 'Every key of client/assets/manifest.json (PR #14) as a PNG strip at exactly the manifest frame size, flat view only: frames side by side, hard pixels, transparent background. Download the files into client/assets/textures/ and paste the entries below into the manifest. The active palette set is exported; use ServerRoom.', current: '' });
+    var results = [];
+    var sAll = K.section(main, 'All files');
+    var cAll = K.card(sAll, { title: 'Download and manifest' });
+    cAll.el.classList.add('tk-wide');
+
+    [['figure', 'Figures', 'One frame is the manifest frame; the figure stands on the manifest anchor where it fits. Idle loops are exported; the manifest has one strip per key.'],
+     ['projectile', 'Shots', '8 × 8 px frames.'],
+     ['tile', 'Tiles', '32 × 32 px, anchor [0, 0]. Whatever a model shows above its tile is cut by the frame.']].forEach(function (group) {
+      var s = K.section(main, group[1], group[2]);
+      KEYS.filter(function (k) { return k.kind === group[0]; }).forEach(function (k) {
+        var r;
+        try { r = strip(k); } catch (e) { r = { missing: 'an error: ' + e.message }; }
+        var card = K.card(s, { title: k.key + (k.proposal ? ' · proposal' : ''), record: k.de + ' · ' + k.frame.join(' × ') + ' px' + (r.frames ? ' · ' + r.frames + (r.frames > 1 ? ' frames @ ' + r.fps + ' fps' : ' frame') : '') });
+        if (r.missing) {
+          var p = document.createElement('p');
+          p.className = 'tk-note ex-bad';
+          p.textContent = 'Not exported: the data files have no ' + r.missing + '. The game keeps its placeholder.';
+          card.body.appendChild(p);
+          return;
+        }
+        var row = document.createElement('div');
+        row.className = 'tk-row';
+        card.body.appendChild(row);
+        K.figure(row, r.canvas, k.key + '.png · ×1');
+        K.figure(row, enlarge(r.canvas, k.frame[0] <= 8 ? 8 : (k.frame[0] >= 48 ? 2 : 4)), 'enlarged');
+        r.notes.forEach(function (n) {
+          var p = document.createElement('p');
+          p.className = 'tk-note ' + n[0];
+          p.style.margin = '2px 0';
+          p.textContent = n[1];
+          card.body.appendChild(p);
+        });
+        var keys = document.createElement('div');
+        keys.className = 'tk-keys';
+        keys.appendChild(K.button('Download ' + k.key + '.png', function () { K.downloadPNG(r.canvas, k.key + '.png'); }));
+        card.body.appendChild(keys);
+        results.push({ k: k, r: r });
+      });
+    });
+
+    // manifest entries to paste: only the fields that change
+    var entries = {};
+    results.forEach(function (x) {
+      entries[x.k.key] = { file: x.k.key + '.png', fileIso: null, kind: x.k.kind, flat: { frame: x.k.frame, frames: x.r.frames, fps: x.r.fps, anchor: x.r.anchor } };
+    });
+    var json = JSON.stringify(entries, null, 2).replace(/\[\s+([\d.]+),\s+([\d.]+)\s+\]/g, '[$1, $2]');
+    var keys = document.createElement('div');
+    keys.className = 'tk-keys';
+    keys.style.marginTop = '0';
+    keys.appendChild(K.button('Download all ' + results.length + ' PNG', function () {
+      results.forEach(function (x, i) { setTimeout(function () { K.downloadPNG(x.r.canvas, x.k.key + '.png'); }, i * 350); });
+    }));
+    keys.appendChild(K.button('Copy manifest entries', function () {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(json).catch(function () {});
+      var range = document.createRange();
+      range.selectNodeContents(pre);
+      var sel = window.getSelection();
+      sel.removeAllRanges(); sel.addRange(range);
+    }));
+    cAll.body.appendChild(keys);
+    var note = document.createElement('p');
+    note.className = 'tk-note';
+    note.textContent = 'Merge these values into "textures" of client/assets/manifest.json: set "file", and replace "frames", "fps" and "anchor" inside "flat". "fileIso" stays null because the game is 2D only. Keep "description" and "iso" as they are. ally-1, ally-2 and ally-3 are a proposal for Ally types: the game ignores keys it does not know until Development reads them. The browser may ask once whether this page may download several files.';
+    cAll.body.appendChild(note);
+    var pre = document.createElement('pre');
+    pre.className = 'ex-pre';
+    pre.textContent = json;
+    cAll.body.appendChild(pre);
+  }
+
+  build();
+  K.onPaletteChange(build);
+})();
+</script>
+</body>
+</html>

@@ -11,7 +11,6 @@ export const TUNING = Object.freeze({
   serverMaxHealth: 1500,
   wrongAccusationDamage: 40,
   moveSpeedTilesPerSec: 5,
-  allyJamRepairSeconds: 10,
   firstSabotageSecond: 20,
   sabotageGapSeconds: 10,
   maxActiveSabotages: 1,
@@ -26,6 +25,14 @@ export const TUNING = Object.freeze({
   serverRingShots: 8,
   serverRingDamage: 8,
   serverRingIntervalSeconds: 3,
+  bodyRadiusTiles: 0.4,
+  playerShotSpeedTilesPerSec: 14,
+  pickupRangeTiles: 1.5,
+  droneMinDistanceTiles: 4,
+  droneMaxDistanceTiles: 6,
+  droneShotRangeTiles: 8,
+  droneShotSpeedTilesPerSec: 6,
+  droneAimSeconds: 0.5,
 });
 
 const sabotage = (o) => Object.freeze(o);
@@ -51,9 +58,9 @@ export const REPAIR = Object.freeze({
 });
 
 export const WEAPONS = Object.freeze({
-  'red-pen': Object.freeze({ damage: 10, pellets: 1, shotsPerSecond: 4, rangeTiles: 12 }),
-  'chalk-shotgun': Object.freeze({ damage: 8, pellets: 6, shotsPerSecond: 1.2, rangeTiles: 5 }),
-  'citation-gun': Object.freeze({ damage: 5, pellets: 1, shotsPerSecond: 10, rangeTiles: 9 }),
+  'red-pen': Object.freeze({ damage: 10, pellets: 1, shotsPerSecond: 4, rangeTiles: 12, spreadDegrees: 0 }),
+  'chalk-shotgun': Object.freeze({ damage: 8, pellets: 6, shotsPerSecond: 1.2, rangeTiles: 5, spreadDegrees: 30 }),
+  'citation-gun': Object.freeze({ damage: 5, pellets: 1, shotsPerSecond: 10, rangeTiles: 9, spreadDegrees: 0 }),
 });
 
 export const WEAPON_LABELS = Object.freeze({

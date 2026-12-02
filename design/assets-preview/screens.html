@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Art of Tenure: screens</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* Only what this page needs; the shell comes from kit.css. */
+  .sc-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 16px; font-family: VT323, ui-monospace, monospace; font-size: 18px; }
+  .sc-bar select, .sc-bar button { font: inherit; }
+  .sc-chip { border: 1px solid #3d4a4c; padding: 2px 8px; color: #8fa3a3; }
+  .sc-chip.ok { color: #ece8df; }
+  .sc-chip.ok::before { content: '+ '; color: #4fd1d9; }
+  .sc-chip.miss::before { content: '- '; color: #f2b632; }
+  .sc-scroll { overflow-x: auto; padding-bottom: 6px; }
+  .sc-note { font-family: VT323, ui-monospace, monospace; font-size: 17px; color: #8fa3a3; margin: 6px 0 0; }
+  .sc-note b { color: #f2b632; font-weight: normal; }
+  .sc-pair { display: flex; gap: 16px; flex-wrap: wrap; }
+  /* The screen itself: a browser viewport in Style ServerRoom. */
+  .scr { --page: #1b1d1f; --panel: #222628; --line: #3d4a4c; --ink: #ece8df; --muted: #8fa3a3; --signal: #f2b632; --faculty: #e8913a; --machine: #4fd1d9; --threat: #e5484d; --cream: #f2dcb0; --well: #15191a;
+    position: relative; box-sizing: border-box; flex: none; overflow: hidden; background: var(--page); color: var(--ink);
+    font-family: VT323, ui-monospace, monospace; border: 1px solid #000; outline: 1px solid var(--line); }
+  .scr * { box-sizing: border-box; }
+  .scr-in { position: absolute; inset: 0; padding: 12px 12px 8px; display: flex; flex-direction: column; }
+  .scr-head { display: flex; align-items: center; gap: 12px; height: 56px; flex: none; }
+  .scr-mark { width: 52px; height: 52px; flex: none; border: 1px solid var(--line); background: var(--well); display: grid; place-items: center; }
+  .scr-mark canvas { image-rendering: pixelated; }
+  .scr-title h1 { margin: 0; font: 900 38px/0.95 Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif-condensed, sans-serif; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
+  .scr-title p { margin: 4px 0 0; color: var(--signal); font-size: 19px; line-height: 1; }
+  .scr-views { margin-left: auto; display: flex; border: 1px solid var(--line); }
+  .scr-view { font: 18px VT323, ui-monospace, monospace; padding: 7px 12px; color: var(--muted); background: var(--panel); border: 0; cursor: pointer; }
+  .scr-view.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--signal); }
+  .scr-sound { margin-left: auto; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 18px VT323, ui-monospace, monospace; padding: 7px 12px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .scr-field { position: relative; flex: 1; margin-top: 10px; border: 1px solid var(--line); background: var(--well); overflow: hidden; display: grid; place-items: center; }
+  .scr-field canvas.room { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .scr-legend { display: flex; align-items: center; gap: 7px; height: 40px; flex: none; font-size: 18px; color: var(--muted); white-space: nowrap; }
+  .scr-legend .gap { width: 12px; }
+  .scr-legend .off { opacity: 0.4; text-decoration: line-through; }
+  .scr kbd { font: 17px/1 VT323, ui-monospace, monospace; color: var(--ink); border: 1px solid var(--line); background: var(--panel); padding: 4px 7px; }
+  .scr-status { margin-left: auto; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .scr-status::before { content: ''; width: 7px; height: 7px; background: var(--machine); }
+  .scr-status.alert::before { background: var(--threat); }
+  /* HUD fallback (used when data/ui.js has no component for it). */
+  .hud { position: absolute; font-size: 17px; color: var(--ink); line-height: 1.05; }
+  .hud .box { border: 1px solid var(--line); background: rgba(27, 29, 31, 0.88); padding: 6px 9px; }
+  .hud .lbl { color: var(--muted); }
+  .hud-left { left: 12px; top: 12px; display: grid; gap: 6px; width: 236px; }
+  .hud-right { right: 12px; top: 12px; display: grid; gap: 6px; text-align: right; }
+  .hud-allies { left: 12px; bottom: 12px; display: flex; gap: 6px; }
+  .bar { height: 8px; border: 1px solid var(--line); margin-top: 4px; background: #0f1213; }
+  .bar i { display: block; height: 100%; background: var(--faculty); }
+  .bar.machine i { background: var(--machine); }
+  .slots { display: flex; gap: 6px; }
+  .slot { flex: 1; border: 1px solid var(--line); padding: 4px 6px; color: var(--muted); display: flex; gap: 6px; align-items: center; min-height: 40px; background: rgba(27, 29, 31, 0.88); }
+  .slot canvas { image-rendering: pixelated; flex: none; }
+  .slot.held { border-color: var(--faculty); color: var(--ink); }
+  .slot.jammed { border-color: var(--threat); color: var(--threat); }
+  .slot .k { margin-left: auto; color: var(--muted); font-size: 15px; }
+  .clock { font-size: 34px; line-height: 0.9; color: var(--signal); }
+  .ally { width: 128px; }
+  .ally .nm { display: flex; justify-content: space-between; }
+  .warning { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); border: 1px solid var(--threat); color: var(--threat); background: rgba(27, 29, 31, 0.92); padding: 6px 14px; font-size: 20px; white-space: nowrap; }
+  .server-hp { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: 440px; }
+  .server-hp .say { margin-top: 6px; color: var(--muted); font-size: 16px; }
+  .repair { position: absolute; left: 24px; right: 24px; bottom: 64px; }
+  .repair .track { position: relative; height: 22px; border: 1px solid var(--ink); background: #0f1213; margin-top: 6px; }
+  .repair .zone { position: absolute; top: 0; bottom: 0; background: #2f7a55; }
+  .repair .marker { position: absolute; top: -5px; bottom: -5px; width: 4px; background: var(--ink); }
+  .repair .ways { display: flex; gap: 6px; margin-top: 8px; }
+  .repair .way { flex: 1; border: 1px solid var(--line); padding: 4px 8px; color: var(--muted); background: rgba(27, 29, 31, 0.92); }
+  .repair .way.on { border-color: var(--signal); color: var(--ink); }
+  .repair .hits { display: inline-flex; gap: 4px; margin-left: 8px; vertical-align: middle; }
+  .repair .hits i { width: 12px; height: 12px; border: 1px solid var(--line); }
+  .repair .hits i.on { background: var(--signal); border-color: var(--signal); }
+  /* Panels for start, outcome, leaderboard. */
+  .panel { border: 1px solid var(--line); background: var(--panel); }
+  .dim { position: absolute; inset: 0; background: rgba(21, 25, 26, 0.78); display: grid; place-items: center; }
+  .oc { width: 500px; padding: 22px 30px 20px; font-size: 20px; }
+  .oc .tag { font-size: 18px; letter-spacing: 0.06em; }
+  .oc h2 { margin: 2px 0 2px; font: 900 44px/1 Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif-condensed, sans-serif; }
+  .oc dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 16px 0 18px; font-size: 19px; }
+  .oc dt { color: var(--muted); } .oc dd { margin: 0; }
+  .oc .acts { display: flex; gap: 10px; }
+  .btn { font: 19px VT323, ui-monospace, monospace; padding: 7px 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); display: inline-flex; gap: 8px; align-items: center; }
+  .btn.primary { border-color: var(--signal); color: var(--page); background: var(--signal); }
+  .btn kbd { font-size: 15px; padding: 1px 5px; }
+  .btn.primary kbd { background: transparent; border-color: var(--page); color: var(--page); }
+  .scr-foot { display: flex; align-items: center; gap: 10px; height: 30px; flex: none; color: var(--muted); font-size: 17px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+  .scr-foot .ver { margin-left: auto; }
+  .start-c { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .start-c .big-mark { width: 92px; height: 92px; border: 1px solid var(--line); background: var(--well); display: grid; place-items: center; }
+  .start-c h1 { margin: 18px 0 8px; font: 900 76px/0.9 Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif-condensed, sans-serif; letter-spacing: -0.015em; }
+  .start-c .prem { color: var(--signal); font-size: 22px; max-width: 900px; }
+  .start-c .form { display: flex; gap: 10px; margin-top: 26px; align-items: stretch; }
+  .start-c label { display: grid; text-align: left; gap: 3px; color: var(--muted); font-size: 17px; }
+  .start-c input { font: 22px VT323, ui-monospace, monospace; background: var(--well); color: var(--ink); border: 1px solid var(--line); padding: 6px 10px; width: 280px; }
+  .start-c .hint { margin-top: 8px; color: var(--muted); font-size: 16px; }
+  .cast { display: flex; gap: 40px; align-items: flex-end; justify-content: center; margin-top: 26px; }
+  .cast .side { display: flex; gap: 14px; align-items: flex-end; }
+  .cast canvas { image-rendering: pixelated; display: block; }
+  .cast .vs { color: var(--muted); font-size: 20px; padding-bottom: 20px; }
+  .lb { flex: 1; margin-top: 10px; padding: 14px 18px; overflow: hidden; }
+  .lb table { width: 100%; border-collapse: collapse; font-size: 16px; }
+  .lb th { text-align: left; color: var(--muted); font-weight: normal; border-bottom: 1px solid var(--line); padding: 4px 5px; white-space: nowrap; }
+  .lb td { padding: 5px 5px; border-bottom: 1px solid #2c3436; white-space: nowrap; }
+  .lb tr.me td { background: rgba(232, 145, 58, 0.12); }
+  .lb tr.me td:first-child { box-shadow: inset 3px 0 0 var(--faculty); }
+  .lb .rank { color: var(--muted); width: 30px; }
+  .lb .win { color: var(--machine); }
+  .lb .loss { color: var(--muted); }
+  .lb .sep td { color: var(--muted); border-bottom: 1px solid var(--line); padding-top: 12px; font-size: 16px; }
+  .lb-top { display: flex; align-items: baseline; gap: 16px; margin-bottom: 8px; }
+  .lb-top h2 { margin: 0; font: 900 30px/1 Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif-condensed, sans-serif; }
+  .lb-top span { color: var(--muted); font-size: 17px; }
+.oc-wide { width: 1120px; display: grid; grid-template-columns: 470px 1fr; gap: 28px; }
+  .oc-wide dl { grid-template-columns: 210px 1fr; }
+  .oc .acts .btn { white-space: nowrap; }
+  .oc-col .tag { color: var(--muted); font-size: 17px; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .oc-ver { margin-top: 14px; color: var(--muted); font-size: 16px; }
+  .reveal { display: flex; gap: 10px; margin-bottom: 12px; }
+  .rv { flex: 1; border: 1px solid var(--line); background: var(--well); padding: 4px 6px 6px; text-align: center; }
+  .rv canvas { display: block; margin: 0 auto; image-rendering: pixelated; }
+  .rv .nm { color: var(--ink); font-size: 18px; }
+  .rv .st { color: var(--muted); font-size: 15px; }
+  .rv .ty { display: block; color: var(--muted); font-size: 15px; }
+  .rv.imp { border-color: var(--machine); }
+  .rv.imp .st { color: var(--machine); }
+  .zoomtag { position: absolute; right: 6px; bottom: 4px; font-size: 14px; color: var(--signal); background: rgba(21, 25, 26, 0.85); padding: 0 4px; }
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="data/characters.js"></script>
+<script src="data/enemies.js"></script>
+<script src="data/weapons.js"></script>
+<script src="data/environment.js"></script>
+<script src="data/ui.js"></script>
+<script src="data/screens.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---------------------------------------------------------------- basics
+  var DATA_FILES = ['characters', 'enemies', 'weapons', 'environment', 'ui'];
+  var FALLBACK_PAL = {
+    page: '#1b1d1f', panel: '#222628', line: '#3d4a4c', ink: '#ece8df', muted: '#8fa3a3',
+    floor: ['#2b3b3d', '#293739'], floorEdge: '#33474a',
+    wall: ['#5d7173', '#465759', '#3b4a4c'], wallEdge: '#9fc9c9',
+    cover: ['#6f7f7a', '#56635f', '#48524f'],
+    faculty: '#e8913a', cream: '#f2dcb0', skin: '#e9c49a',
+    machine: '#4fd1d9', teal: '#2a9ca4', signal: '#f2b632', threat: '#e5484d'
+  };
+  var OUTLINE = '#0d1012';
+  var TILE_W = 64, TILE_H = 32, FLAT_T = 32, WALL_PX = 28, COVER_PX = 24;
+
+  function K() { return window.TenureKit || null; }
+  function A() { return window.TenureAssets || {}; }
+  function SD() { return A().screens || null; }
+  function safe(fn, fallback) { try { var v = fn(); return v === undefined ? fallback : v; } catch (e) { warn(e); return fallback; } }
+  var warnings = [];
+  function warn(e) { var m = String(e && e.message || e); if (warnings.indexOf(m) < 0) { warnings.push(m); if (window.console) console.warn('[screens]', e); } }
+
+  function pal() { var k = K(); return (k && k.palette) || FALLBACK_PAL; }
+  function col(tok, i) {
+    i = i || 0;
+    if (typeof tok === 'string' && tok.indexOf('*') > 0) { var sp = tok.split('*'); return shade(col(sp[0], i), +sp[1]); }
+    if (typeof tok === 'string' && /^[a-zA-Z]+\.\d$/.test(tok)) { var dp = tok.split('.'); return col(dp[0], +dp[1]); }
+    var k = K();
+    if (k && k.color) { var r = safe(function () { return k.color(tok, i); }, null); if (r) return r; }
+    var v = pal()[tok];
+    if (Array.isArray(v)) return v[i] || v[0];
+    return v || tok;
+  }
+  function shade(hex, f) {
+    var k = K();
+    if (k && k.shade) { var r = safe(function () { return k.shade(hex, f); }, null); if (r) return r; }
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return hex;
+    var n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return Math.max(0, Math.min(255, Math.round(f <= 1 ? v * f : v + (255 - v) * (f - 1)))); });
+    return '#' + c.map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+  }
+  function canvas(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); var x = c.getContext('2d'); x.imageSmoothingEnabled = false; return c; }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function syncCssVars(node) {
+    ['page', 'panel', 'line', 'ink', 'muted', 'signal', 'faculty', 'machine', 'threat', 'cream'].forEach(function (t) { node.style.setProperty('--' + t, col(t)); });
+    node.style.setProperty('--well', shade(col('page'), 0.78));
+  }
+
+  // ---------------------------------------------------------------- state
+  // The game is 2D top-down only (team decision in FEEDBACK.md): no isometric view, no view switch.
+  var state = {
+    view: 'flat',
+    size: (/[?&]size=(\d+x\d+)/.exec(location.search) || [])[1] || safe(function () { return localStorage.getItem('tenure.screens.size'); }, null) || '1440x900',
+    animate: true,
+    follow: /[?&]follow/.test(location.search),
+    sound: true
+  };
+
+  // ---------------------------------------------------------------- model lookup
+  var used = {};   // key -> 'data' | 'placeholder' (for the gaps note)
+  function group(name) { var g = A()[name]; return g && g.models ? g : null; }
+  function findModel(gname, ids, contains) {
+    var g = group(gname); if (!g) return null;
+    var m = g.models, i, k;
+    for (i = 0; i < ids.length; i++) if (m[ids[i]]) return m[ids[i]];
+    if (contains) for (k in m) if (Object.prototype.hasOwnProperty.call(m, k)) for (i = 0; i < contains.length; i++) if (k.indexOf(contains[i]) >= 0) return m[k];
+    return null;
+  }
+  function findAnim(gname, modelId, words) {
+    var g = A()[gname]; if (!g || !g.animations || !modelId) return null;
+    var best = null;
+    Object.keys(g.animations).forEach(function (k) {
+      var a = g.animations[k]; if (!a || !a.frames || !a.frames.length) return;
+      var hit = a.model === modelId || k.indexOf(modelId + '-') === 0;
+      if (!hit) return;
+      for (var i = 0; i < words.length; i++) if (k.indexOf(words[i]) >= 0) { if (!best || best.rank > i) best = { anim: a, rank: i }; }
+    });
+    return best ? best.anim : null;
+  }
+  function allyModels() {
+    var g = group('characters'); if (!g) return [];
+    var order = A().characters && A().characters.allies;
+    var ids = Array.isArray(order) && order.length ? order.filter(function (k) { return g.models[k]; }) : Object.keys(g.models).filter(function (k) { return /^(ally|colleague)/.test(k) && !/(glitch|tell|down|jam|dead|hit)/.test(k); }).sort();
+    return ids.map(function (k) { return g.models[k]; });
+  }
+  function allyName(i) { return 'Ally ' + (i + 1); }
+  function allyType(i) {
+    var m = allyModels()[i];
+    if (m && m.name) { var par = /\(([^)]+)\)/.exec(m.name); if (par) return par[1]; var n = m.name.replace(/^(ally|colleague)\s*\d*\s*[-:–—]?\s*/i, ''); if (n) return n; }
+    var s = SD(); return (s && s.allies[i] && s.allies[i].type) || '';
+  }
+
+
+  // Placeholder voxel models: plain shapes in palette tokens, used per missing model.
+  function boxLayers(w, d, h, fill) {
+    var L = [];
+    for (var z = 0; z < h; z++) { var rows = []; for (var y = 0; y < d; y++) { var r = ''; for (var x = 0; x < w; x++) r += fill(x, y, z) || '.'; rows.push(r); } L.push(rows); }
+    return L;
+  }
+  var PH = {
+    person: function (coat) {
+      return { id: 'ph-person-' + coat, name: 'placeholder', size: [6, 4, 14], colors: { c: coat, s: 'skin', p: '#2a2f33', h: '#3a2a20' }, placeholder: true,
+        layers: boxLayers(6, 4, 14, function (x, y, z) { if (z < 4) return (x === 1 || x === 4) && y > 0 && y < 3 ? 'p' : null; if (z < 10) return x > 0 && x < 5 ? 'c' : (z > 5 && z < 9 && y > 0 && y < 3 ? 'c' : null); if (z < 13) return x > 0 && x < 5 && y < 4 ? 's' : null; return x > 0 && x < 5 ? 'h' : null; }) };
+    },
+    grunt: function () {
+      return { id: 'ph-grunt', name: 'placeholder', size: [8, 6, 11], colors: { a: 'machine', b: 'teal', k: '#101416', r: 'threat' }, placeholder: true,
+        layers: boxLayers(8, 6, 11, function (x, y, z) { if (z < 3) return (x === 1 || x === 6) && y > 1 && y < 5 ? 'k' : null; if (z < 9) return z === 6 && y === 5 && x > 1 && x < 6 ? 'k' : (z === 4 && y > 3 && x > 1 && x < 6 ? 'r' : 'a'); return x > 1 && x < 6 && y > 0 && y < 5 ? 'b' : null; }) };
+    },
+    drone: function () {
+      return { id: 'ph-drone', name: 'placeholder', size: [10, 10, 5], lift: 6, colors: { a: 'machine', b: 'teal', k: '#101416' }, placeholder: true,
+        layers: boxLayers(10, 10, 5, function (x, y, z) { var dx = x - 4.5, dy = y - 4.5, r = dx * dx + dy * dy; if (z === 0) return r < 6 ? 'b' : null; if (z < 3) return r < 14 ? (z === 1 && y > 7 && x > 3 && x < 6 ? 'k' : 'a') : null; if (z === 3) return r < 8 ? 'b' : null; return (x === 4 || x === 5) && (y === 4 || y === 5) ? 'k' : (Math.abs(dx) > 3.4 && Math.abs(dy) > 3.4 ? 'b' : null); }) };
+    },
+    server: function () {
+      return { id: 'ph-server', name: 'placeholder', size: [30, 30, 40], colors: { a: '#2f4a50', b: 'machine', s: 'signal', k: '#1c2b2f' }, placeholder: true,
+        layers: boxLayers(30, 30, 40, function (x, y, z) { var e = x === 0 || y === 0 || x === 29 || y === 29; if (x < 1 || y < 1 || x > 28 || y > 28) return null; if (y === 28 && z % 8 === 4 && x > 4 && x < 25) return z % 16 === 4 ? 'b' : 's'; if (x === 28 && z % 8 === 4 && y > 4 && y < 25) return 'b'; return z > 37 ? 'k' : (e ? 'k' : 'a'); }) };
+    },
+    chest: function (open) {
+      return { id: 'ph-chest', name: 'placeholder', size: [12, 8, open ? 7 : 8], colors: { a: '#8a6a36', b: '#5e4826', s: 'signal' }, placeholder: true,
+        layers: boxLayers(12, 8, open ? 7 : 8, function (x, y, z) { if (z === 4 && y === 7 && x > 4 && x < 7) return 's'; if (z === 5) return 's'; if (open && z === 6 && y > 4) return null; return z < 5 ? 'b' : 'a'; }) };
+    },
+    floor: function (i) {
+      return { id: 'ph-floor-' + i, name: 'placeholder', size: [16, 16, 1], colors: { a: 'floor.' + i, e: 'floorEdge' }, placeholder: true,
+        layers: boxLayers(16, 16, 1, function (x, y) { return x === 0 || y === 0 ? 'e' : 'a'; }) };
+    },
+    wall: function (h) {
+      return { id: 'ph-wall-' + h, name: 'placeholder', size: [16, 16, h], colors: { a: 'wall', e: 'wallEdge' }, placeholder: true,
+        layers: boxLayers(16, 16, h, function (x, y, z) { return z === h - 1 && (y === 15 || y === 0) ? 'e' : 'a'; }) };
+    },
+    seats: function () {
+      return { id: 'ph-seats', name: 'placeholder', size: [16, 16, 10], colors: { a: 'cover', b: 'cover*0.8', s: 'signal' }, placeholder: true,
+        layers: boxLayers(16, 16, 10, function (x, y, z) { if (z < 5) return y > 2 && y < 13 ? 'b' : null; if (z < 6) return y > 1 && y < 14 ? 'a' : null; return y < 4 ? (z === 9 && x % 5 === 2 ? 's' : 'a') : null; }) };
+    },
+    door: function () {
+      return { id: 'ph-door', name: 'placeholder', size: [16, 16, 6], colors: { a: 'wall', s: 'signal' }, placeholder: true,
+        layers: boxLayers(16, 16, 6, function (x, y, z) { if (x > 3 && x < 12) return null; return z === 5 && y > 5 && y < 10 ? 's' : 'a'; }) };
+    },
+    rack: function () {
+      return { id: 'ph-rack', name: 'placeholder', size: [16, 16, 16], colors: { a: '#2f3c44', k: '#1f2a30', b: 'machine' }, placeholder: true,
+        layers: boxLayers(16, 16, 16, function (x, y, z) { if (y === 15 && z % 3 === 1 && x > 2 && x < 13) return x % 4 === 1 ? 'b' : 'k'; return 'a'; }) };
+    }
+  };
+
+  // ---------------------------------------------------------------- sprites
+  // A sprite is {c: canvas, ax, ay}: (ax, ay) is the pixel where the footprint
+  // centre touches the floor. Kit-rendered when TenureKit exists, else a small
+  // local voxel renderer stands in.
+  var spriteCache = {};
+  function modelBounds(m) {
+    var w = m.size[0], d = m.size[1], lift = m.lift || 0, b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, fx0: 1e9, fx1: -1e9, fy0: 1e9, fy1: -1e9 };
+    (m.layers || []).forEach(function (rows, z) {
+      rows.forEach(function (row, y) {
+        for (var x = 0; x < row.length && x < w; x++) {
+          var ch = row[x]; if (ch === '.' || ch === ' ') continue;
+          var Z = z + lift;
+          b.x0 = Math.min(b.x0, 2 * x - 2 * (y + 1)); b.x1 = Math.max(b.x1, 2 * (x + 1) - 2 * y);
+          b.y0 = Math.min(b.y0, x + y - 2 * (Z + 1)); b.y1 = Math.max(b.y1, x + y + 2 - 2 * Z);
+          b.fx0 = Math.min(b.fx0, x); b.fx1 = Math.max(b.fx1, x + 1); b.fy0 = Math.min(b.fy0, y); b.fy1 = Math.max(b.fy1, y + 1);
+        }
+      });
+    });
+    if (b.x0 > b.x1) { b = { x0: 0, x1: 1, y0: 0, y1: 1, fx0: 0, fx1: 1, fy0: 0, fy1: 1 }; }
+    b.full = { x0: -2 * d, x1: 2 * w, y0: -2 * ((m.layers || []).length + lift), y1: w + d };
+    return b;
+  }
+  function originOf(m) { return m.origin ? [m.origin[0], m.origin[1]] : [m.size[0] / 2, m.size[1] / 2]; }
+  function anchorFor(m, c, view) {
+    if (c.tkAnchor && typeof c.tkAnchor.x === 'number') return { ax: c.tkAnchor.x, ay: c.tkAnchor.y };
+    if (c.anchor && typeof c.anchor.x === 'number') return { ax: c.anchor.x, ay: c.anchor.y };
+    if (c.dataset && c.dataset.ax) return { ax: +c.dataset.ax, ay: +c.dataset.ay };
+    var b = modelBounds(m), o = originOf(m), pads = [1, 0, 2, 3], i, p;
+    if (view === 'iso') {
+      var gx = 2 * o[0] - 2 * o[1], gy = o[0] + o[1];
+      var boxes = [[b.x0, b.x1, b.y0, b.y1], [b.full.x0, b.full.x1, b.full.y0, b.full.y1]];
+      for (var bi = 0; bi < boxes.length; bi++) for (i = 0; i < pads.length; i++) {
+        p = pads[i]; var bx = boxes[bi];
+        if (c.width === bx[1] - bx[0] + 2 * p && c.height === bx[3] - bx[2] + 2 * p) return { ax: gx - bx[0] + p, ay: gy - bx[2] + p };
+      }
+      return { ax: Math.round(c.width / 2), ay: c.height - 2 };
+    }
+    var fb = [[b.fx0, b.fx1, b.fy0], [0, m.size[0], 0]];
+    for (var fi = 0; fi < fb.length; fi++) for (i = 0; i < pads.length; i++) {
+      p = pads[i]; var f = fb[fi];
+      if (c.width === 2 * (f[1] - f[0]) + 2 * p) return { ax: 2 * (o[0] - f[0]) + p, ay: 2 * (o[1] - f[2]) + p };
+    }
+    return { ax: Math.round(c.width / 2), ay: Math.round(c.height / 2) };
+  }
+  function localRender(m, view) {
+    var w = m.size[0], lift = m.lift || 0, vox = [];
+    (m.layers || []).forEach(function (rows, z) { rows.forEach(function (row, y) { for (var x = 0; x < row.length && x < w; x++) { var ch = row[x]; if (ch !== '.' && ch !== ' ') vox.push([x, y, z, ch]); } }); });
+    var colors = m.colors || {};
+    function cOf(ch) { return col(colors[ch] || '#ff00ff'); }
+    var b = modelBounds(m), o = originOf(m), c, x2, P = 1;
+    if (view === 'iso') {
+      c = canvas(b.x1 - b.x0 + 2 * P, b.y1 - b.y0 + 2 * P); x2 = c.getContext('2d');
+      vox.sort(function (a, q) { return (a[0] + a[1] - q[0] - q[1]) || (a[2] - q[2]); });
+      vox.forEach(function (v) {
+        var Z = v[2] + lift, sx = 2 * v[0] - 2 * v[1] - 2 - b.x0 + P, sy = v[0] + v[1] - 2 * Z - 2 - b.y0 + P, base = cOf(v[3]);
+        x2.fillStyle = base; x2.fillRect(sx + 1, sy, 2, 1); x2.fillRect(sx, sy + 1, 4, 1);
+        x2.fillStyle = shade(base, 0.8); x2.fillRect(sx, sy + 2, 2, 2);
+        x2.fillStyle = shade(base, 0.62); x2.fillRect(sx + 2, sy + 2, 2, 2);
+      });
+      outline(c);
+      return { c: c, ax: 2 * o[0] - 2 * o[1] - b.x0 + P, ay: o[0] + o[1] - b.y0 + P };
+    }
+    c = canvas(2 * (b.fx1 - b.fx0) + 2 * P, 2 * (b.fy1 - b.fy0) + 2 * P); x2 = c.getContext('2d');
+    vox.sort(function (a, q) { return a[2] - q[2]; });
+    vox.forEach(function (v) { x2.fillStyle = cOf(v[3]); x2.fillRect(2 * (v[0] - b.fx0) + P, 2 * (v[1] - b.fy0) + P, 2, 2); });
+    outline(c);
+    return { c: c, ax: 2 * (o[0] - b.fx0) + P, ay: 2 * (o[1] - b.fy0) + P };
+  }
+  function outline(c) {
+    var x = c.getContext('2d'), w = c.width, h = c.height, id = x.getImageData(0, 0, w, h), d = id.data, out = [];
+    for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+      if (d[(j * w + i) * 4 + 3]) continue;
+      if ((i > 0 && d[(j * w + i - 1) * 4 + 3]) || (i < w - 1 && d[(j * w + i + 1) * 4 + 3]) || (j > 0 && d[((j - 1) * w + i) * 4 + 3]) || (j < h - 1 && d[((j + 1) * w + i) * 4 + 3])) out.push(i, j);
+    }
+    x.fillStyle = OUTLINE; for (var k = 0; k < out.length; k += 2) x.fillRect(out[k], out[k + 1], 1, 1);
+  }
+  function sprite(m, view, key) {
+    if (!m) return null;
+    var ck = (key || m.id || 'm') + '|' + view + '|' + paletteKey();
+    if (spriteCache[ck]) return spriteCache[ck];
+    var k = K(), s = null;
+    if (k && (view === 'iso' ? k.renderIso : k.renderFlat)) {
+      s = safe(function () {
+        var c = view === 'iso' ? k.renderIso(m, { scale: 1, outline: true }) : k.renderFlat(m, { scale: 1, outline: true });
+        if (!c || !c.width) return null;
+        var a = anchorFor(m, c, view); return { c: c, ax: a.ax, ay: a.ay };
+      }, null);
+    }
+    if (!s) s = safe(function () { return localRender(m, view); }, null);
+    if (s) spriteCache[ck] = s;
+    return s;
+  }
+  function paletteKey() { var k = K(); return (k && k.paletteSet) || 'serverroom'; }
+  function rotated(m, q) {
+    if (!q) return m;
+    var k = K(); if (!k || !k.rotate) return m;
+    return safe(function () { var r = k.rotate(m, q); if (r && !r.id) r.id = m.id; return r; }, m);
+  }
+
+  // ---------------------------------------------------------------- figures
+  function resolveFigure(kind, opts) {
+    // -> {model, anim, placeholder, key}
+    var m = null, anim = null, gname = 'characters', ph = null, key = kind, words = ['idle', 'walk', 'move'];
+    if (kind === 'player') {
+      m = (opts.weapon && findModel('characters', ['player-' + opts.weapon, 'player-with-' + opts.weapon], null)) || findModel('characters', ['player'], null);
+      ph = function () { return PH.person('faculty'); }; key = 'player' + (opts.down ? '-down' : '');
+      words = opts.down ? ['logout', 'log-out', 'leave', 'dissolve', 'defeat', 'death'] : ['walk', 'idle'];
+    } else if (kind === 'ally') {
+      m = allyModels()[opts.ally] || null; key = 'ally' + opts.ally; ph = function () { return PH.person(['cream', 'faculty', 'skin'][opts.ally % 3]); };
+      words = opts.glitch ? ['tell', 'glitch'] : ['walk', 'idle'];
+    } else if (kind === 'grunt' || kind === 'drone' || kind === 'slide-bot' || kind === 'server') {
+      gname = 'enemies';
+      m = kind === 'server' && opts.down ? findModel('enemies', ['server-destroyed', 'server-damaged'], null) : findModel('enemies', [kind], null);
+      ph = function () { return PH[kind === 'slide-bot' ? 'grunt' : kind](); };
+      words = kind === 'drone' ? ['hover', 'move'] : kind === 'server' ? (opts.down ? ['destroyed'] : opts.ring ? ['ring', 'idle'] : ['idle']) : ['walk', 'idle'];
+      if (kind === 'server' && opts.down) key = 'server-down';
+    } else if (kind === 'chest') {
+      gname = 'environment';
+      m = opts.open ? findModel('environment', ['chest-open', 'chest-empty', 'weapon-chest-open'], null) : null;
+      m = m || findModel('environment', ['chest', 'chest-closed', 'weapon-chest'], null);
+      if (!m) { m = findModel('weapons', ['chest-standin'], null); gname = 'weapons'; }
+      ph = function () { return PH.chest(opts.open); }; key = 'chest' + (opts.open ? '-open' : '');
+      words = [];
+    }
+    used[key] = m ? 'data' : 'placeholder';
+    if (m && words.length) {
+      anim = findAnim(gname, m.id, words);
+      if (kind === 'server' && opts.down && !anim) anim = findAnim('enemies', 'server', ['destroyed']);
+    }
+    return { model: m || ph(), anim: anim, placeholder: !m, key: key, still: (kind === 'server' || kind === 'player') && opts.down };
+  }
+
+  // ---------------------------------------------------------------- room tiles (2D top-down, 32 x 32)
+  var roomCache = {};
+  function roomGrid(id, mirror) {
+    var s = SD(); var r = s && s.rooms[id]; if (!r) return null;
+    var t = r.tiles.slice(); if (mirror) t.reverse();
+    return { tiles: t, W: t[0].length, H: t.length, name: r.name, number: r.number };
+  }
+  function envModel(ids) { return findModel('environment', ids, null); }
+  function envRoomModels(n) {
+    var E = A().environment, r = E && E.rooms && (E.rooms[n] || E.rooms[String(n)] || E.rooms['room-' + n]);
+    return r && typeof r === 'object' ? r : null;
+  }
+  function envPick(n) {
+    var r = envRoomModels(n) || {}, coverIds = n === 2 ? ['cover-lecture-hall', 'seat-row', 'seats', 'lecture-seats', 'cover-2', 'cover-seats'] : n === 5 ? ['cover-server-room', 'server-rack', 'rack', 'cover-5', 'cover-rack'] : ['cover'];
+    function asModel(v) { return v && v.size ? v : (typeof v === 'string' ? envModel([v]) : null); }
+    return {
+      floor: asModel(r.floor) || envModel(['floor-a', 'floor', 'floor-tile']),
+      floorB: asModel(r.floorB) || envModel(['floor-b', 'floor-tile-b']),
+      wallBack: asModel(r.wallBack) || envModel(['wall-back', 'wall']),
+      wall: asModel(r.wallLow) || envModel(['wall-low', 'wall']),
+      cover: asModel(r.cover) || envModel(coverIds),
+      door: asModel(r.door) || envModel(['door-locked', 'door-closed', 'door']),
+      doorOpen: envModel(['door-open'])
+    };
+  }
+  function tileSprites(n) {
+    var key = n + '|' + paletteKey();
+    if (roomCache[key]) return roomCache[key];
+    var env = envPick(n), T = {};
+    used['env-floor'] = env.floor ? 'data' : 'placeholder';
+    used['env-wall'] = env.wallBack ? 'data' : 'placeholder';
+    used['env-cover-room' + n] = env.cover ? 'data' : 'placeholder';
+    used['env-door'] = env.door ? 'data' : 'placeholder';
+    T.floor = [sprite(env.floor || PH.floor(0), 'flat', 'env-floor-a'), sprite(env.floorB || env.floor || PH.floor(1), 'flat', env.floorB ? 'env-floor-b' : 'env-floor-a')];
+    T.wallBack = sprite(env.wallBack || PH.wall(14), 'flat', 'env-wall-back');
+    T.wall = sprite(env.wall || PH.wall(4), 'flat', 'env-wall-low');
+    T.cover = sprite(env.cover || (n === 5 ? PH.rack() : PH.seats()), 'flat', 'env-cover-' + n);
+    T.door = sprite(env.door || PH.door(), 'flat', 'env-door');
+    roomCache[key] = T;
+    return T;
+  }
+
+  // ---------------------------------------------------------------- scene drawing helpers
+  function drawSprite(x, s, px, py, alpha) {
+    if (!s) return;
+    if (alpha != null && alpha < 1) x.globalAlpha = alpha;
+    x.drawImage(s.c, Math.round(px - s.ax), Math.round(py - s.ay));
+    x.globalAlpha = 1;
+  }
+  var tintCache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function tint(s, color, mode) {
+    var per = tintCache && tintCache.get(s.c), tk = color + '|' + (mode || '');
+    if (per && per[tk]) return { c: per[tk], ax: s.ax, ay: s.ay };
+    var r = tintRaw(s, color, mode);
+    if (tintCache) { if (!per) { per = {}; tintCache.set(s.c, per); } per[tk] = r.c; }
+    return r;
+  }
+  function tintRaw(s, color, mode) {
+    var c = canvas(s.c.width, s.c.height), x = c.getContext('2d');
+    if (mode === 'edge') {
+      var src = s.c.getContext('2d').getImageData(0, 0, c.width, c.height).data, w = c.width, h = c.height;
+      x.fillStyle = color;
+      for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+        if (!src[(j * w + i) * 4 + 3]) continue;
+        if (i === 0 || j === 0 || i === w - 1 || j === h - 1 || !src[(j * w + i - 1) * 4 + 3] || !src[(j * w + i + 1) * 4 + 3] || !src[((j - 1) * w + i) * 4 + 3] || !src[((j + 1) * w + i) * 4 + 3]) x.fillRect(i, j, 1, 1);
+      }
+    } else { x.drawImage(s.c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); }
+    return { c: c, ax: s.ax, ay: s.ay };
+  }
+  // Fallback glitch, used only when data/characters.js has no tell animation.
+  function glitchSprite(s, t) {
+    var c = canvas(s.c.width + 8, s.c.height), x = c.getContext('2d'), h = s.c.height, seed = Math.floor(t * 12);
+    var ghost = tint(s, col('machine'));
+    x.globalAlpha = 0.55; x.drawImage(ghost.c, 4 + ((seed % 2) ? 3 : -2), 0); x.globalAlpha = 1;
+    for (var y = 0; y < h; y += 3) {
+      var off = ((y * 7 + seed * 13) % 9 === 0) ? 3 : ((y * 5 + seed * 3) % 7 === 0 ? -3 : 0);
+      x.drawImage(s.c, 0, y, s.c.width, 3, 4 + off, y, s.c.width, 3);
+    }
+    return { c: c, ax: s.ax + 4, ay: s.ay };
+  }
+  function markerRing(x, px, py) {
+    x.fillStyle = shade(col('ink'), 0.9);
+    for (var b = 0; b < 32; b++) { var g = b / 32 * Math.PI * 2; x.fillRect(Math.round(px + Math.cos(g) * 10), Math.round(py + Math.sin(g) * 7), 1, 1); }
+  }
+  function shotLook(kind) {
+    if (kind === 'drone' || kind === 'ring' || kind === 'back') return { core: '#ff9a9c', body: col('threat'), len: 7, w: 3 };
+    if (kind === 'ally') return { core: col('ink'), body: col('cream'), len: 5, w: 2 };
+    if (kind === 'chalk-shotgun') return { core: '#ffffff', body: col('ink'), len: 3, w: 3 };
+    if (kind === 'citation-gun') return { core: col('ink'), body: col('cream'), len: 5, w: 2 };
+    return { core: col('cream'), body: col('faculty'), len: 9, w: 2 };
+  }
+  // 2D pixel sprites of data/weapons.js (shots, flashes): {colors, frames: [[rows]], outline}.
+  var PX_SPRITE_IDS = { 'red-pen': 'shot-red-pen', 'chalk-shotgun': 'shot-chalk', 'citation-gun': 'shot-citation', drone: 'shot-drone', ring: 'shot-server', ally: 'shot-ally', back: 'shot-back' };
+  function pxColor(v) {
+    if (Array.isArray(v)) return shade(col(v[0]), v[1]);
+    if (typeof v === 'string' && /\*/.test(v)) { var p = v.split('*'); return shade(col(p[0]), +p[1]); }
+    if (v === 'outline') return OUTLINE;
+    return col(v);
+  }
+  function pxSprite(def, frame, flip, turn) {
+    var ck = 'px|' + def.id + '|' + frame + '|' + (flip ? 1 : 0) + (turn ? 1 : 0) + '|' + paletteKey();
+    if (spriteCache[ck]) return spriteCache[ck];
+    var rows = def.frames[frame % def.frames.length], h = rows.length, w = rows[0].length, P = def.outline ? 1 : 0;
+    var W = turn ? h : w, H = turn ? w : h, c = canvas(W + 2 * P, H + 2 * P), x = c.getContext('2d'), map = def.colors || {};
+    for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) {
+      var ch = rows[j][i]; if (ch === '.' || ch === ' ' || map[ch] == null) continue;
+      x.fillStyle = pxColor(map[ch]);
+      var ii = flip ? w - 1 - i : i, X = turn ? j : ii, Y = turn ? ii : j;
+      x.fillRect(X + P, Y + P, 1, 1);
+    }
+    if (def.outline) outline(c);
+    return (spriteCache[ck] = { c: c, ax: Math.floor(c.width / 2), ay: Math.floor(c.height / 2) });
+  }
+  function drawShot(x, view, kind, sx, sy, dx, dy, t) {
+    var W = A().weapons, def = W && W.sprites && W.sprites[PX_SPRITE_IDS[kind]];
+    if (def && def.frames && def.frames.length) {
+      used['shot-' + kind] = 'data';
+      var fr = Math.floor((t || 0) * (def.fps || 8)), steep = Math.abs(dy) > 2.2 * Math.abs(dx);
+      var s = safe(function () { return pxSprite(def, fr, steep ? dy < 0 : dx < 0, steep); }, null);
+      if (s) { drawSprite(x, s, sx, sy); return; }
+    }
+    used['shot-' + kind] = 'placeholder';
+    var L = shotLook(kind);
+    var n = Math.hypot(dx, dy) || 1, ux = dx / n, uy = dy / n;
+    for (var i = 0; i < L.len; i++) { x.fillStyle = i < 2 ? L.core : L.body; x.fillRect(Math.round(sx - ux * i - L.w / 2), Math.round(sy - uy * i - L.w / 2), L.w, L.w); }
+    x.fillStyle = L.core; x.fillRect(Math.round(sx - 1), Math.round(sy - 1), 2, 2);
+  }
+  // Pixel text: the bitmap font of data/ui.js when present, else the canvas font.
+  function UIK() { var u = A().ui; return u && u.font && u.font.text && u.draw ? u : null; }
+  function ptext(x, str, px, py, color, opts) {
+    var u = UIK();
+    if (u) return safe(function () { return u.font.text(x, str, Math.round(px), Math.round(py), color, opts || {}); }, 0);
+    x.font = ((opts && opts.font === 's') ? 10 : 14) * ((opts && opts.scale) || 1) + 'px VT323, ui-monospace, monospace'; x.fillStyle = color; x.textBaseline = 'top';
+    var w = x.measureText(str).width; x.fillText(str, Math.round(opts && opts.align === 'center' ? px - w / 2 : opts && opts.align === 'right' ? px - w : px), py); return w;
+  }
+  function pmeasure(x, str, font) {
+    var u = UIK(); if (u) return safe(function () { return u.font.measure(str, font || 'm'); }, str.length * 6);
+    x.font = (font === 's' ? 10 : 14) + 'px VT323, ui-monospace, monospace'; return Math.ceil(x.measureText(str).width);
+  }
+  function bubble(x, px, py, text, maxW) {
+    var words = String(text).split(' '), lines = [''], lim = maxW || 44;
+    words.forEach(function (wd) { var cur = lines[lines.length - 1]; if (cur && (cur + ' ' + wd).length > lim) lines.push(wd); else lines[lines.length - 1] = cur ? cur + ' ' + wd : wd; });
+    var w = 0; lines.forEach(function (l) { w = Math.max(w, pmeasure(x, l, 's')); }); w += 8;
+    var h = 5 + lines.length * 7, bx = Math.round(px - w / 2), by = Math.round(py - h - 5);
+    bx = Math.max(2, Math.min(x.canvas.width - w - 2, bx));
+    x.fillStyle = OUTLINE; x.fillRect(bx - 1, by - 1, w + 2, h + 2);
+    x.fillStyle = col('ink'); x.fillRect(bx, by, w, h);
+    x.fillStyle = OUTLINE; x.fillRect(Math.round(px) - 2, by + h, 5, 1); x.fillRect(Math.round(px) - 1, by + h + 1, 3, 2); x.fillRect(Math.round(px), by + h + 3, 1, 1);
+    x.fillStyle = col('ink'); x.fillRect(Math.round(px) - 1, by + h, 3, 1); x.fillRect(Math.round(px), by + h + 1, 1, 2);
+    lines.forEach(function (l, i) { ptext(x, l, bx + 4, by + 3 + i * 7, OUTLINE, { font: 's' }); });
+  }
+  function healthPip(x, px, py, frac) {
+    var w = 18; x.fillStyle = OUTLINE; x.fillRect(Math.round(px - w / 2) - 1, Math.round(py) - 1, w + 2, 4);
+    x.fillStyle = shade(col('machine'), 0.35); x.fillRect(Math.round(px - w / 2), Math.round(py), w, 2);
+    x.fillStyle = col('machine'); x.fillRect(Math.round(px - w / 2), Math.round(py), Math.round(w * frac), 2);
+  }
+
+  // Build a list of figures for a scene.
+  function figuresOf(sc) {
+    var out = [];
+    function add(kind, f, dx, dy) {
+      var r = resolveFigure(kind, { ally: f.ally, glitch: f.glitch, open: f.open, weapon: f.weapon, down: f.down, ring: !!sc.ring });
+      out.push({ kind: kind, f: f, x: f.x + (dx || 0), y: f.y + (dy || 0), r: r });
+    }
+    if (sc.player) add('player', sc.player);
+    (sc.allies || []).forEach(function (a) { add('ally', a); });
+    (sc.enemies || []).forEach(function (e) { add(e.kind, e); });
+    (sc.props || []).forEach(function (p) { add(p.kind, p, 0.5, 0.5); });
+    if (sc.server) add('server', { x: sc.server.x + 1, y: sc.server.y + 1, down: sc.server.down, face: 0, say: sc.server.down ? null : serverSays(sc.server) });
+    return out;
+  }
+  // The Server talks like a cheerful administration email (SATIRE); text from data/enemies.js when there.
+  function serverSays(sv) {
+    var c = A().enemies && A().enemies.serverComments, pick = null;
+    if (Array.isArray(c) && c.length) { c.forEach(function (e) { if (!pick && /^ring/i.test(e.when || '')) pick = e; }); pick = pick || c[0]; }
+    var txt = pick ? String(pick.text || pick).replace(/\s+/g, ' ') : sv.say;
+    return txt;
+  }
+  function figureSprite(fig, t) {
+    var r = fig.r, m = r.model, face = fig.f.face || 0;
+    var frames = r.anim && r.anim.frames, fps = (r.anim && r.anim.fps) || 8, fi = -1;
+    if (frames && frames.length) {
+      fi = r.still ? (fig.kind === 'player' ? Math.floor(frames.length / 2) : frames.length - 1) : (state.animate ? Math.floor(t * fps + (fig.x * 3 | 0)) % frames.length : 0);
+      m = frames[fi] || m;
+    }
+    if (face && fig.kind !== 'server' && fig.kind !== 'chest') m = rotated(m, face);
+    var s = sprite(m, 'flat', r.key + '|' + (m.id || '') + '|f' + face + '|' + fi);
+    if (!s) return null;
+    if (fig.f.glitch && !(r.anim && /glitch|tell/.test(r.anim.id || ''))) s = glitchSprite(s, t);
+    if (fig.f.down && fig.kind === 'player' && !r.anim) s = tint(s, shade(col('faculty'), 0.45));
+    return s;
+  }
+  function heldWeapon(id) {
+    if (!id) return null;
+    var m = findModel('weapons', [id + '-in-hand', id], null);
+    used['weapon-' + id] = m ? 'data' : 'placeholder';
+    return m ? sprite(m, 'flat', 'weapon-' + id) : null;
+  }
+
+  // Draw a room scene in the 2D top-down view at game scale. t = time in seconds.
+  var TOP = 36; // room for the back wall's height and speech bubbles above row 0
+  function drawScene(sc, t) {
+    var g = roomGrid(sc.room, sc.mirror); if (!g) return null;
+    var c = canvas(g.W * FLAT_T, g.H * FLAT_T + TOP), x = c.getContext('2d');
+    var T = tileSprites(g.number), figs = figuresOf(sc), items = [], tiles = g.tiles;
+    function ch(tx, ty) { return (tiles[ty] || '')[tx] || '#'; }
+    var shots = (sc.shots || []).map(function (s) {
+      var ph = (s.t + (state.animate ? t * (s.kind === 'drone' ? 0.9 : 1.6) : 0)) % 1;
+      return { kind: s.kind, x: s.from[0] + (s.to[0] - s.from[0]) * ph, y: s.from[1] + (s.to[1] - s.from[1]) * ph, dx: s.to[0] - s.from[0], dy: s.to[1] - s.from[1] };
+    });
+    if (sc.ring) {
+      var rr = sc.ring.radius * (state.animate ? 0.55 + ((t / 3) % 1) * 1.6 : 1);
+      for (var k = 0; k < sc.ring.shots; k++) { var a = k / sc.ring.shots * Math.PI * 2 + Math.PI / 8; shots.push({ kind: 'ring', x: sc.ring.x + Math.cos(a) * rr, y: sc.ring.y + Math.sin(a) * rr, dx: Math.cos(a), dy: Math.sin(a) }); }
+    }
+    var people = figs.filter(function (f) { return f.kind !== 'chest' && f.kind !== 'server'; });
+    x.save(); x.translate(0, TOP);
+    var tx, ty, cc, sceneObjs = envSceneFor(sc);
+    // WALL-CUTAWAY: a block whose raised top overlaps a figure behind it turns half transparent.
+    function cutFor(b) { return b.kind !== 'wallBack' && people.some(function (f) { return f.x > b.x0 - 0.45 && f.x < b.x1 + 0.45 && f.y > b.y0 - 0.8 && f.y < b.d; }); }
+    if (sceneObjs) {
+      // The environment page's composed room (floors, walls with sign and decor, doors, seat rows).
+      sceneObjs.forEach(function (o) {
+        if (o.floor) { drawSprite(x, o.s, o.px, o.py); return; }
+        var b = { d: o.front - 0.5, block: true, s: o.s, px: o.px, py: o.py, kind: o.back ? 'wallBack' : 'obj', x0: o.x0, x1: o.x1, y0: o.y0 };
+        b.alpha = cutFor(b) ? 0.5 : 1; items.push(b);
+      });
+    } else {
+      for (ty = 0; ty < g.H; ty++) for (tx = 0; tx < g.W; tx++) {
+        cc = ch(tx, ty);
+        if (cc !== '#') drawSprite(x, T.floor[(tx + ty) % 2], tx * FLAT_T + 16, ty * FLAT_T + 16);
+      }
+      for (ty = 0; ty < g.H; ty++) for (tx = 0; tx < g.W; tx++) {
+        cc = ch(tx, ty);
+        var kind = cc === '#' ? (ty === 0 ? 'wallBack' : 'wall') : cc === 'c' ? 'cover' : (cc === 'E' || cc === 'X') ? 'door' : null;
+        if (!kind) continue;
+        var blk = { d: ty + 0.5, block: true, s: T[kind], px: tx * FLAT_T + 16, py: ty * FLAT_T + 16, kind: kind, x0: tx, x1: tx + 1, y0: ty };
+        blk.alpha = cutFor(blk) ? 0.5 : 1; items.push(blk);
+      }
+    }
+    figs.forEach(function (f) { items.push({ d: f.y, fig: f }); });
+    shots.forEach(function (s) { items.push({ d: s.y + 0.01, shot: s }); });
+    items.sort(function (a, b) { return a.d - b.d || (a.block ? -1 : 1); });
+    var drawn = [];
+    items.forEach(function (it) {
+      if (it.block) { drawSprite(x, it.s, it.px, it.py, it.alpha); return; }
+      if (it.shot) { drawShot(x, 'flat', it.shot.kind, it.shot.x * FLAT_T, it.shot.y * FLAT_T - 8, it.shot.dx, it.shot.dy, t); return; }
+      var f = it.fig, px = f.x * FLAT_T, py = f.y * FLAT_T, s = figureSprite(f, t);
+      if (f.kind === 'player' && f.r.placeholder) markerRing(x, px, py);
+      var bob = f.kind === 'drone' && state.animate && !f.r.anim ? Math.round(Math.sin(t * 4 + f.x)) : 0;
+      var flash = f.f.hit && state.animate && Math.floor(t * 12) % 10 === 5;
+      drawSprite(x, flash && s ? tint(s, col('ink')) : s, px, py + bob);
+      if (f.kind === 'player' && f.r.placeholder) { var ws = heldWeapon(f.f.weapon); if (ws) drawSprite(x, ws, px + 6, py - 4); }
+      drawn.push({ f: f, s: s, px: px, py: py + bob });
+    });
+    // WALL-CUTAWAY: every figure keeps a visible outline where a block covers it.
+    drawn.forEach(function (d) {
+      if (!d.s || d.f.kind === 'chest' || d.f.kind === 'server') return;
+      var covered = items.some(function (it) { return it.block && it.kind !== 'wallBack' && d.f.x > it.x0 - 0.45 && d.f.x < it.x1 + 0.45 && d.f.y > it.y0 - 0.8 && d.f.y < it.d; });
+      if (covered) drawSprite(x, tint(d.s, d.f.kind === 'player' || d.f.kind === 'ally' ? col('faculty') : col('machine'), 'edge'), d.px, d.py, 0.9);
+    });
+    drawn.forEach(function (d) { overlaysFor(x, d.f, d.px, d.py - (d.s ? d.s.ay : 30) - 2, t); });
+    // ROOM-NAMES: the sign on the back wall band (the composed room carries its own).
+    if (!sceneObjs) { var sign = signCanvas(g.name), wb = T.wallBack, faceTop = wb ? 16 - wb.ay + wb.c.height - 15 : 18; x.drawImage(sign, 3 * FLAT_T + 4, Math.max(-TOP + 2, faceTop)); }
+    x.restore();
+    return c;
+  }
+  // Composed rooms of data/environment.js: E.scene(roomId, opts) -> {objects: [{model, vx, vy, vz, floor}]},
+  // corner (0,0,0) of a model at screen (2 vx, 2 vy - vz). Chests are left out (the scenes place their own).
+  var SCENE_IDS = { 2: 'lecture-hall-2a', 5: 'server-room-5a' };
+  function envSceneFor(sc) {
+    var E = A().environment, g = roomGrid(sc.room, sc.mirror); if (!E || typeof E.scene !== 'function' || !g) return null;
+    var rid = sc.room === '2a' ? 'lecture-hall-2a' : sc.room === '5a' ? 'server-room-5a' : null;
+    if (!rid || !E.rooms || !E.rooms[rid]) { used['env-room-' + sc.room] = 'placeholder'; return null; }
+    var key = 'scene|' + rid + '|' + (sc.mirror ? 'm' : '') + '|' + paletteKey();
+    if (roomCache[key]) return roomCache[key];
+    var out = safe(function () {
+      var res = E.scene(rid, { mirror: !!sc.mirror, marks: false, doors: 'fight' });
+      return res.objects.filter(function (o) { return o.model && !/^chest/.test(o.model.id || ''); }).map(function (o) {
+        var m = o.model, sp = sprite(m, 'flat', key + '|' + (m.id || '') + '|' + o.vx + ',' + o.vy);
+        var org = m.origin || [m.size[0] / 2, m.size[1] / 2];
+        return { s: sp, floor: !!o.floor, back: m.id === 'room-back-wall', px: 2 * (o.vx + org[0]), py: 2 * (o.vy + org[1]) - (o.vz || 0),
+          front: (o.vy + m.size[1]) / 16, x0: o.vx / 16, x1: (o.vx + m.size[0]) / 16, y0: o.vy / 16 };
+      });
+    }, null);
+    used['env-room-' + sc.room] = out ? 'data' : 'placeholder';
+    if (out) roomCache[key] = out;
+    return out;
+  }
+  function overlaysFor(x, f, px, topY) {
+    if (f.f.say) bubble(x, px, topY - 2, f.f.say);
+    // Name tag over each Ally (FEEDBACK: warm ink, pixel font; "Ally 1" to "Ally 3").
+    if (f.kind === 'ally' && UIK()) { var tag = 'ALLY ' + (f.f.ally + 1); ptext(x, tag, px, topY - 5, col('cream'), { font: 's', align: 'center', outline: OUTLINE }); }
+    if (f.f.max && f.f.hp < f.f.max) healthPip(x, px, topY - 4, f.f.hp / f.f.max);
+  }
+  // ROOM-NAMES: a sign plate in signal amber with the room name in pixel type.
+  function signCanvas(name) {
+    var probe = canvas(1, 1).getContext('2d'), w = pmeasure(probe, name, 'm') + 10, c = canvas(w, 13), x = c.getContext('2d');
+    x.fillStyle = OUTLINE; x.fillRect(0, 0, w, 13);
+    x.fillStyle = col('signal'); x.fillRect(1, 1, w - 2, 1); x.fillRect(1, 11, w - 2, 1); x.fillRect(1, 1, 1, 11); x.fillRect(w - 2, 1, 1, 11);
+    ptext(x, name, 5, 3, col('signal'), { font: 'm' });
+    return c;
+  }
+
+  // ---------------------------------------------------------------- UI parts
+  function uiComp(name) { var u = A().ui; if (!u) return null; return typeof u[name] === 'function' ? u[name] : null; }
+  function uiTry(name, args) {
+    var f = uiComp(name); if (!f) { used['ui-' + name] = 'placeholder'; return null; }
+    var r = safe(function () { return typeof f === 'function' ? f(args || {}) : null; }, null);
+    if (r && (r.nodeType === 1 || typeof r === 'string')) { used['ui-' + name] = 'data'; if (typeof r === 'string') { var d = el('div', null, r); return d.firstElementChild || d; } return r; }
+    used['ui-' + name] = 'placeholder'; return null;
+  }
+  function markCanvas(size) {
+    var u = uiTry('mark', { size: size }); if (u) return u;
+    var m = findModel('ui', ['mark', 'reticle'], ['mark']);
+    if (m) { var s = sprite(m, 'flat', 'ui-mark'); if (s) { var k = Math.max(1, Math.floor(size / s.c.width)); var big = canvas(s.c.width * k, s.c.height * k); big.getContext('2d').imageSmoothingEnabled = false; big.getContext('2d').drawImage(s.c, 0, 0, big.width, big.height); used['ui-mark'] = 'data'; return big; } }
+    // Pixel reticle in signal amber (Style ServerRoom: Mark).
+    var n = 19, c = canvas(n, n), x = c.getContext('2d'), a = col('signal');
+    x.fillStyle = a;
+    for (var i = 0; i < 40; i++) { var ang = i / 40 * Math.PI * 2; x.fillRect(Math.round(9 + Math.cos(ang) * 6), Math.round(9 + Math.sin(ang) * 6), 1, 1); }
+    x.fillRect(9, 0, 1, 5); x.fillRect(9, 14, 1, 5); x.fillRect(0, 9, 5, 1); x.fillRect(14, 9, 5, 1); x.fillRect(8, 8, 3, 3);
+    var k2 = Math.max(1, Math.floor(size / n)), out = canvas(n * k2, n * k2); var ox = out.getContext('2d'); ox.imageSmoothingEnabled = false; ox.drawImage(c, 0, 0, out.width, out.height);
+    return out;
+  }
+  function weaponIcon(id) {
+    var m = findModel('weapons', [id + '-icon', id], [id]);
+    if (!m) return null;
+    var s = sprite(m, 'flat', 'icon-' + id); if (!s) return null;
+    var k = s.c.width <= 16 ? 2 : 1, c = canvas(s.c.width * k, s.c.height * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s.c, 0, 0, c.width, c.height);
+    return c;
+  }
+  var WEAPON_NAMES = { 'red-pen': 'Red pen', 'chalk-shotgun': 'Chalk shotgun', 'citation-gun': 'Citation gun' };
+  function weaponName(id) { var m = findModel('weapons', [id], null); return (m && m.name && m.name.replace(/\s*\(.*\)\s*$/, '')) || WEAPON_NAMES[id] || id; }
+
+  function header(subtitle, sc) {
+    var h = el('div', 'scr-head');
+    var mk = el('div', 'scr-mark'); mk.appendChild(markCanvas(40)); h.appendChild(mk);
+    var t = el('div', 'scr-title'); t.innerHTML = '<h1>The Art of Tenure</h1>' + (subtitle ? '<p>' + esc(subtitle) + '</p>' : ''); h.appendChild(t);
+    var sb = soundButton(); sb.style.marginLeft = 'auto'; h.appendChild(sb);
+    return h;
+  }
+  function soundButton() {
+    var u = uiTry('soundToggle', { on: state.sound, onChange: function (on) { state.sound = on; renderAll(); } }); if (u) return u;
+    var b = el('button', 'scr-sound');
+    b.innerHTML = '<svg width="16" height="14" viewBox="0 0 16 14" shape-rendering="crispEdges"><path d="M0 4h4l5-4v14L4 10H0z" fill="currentColor"/>' + (state.sound ? '<path d="M11 3h1v1h1v6h-1v1h-1z" fill="currentColor"/>' : '<path d="M11 4h1v1h1v-1h1v1h-1v1h1v1h-1v-1h-1v1h-1v-1h1z" fill="currentColor"/>') + '</svg>' + (state.sound ? 'Sound on' : 'Sound off');
+    b.addEventListener('click', function () { state.sound = !state.sound; renderAll(); });
+    return b;
+  }
+  var KEYS = {
+    move: ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>&uarr;</kbd><kbd>&larr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd>'],
+    aim: ['Aim', '<kbd>Mouse</kbd>'], fire: ['Fire', '<kbd>Left click</kbd>'], accuse: ['Accuse', '<kbd>Shift</kbd>'],
+    pickup: ['Pick up', '<kbd>E</kbd>'], 'switch': ['Switch', '<kbd>Q</kbd>'], repair: ['Repair', '<kbd>Space</kbd>'],
+    submit: ['Submit result', '<kbd>Enter</kbd>'], again: ['Play again', '<kbd>R</kbd>'], board: ['Leaderboard', '<kbd>L</kbd>'], start: ['Start', '<kbd>Enter</kbd>'], back: ['Back', '<kbd>Esc</kbd>']
+  };
+  function legend(list, status, alert, disabled) {
+    var u = uiTry('controlsLegend', { keys: list, status: status, alert: alert, disabled: disabled }); if (u) return u;
+    var f = el('div', 'scr-legend');
+    list.forEach(function (k, i) {
+      if (i) f.appendChild(el('span', 'gap'));
+      var s = el('span', disabled && disabled.indexOf(k) >= 0 ? 'off' : null, KEYS[k][0] + ' ' + KEYS[k][1]);
+      s.style.display = 'inline-flex'; s.style.gap = '4px'; s.style.alignItems = 'center';
+      f.appendChild(s);
+    });
+    if (status) f.appendChild(el('span', 'scr-status' + (alert ? ' alert' : ''), esc(status)));
+    return f;
+  }
+  function bar(frac, cls) { return '<div class="bar ' + (cls || '') + '"><i style="width:' + Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%"></i></div>'; }
+  function hud(sc, field) {
+    var u = uiTry('hud', sc); if (u) { field.appendChild(u); return; }
+    var L = el('div', 'hud hud-left');
+    L.innerHTML = '<div class="box"><span class="lbl">Health</span> ' + sc.health + ' / 100' + bar(sc.health / 100) + '</div>';
+    var slots = el('div', 'slots');
+    (sc.weapons || []).forEach(function (w, i) {
+      var s = el('div', 'slot' + (w && w.held ? ' held' : '') + (w && w.jammed ? ' jammed' : ''));
+      if (w) { var ic = weaponIcon(w.id); if (ic) s.appendChild(ic); s.appendChild(el('span', null, esc(weaponName(w.id)) + (w.jammed ? '<br>JAMMED' : ''))); }
+      else s.appendChild(el('span', null, 'empty'));
+      s.appendChild(el('span', 'k', String(i + 1)));
+      slots.appendChild(s);
+    });
+    L.appendChild(slots);
+    field.appendChild(L);
+    var R = el('div', 'hud hud-right');
+    R.innerHTML = '<div class="box"><div class="lbl">Committee decides in</div><div class="clock">' + esc(sc.clock) + '</div></div><div class="box"><span class="lbl">Rooms cleared</span> ' + sc.roomsCleared + ' / 5</div>';
+    field.appendChild(R);
+    var Al = el('div', 'hud hud-allies');
+    (sc.allies || []).forEach(function (a) {
+      var b = el('div', 'box ally'); b.innerHTML = '<div class="nm"><span>' + esc(allyName(a.ally)) + '</span><span class="lbl">' + a.hp + '</span></div>' + bar(a.hp / 60);
+      Al.appendChild(b);
+    });
+    field.appendChild(Al);
+    if (sc.server && !sc.server.down) {
+      var S = el('div', 'hud server-hp');
+      S.innerHTML = '<div class="box"><span class="lbl">Server</span> ' + sc.server.hp + ' / ' + sc.server.max + bar(sc.server.hp / sc.server.max, 'machine') + (sc.server.say ? '<div class="say">&ldquo;' + esc(sc.server.say) + '&rdquo;</div>' : '') + '</div>';
+      field.appendChild(S);
+    }
+    if (sc.warning) { var wu = uiTry('warning', { text: sc.warning }); field.appendChild(wu || el('div', 'hud warning', '&#9650; ' + esc(sc.warning))); }
+    if (sc.repair) field.appendChild(repairPanel(sc.repair));
+  }
+  function repairPanel(r) {
+    var u = uiTry('repair', r); if (u) return u;
+    var p = el('div', 'hud repair');
+    var hits = ''; for (var i = 0; i < r.hitsRequired; i++) hits += '<i class="' + (i < r.hits ? 'on' : '') + '"></i>';
+    p.innerHTML = '<div class="box"><span>Repair: minigame</span> <span class="lbl">press Space in the green zone</span><span class="hits">' + hits + '</span>' +
+      '<div class="track"><div class="zone" style="left:' + r.green[0] * 100 + '%;width:' + (r.green[1] - r.green[0]) * 100 + '%"></div><div class="marker" style="left:' + r.marker * 100 + '%"></div></div>' +
+      '<div class="ways"><div class="way on">1 Minigame &middot; ' + r.hits + ' / ' + r.hitsRequired + ' hits, you cannot move</div><div class="way">2 Wait &middot; ' + Math.round(r.wait * 12) + ' / 12 s, you can move' + bar(r.wait) + '</div><div class="way">3 Mash Space &middot; ' + Math.round(r.mash * 25) + ' / 25' + bar(r.mash) + '</div></div></div>';
+    return p;
+  }
+
+  // ---------------------------------------------------------------- screen shells
+  function sizeWH() { var p = state.size.split('x'); return { w: +p[0] || 1440, h: +p[1] || 900 }; }
+  function shell() {
+    var S = sizeWH(), s = el('div', 'scr'); s.style.width = S.w + 'px'; s.style.height = S.h + 'px'; syncCssVars(s);
+    var inner = el('div', 'scr-in'); s.appendChild(inner); return { root: s, inner: inner };
+  }
+  var loops = [];
+  function stopLoops() { loops.forEach(function (l) { l.stop = true; }); loops = []; }
+  // Put a scene canvas into a field: whole-pixel scale when it fits, else zoom out (flagged).
+  function mountScene(field, sc, view, opts) {
+    var holder = canvas(10, 10); holder.className = 'room'; field.appendChild(holder);
+    var tag = null, note = opts && opts.note;
+    safe(function () { drawScene(sc, 0); }); // records used models for the note right away
+    function paint(t) {
+      var src = safe(function () { return drawScene(sc, t); }, null);
+      if (!src) { holder.width = 300; holder.height = 40; var hx = holder.getContext('2d'); hx.fillStyle = col('muted'); hx.font = '18px monospace'; hx.fillText('room missing', 10, 24); return; }
+      var fw = field.clientWidth - 2, fh = field.clientHeight - 2;
+      var k = Math.min(fw / src.width, fh / src.height), scale = k >= 1 ? Math.floor(k) : k;
+      var W, H, x;
+      if (scale < 1 && state.follow) {
+        // CONCEPT 0b proposal: stay at x1 and let the camera follow the player instead of zooming out.
+        W = Math.min(src.width, fw); H = Math.min(src.height, fh);
+        var pl = sc.player || { x: 0, y: 0 }, cx = pl.x * FLAT_T, cy = pl.y * FLAT_T + TOP;
+        var sx = Math.max(0, Math.min(src.width - W, Math.round(cx - W / 2))), sy = Math.max(0, Math.min(src.height - H, Math.round(cy - H / 2)));
+        if (holder.width !== W || holder.height !== H) { holder.width = W; holder.height = H; }
+        x = holder.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, W, H); x.drawImage(src, sx, sy, W, H, 0, 0, W, H);
+        if (!tag) { tag = el('div', 'zoomtag', '1:1, camera follows (CONCEPT 0b proposal; FLAT-VIEW wants the whole room)'); field.appendChild(tag); }
+        return;
+      }
+      W = Math.floor(src.width * scale); H = Math.floor(src.height * scale);
+      if (holder.width !== W || holder.height !== H) { holder.width = W; holder.height = H; }
+      x = holder.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, W, H); x.drawImage(src, 0, 0, W, H);
+      if (scale === 1 && !tag) { tag = el('div', 'zoomtag', '1:1 game scale (32 px tiles)'); tag.style.color = col('muted'); field.appendChild(tag); }
+      if (scale < 1 && !tag) { tag = el('div', 'zoomtag', 'zoomed out &times;' + scale.toFixed(2) + ': not whole-pixel (FLAT-VIEW fit)'); field.appendChild(tag); if (note) note.innerHTML += ' <b>At this browser size the room needs zoom ' + scale.toFixed(2) + ' to fit; pixels are no longer whole.</b>'; }
+    }
+    var loop = { stop: false };
+    function start() {
+      paint(0);
+      if (!state.animate || (opts && opts.still)) return;
+      var t0 = performance.now(), last = 0;
+      (function tick(now) {
+        if (loop.stop || !document.body.contains(holder)) return;
+        if (now - last > 83) { last = now; var tt = (now - t0) / 1000; paint(tt); if (opts && opts.painters) opts.painters.forEach(function (p) { p(tt); }); }
+        requestAnimationFrame(tick);
+      })(t0);
+    }
+    loops.push(loop);
+    requestAnimationFrame(start);
+  }
+
+  // ---------------------------------------------------------------- pixel HUD
+  // Built from the primitives of data/ui.js (bitmap font, box, bars, keycaps,
+  // stripes) with this screen's values; drawn at game scale, shown at x2.
+  var HS = 2;
+  function blink(t, hz) { return Math.floor(t * hz * 2) % 2 === 0; }
+  function pxPart(w, h, draw) {
+    var base = canvas(w, h), out = canvas(w * HS, h * HS); out.className = 'hudpx'; out.style.imageRendering = 'pixelated';
+    function paint(t) {
+      var u = UIK(); if (!u) return;
+      var b = base.getContext('2d'); b.clearRect(0, 0, w, h);
+      safe(function () { draw(b, t, u.palette(), u); });
+      var o = out.getContext('2d'); o.imageSmoothingEnabled = false; o.clearRect(0, 0, out.width, out.height); o.drawImage(base, 0, 0, out.width, out.height);
+    }
+    paint(0);
+    return { el: out, paint: paint };
+  }
+  function place(field, part, css, painters) {
+    var wrap = el('div', 'hud'); Object.keys(css).forEach(function (k) { wrap.style[k] = css[k]; });
+    wrap.appendChild(part.el); field.appendChild(wrap); painters.push(part.paint); return wrap;
+  }
+  function iconPic(ctx, u, id, x, y, dim) {
+    var W = A().weapons, ic = W && W.icons && W.icons[id] && (W.icons[id][16] || W.icons[id][24]);
+    if (!ic) { u.draw.box(ctx, x + 2, y + 2, 12, 5, dim ? col('muted') : col('cream'), OUTLINE); return; }
+    var map = {}, cm = W.icons.colors || {};
+    Object.keys(cm).forEach(function (k) { var c = pxColor(cm[k]); map[k] = dim ? shade(c, 0.6) : c; });
+    u.draw.pic(ctx, ic, x, y, map);
+  }
+  var SHORT = { 'red-pen': 'RED PEN', 'chalk-shotgun': 'CHALK', 'citation-gun': 'CITATION' };
+  function hudParts(sc, field, painters) {
+    var D = function (u) { return u.draw; }, T = function (u) { return u.font.text; };
+    // health
+    place(field, pxPart(120, 17, function (ctx, t, P, u) {
+      if (UIP('health')) return UIP('health')(ctx, P, { hp: sc.health, max: 100 }, t);
+      var hp = sc.health, low = hp <= 25;
+      D(u).box(ctx, 0, 0, 120, 17, P.panel, P.line);
+      T(u)(ctx, 'HEALTH', 4, 6, P.muted, { font: 's' });
+      D(u).healthBar(ctx, P, 30, 4, 62, 9, hp / 100, { seg: 6, frame: low && blink(t, 1.5) ? P.threat : P.line, trail: sc.hpTrail ? sc.hpTrail / 100 : null });
+      T(u)(ctx, String(hp), 116, 5, low ? P.threat : P.ink, { align: 'right' });
+    }), { left: '12px', top: '12px' }, painters);
+    // weapon places
+    place(field, pxPart(76, 35, function (ctx, t, P, u) {
+      if (UIP('weapons')) return UIP('weapons')(ctx, P, { slots: (sc.weapons || []).concat([null, null]).slice(0, 2).map(function (w) { return w ? { id: w.id, state: w.jammed ? 'jammed' : w.held ? 'held' : 'stowed' } : null; }) }, t);
+      (sc.weapons || [null, null]).forEach(function (w, i) {
+        var x = i * 44, y = 0;
+        if (!w) { D(u).rect(ctx, x, y, 32, 26, P.panel); D(u).dotted(ctx, x, y, 32, 26, P.line); T(u)(ctx, 'EMPTY', x + 16, y + 11, shade(P.muted, 0.8), { font: 's', align: 'center' }); return; }
+        var held = !!w.held;
+        D(u).box(ctx, x, y, 32, 26, held ? shade(P.panel, 1.15) : P.panel, held ? P.signal : P.line);
+        iconPic(ctx, u, w.id, x + 8, y + 8, !held || w.jammed);
+        if (w.jammed) {
+          D(u).stripes(ctx, x + 1, y + 20, 30, 5, P.signal, P.outline, -Math.floor(t * 10), 6);
+          D(u).box(ctx, x + 6, y + 6, 20, 9, P.outline, null);
+          T(u)(ctx, 'JAM', x + 16, y + 8, blink(t, 2) ? P.signal : shade(P.signal, 0.7), { font: 's', align: 'center' });
+        }
+        if (held) D(u).rect(ctx, x + 10, y + 26, 12, 2, P.signal);
+        T(u)(ctx, SHORT[w.id] || w.id.toUpperCase(), x + 16, y + 30, held ? P.ink : P.muted, { font: 's', align: 'center' });
+      });
+      var jam = (sc.weapons || []).some(function (w) { return w && w.jammed; });
+      if (sc.weapons && sc.weapons[1]) D(u).keycap(ctx, P, 34, 8, 'Q', { font: 's', state: jam ? 'off' : 'normal', w: 8, h: 9 });
+    }), { left: '12px', top: '56px' }, painters);
+    // clock (ROUND-TIME) and rooms cleared
+    place(field, pxPart(96, 27, function (ctx, t, P, u) {
+      var parts = String(sc.clock).split(':'), secs = (+parts[0]) * 60 + (+parts[1] || 0), last = secs <= 60;
+      if (UIP('clock')) return UIP('clock')(ctx, P, { remain: secs, penalty: !!sc.penalty }, t);
+      D(u).box(ctx, 0, 0, 96, 27, P.panel, last && blink(t, 1) ? P.signal : P.line);
+      T(u)(ctx, 'TENURE DECISION IN', 4, 4, P.muted, { font: 's' });
+      var str = (parts[0].length < 2 ? '0' : '') + sc.clock, x = 42;
+      for (var i = 0; i < str.length; i++) { if (str[i] === ':') { T(u)(ctx, ':', x, 10, last ? P.signal : P.ink, { scale: 2 }); x += 4; continue; } T(u)(ctx, str[i], x, 10, last ? P.signal : P.ink, { scale: 2 }); x += 12; }
+    }), { right: '12px', top: '12px' }, painters);
+    place(field, pxPart(88, 17, function (ctx, t, P, u) {
+      var cleared = sc.roomsCleared;
+      if (UIP('rooms')) return UIP('rooms')(ctx, P, { cleared: cleared, locked: !!sc.exitLocked }, t);
+      D(u).box(ctx, 0, 0, 88, 17, P.panel, P.line);
+      T(u)(ctx, 'ROOMS', 4, 6, P.muted, { font: 's' });
+      for (var i = 0; i < 5; i++) {
+        var x = 26 + i * 8, y = 5, lastRoom = i === 4;
+        if (i < cleared) { D(u).rect(ctx, x, y, 6, 7, P.signal); D(u).rect(ctx, x, y, 6, 1, shade(P.signal, 1.3)); }
+        else if (i === cleared) { D(u).box(ctx, x, y, 6, 7, P.deep, lastRoom ? P.machine : P.signal); if (blink(t, 1)) D(u).rect(ctx, x + 2, y + 2, 2, 3, lastRoom ? P.machine : P.signal); }
+        else D(u).box(ctx, x, y, 6, 7, P.deep, lastRoom ? P.machine : P.line);
+      }
+      T(u)(ctx, cleared + '/5', 84, 5, P.ink, { align: 'right' });
+    }), { right: '12px', top: '72px' }, painters);
+    // Allies that are not destroyed
+    var allies = sc.allies || [];
+    var ap = UIP('allies');
+    place(field, pxPart(Math.max(1, allies.length * (ap ? 52 : 62) - 2), 16, function (ctx, t, P, u) {
+      if (ap) return ap(ctx, P, { list: allies.map(function (a) { return { ally: a.ally, hp: a.hp, glitch: !!a.glitch }; }) }, t);
+      allies.forEach(function (a, i) {
+        var x = i * 62;
+        D(u).box(ctx, x, 0, 60, 16, P.panel, P.line);
+        avatar(ctx, a, x + 2, 2, t, P);
+        var nm = allyName(a.ally).toUpperCase();
+        if (a.glitch && blink(t, 3)) nm = nm.split('').map(function (c, k) { return ((k * 7 + Math.floor(t * 8)) % 5 === 0) ? '#' : c; }).join('');
+        T(u)(ctx, nm, x + 16, 3, a.glitch ? P.machine : P.ink, { font: 's' });
+        D(u).healthBar(ctx, P, x + 16, 10, 41, 4, a.hp / 60, { frame: P.line });
+      });
+    }), { left: '12px', bottom: '12px' }, painters);
+    // Server (final room)
+    if (sc.server && !sc.server.down) {
+      var sv = sc.server;
+      var wrap = place(field, pxPart(190, 17, function (ctx, t, P, u) {
+        if (UIP('server')) return UIP('server')(ctx, P, { hp: sv.hp, max: sv.max, called: sv.hp <= sv.max / 2 }, t);
+        D(u).box(ctx, 0, 0, 190, 17, P.panel, P.line);
+        T(u)(ctx, 'SERVER', 4, 6, P.muted, { font: 's' });
+        D(u).healthBar(ctx, P, 32, 4, 126, 9, sv.hp / sv.max, { fill: P.machine, frame: P.line });
+        D(u).rect(ctx, 32 + 63, 2, 1, 2, P.signal); D(u).rect(ctx, 32 + 63, 13, 1, 2, P.signal);
+        T(u)(ctx, String(sv.hp), 186, 5, P.ink, { align: 'right' });
+      }), { left: '50%', top: '12px', transform: 'translateX(-50%)' }, painters);
+      if (false) {
+        var probe = canvas(1, 1).getContext('2d'), sw = pmeasure(probe, sv.say, 's') + 30;
+        var say = pxPart(sw, 13, function (ctx, t, P, u) {
+          D(u).box(ctx, 0, 0, sw, 13, P.panel, P.machine);
+          D(u).rect(ctx, 4, 4, 7, 5, P.machine); D(u).rect(ctx, 5, 5, 5, 1, P.panel); D(u).rect(ctx, 7, 6, 1, 1, P.panel);
+          T(u)(ctx, sv.say, 16, 4, P.ink, { font: 's' });
+        });
+        wrap.appendChild(say.el); say.el.style.display = 'block'; say.el.style.marginTop = '4px'; painters.push(say.paint);
+      }
+    }
+    // tell warning (red, no fill) or lasting jam state (amber, hazard stripes)
+    if (sc.warning) {
+      var wtxt = typeof sc.warning === 'string' ? sc.warning : sc.warning.text, wk = sc.warning.kind || 'tell', wsub = sc.warning.sub || '';
+      var p0 = canvas(1, 1).getContext('2d'), ww = pmeasure(p0, wtxt, 'm') + (wk === 'jam' ? 34 : 24);
+      var tb = UIP('tell'), lb = UIP('lasting');
+      if (tb && lb) {
+        var uu = UIK(), w2 = Math.max(uu.font.measure(wtxt, 'm'), wsub ? uu.font.measure(wsub, 's') : 0) + (wk === 'tell' ? 30 : 42), h2 = wsub ? 24 : 17;
+        place(field, pxPart(w2, h2, function (ctx, t, P) {
+          var v = { icon: sc.warning.icon || 'jam', title: wtxt, sub: wsub };
+          if (wk === 'tell') tb(ctx, P, w2, h2, v, state.animate ? 1 - (t % 1.0) : 0.6, t); else lb(ctx, P, w2, h2, v, t);
+        }), { left: '50%', top: sc.server ? '84px' : '12px', transform: 'translateX(-50%)' }, painters);
+      } else place(field, pxPart(ww, 15, function (ctx, t, P, u) {
+        if (wk === 'jam') {
+          D(u).box(ctx, 0, 0, ww, 15, P.panel, P.signal);
+          D(u).stripes(ctx, 1, 1, 8, 13, P.signal, P.outline, -Math.floor(t * 10), 6); D(u).stripes(ctx, ww - 9, 1, 8, 13, P.signal, P.outline, -Math.floor(t * 10), 6);
+          T(u)(ctx, wtxt, ww / 2, 4, P.signal, { align: 'center' });
+        } else {
+          var on = blink(t, 2.5);
+          D(u).box(ctx, 0, 0, ww, 15, null, on ? P.threat : shade(P.threat, 0.6));
+          D(u).rect(ctx, 5, 4, 1, 1, P.threat); D(u).rect(ctx, 4, 5, 3, 1, P.threat); D(u).rect(ctx, 3, 6, 5, 1, P.threat); D(u).rect(ctx, 2, 7, 7, 1, P.threat); D(u).rect(ctx, 5, 9, 1, 1, P.threat);
+          T(u)(ctx, wtxt, ww / 2 + 5, 4, P.threat, { align: 'center', outline: P.outline });
+        }
+      }), { left: '50%', top: sc.server ? '84px' : '12px', transform: 'translateX(-50%)' }, painters);
+    }
+    feedPart(field, sc.feed, painters);
+    if (sc.repair && UIP('repair')) {
+      var rp = sc.repair;
+      place(field, pxPart(220, 58, function (ctx, t, P) {
+        var ph = (t / 0.8) % 2, m = ph > 1 ? 2 - ph : ph;
+        UIP('repair')(ctx, P, { way: rp.way, hits: rp.hits, hitsRequired: rp.hitsRequired, green: rp.green, marker: state.animate ? m : rp.marker, wait: rp.wait, mash: rp.mash }, t);
+      }), { left: '50%', bottom: '16px', transform: 'translateX(-50%)' }, painters);
+    } else if (sc.repair) {
+      var fw = Math.floor((parseInt(field.style.width, 10) || (sizeWH().w - 26)) / HS) - 24, r = sc.repair;
+      place(field, pxPart(fw, 44, function (ctx, t, P, u) {
+        D(u).box(ctx, 0, 0, fw, 44, P.panel, P.line);
+        T(u)(ctx, 'REPAIR: MINIGAME', 5, 4, P.ink, { font: 'm' });
+        var lx = 5 + u.font.measure('REPAIR: MINIGAME', 'm') + 8;
+        T(u)(ctx, 'PRESS SPACE IN THE GREEN ZONE', lx, 5, P.muted, { font: 's' });
+        for (var i = 0; i < r.hitsRequired; i++) { var hx = fw - 8 - (r.hitsRequired - i) * 9; if (i < r.hits) D(u).rect(ctx, hx, 4, 7, 7, P.signal); else D(u).box(ctx, hx, 4, 7, 7, P.deep, P.line); }
+        var tx = 5, tw = fw - 10, ty = 14;
+        D(u).box(ctx, tx, ty, tw, 10, P.deep, P.ink);
+        D(u).rect(ctx, tx + Math.round(tw * r.green[0]), ty + 1, Math.round(tw * (r.green[1] - r.green[0])), 8, P.ok || '#6dbf6a');
+        var ph = state.animate ? (t / 0.8) % 2 : r.marker, m = ph > 1 ? 2 - ph : ph; if (!state.animate) m = r.marker;
+        D(u).rect(ctx, tx + Math.round((tw - 2) * m), ty - 2, 2, 14, P.ink);
+        var ways = [['1 MINIGAME', r.hits / r.hitsRequired, 'NO MOVING'], ['2 WAIT 12 S', r.wait, 'YOU CAN MOVE'], ['3 MASH SPACE', r.mash, 'NO MOVING']];
+        var bw = Math.floor((fw - 10 - 8) / 3);
+        ways.forEach(function (wy, k) {
+          var bx = 5 + k * (bw + 4), on = k === 0;
+          D(u).box(ctx, bx, 29, bw, 12, P.panel, on ? P.signal : P.line);
+          T(u)(ctx, wy[0], bx + 3, 33, on ? P.ink : P.muted, { font: 's' });
+          T(u)(ctx, wy[2], bx + bw - 3, 33, P.muted, { font: 's', align: 'right' });
+          D(u).healthBar(ctx, P, bx + 3 + u.font.measure(wy[0], 's') + 4, 33, Math.max(8, bw - 14 - u.font.measure(wy[0], 's') - u.font.measure(wy[2], 's') - 4), 5, wy[1], { fill: P.signal, frame: P.line });
+        });
+      }), { left: '24px', bottom: '48px' }, painters);
+    }
+  }
+  // Event feed: "Ally 2 left the game" lines in signal amber, bottom left of the play field.
+  function feedPart(field, lines, painters, bottom) {
+    if (!lines || !lines.length || !UIK()) return;
+    var u = UIK(), fp = UIP('feed');
+    var w = 0; lines.forEach(function (l) { w = Math.max(w, u.font.measure(l.toUpperCase(), 'm')); }); w += 18;
+    var h = lines.length * 12;
+    place(field, pxPart(w, h, function (ctx, t, P, u2) {
+      if (fp) { try { return fp(ctx, P, lines.map(function (l, i) { return { text: l, kind: /impostor/i.test(l) ? 'impostor' : 'left', age: (lines.length - 1 - i) * 0.4 }; }), h, t); } catch (e) { warn(e); } }
+      lines.forEach(function (l, i) {
+        var imp = /impostor/i.test(l);
+        u2.font.text(ctx, l.toUpperCase(), 3, 2 + i * 11, imp ? P.machine : P.signal, { font: 'm', outline: P.outline });
+      });
+    }), { left: '12px', bottom: (bottom || 52) + 'px' }, painters);
+  }
+  function UIP(name) { var u = UIK(); return u && u.paint && typeof u.paint[name] === 'function' ? u.paint[name] : null; }
+  function avatar(ctx, a, x, y, t, P) {
+    var r = resolveFigure('ally', { ally: a.ally }), s = sprite(r.model, 'flat', r.key + '|avatar');
+    if (!s) return;
+    var sx = Math.max(0, Math.round(s.ax - 6)), sy = 0, w = 12, h = 12;
+    for (var yy = 0; yy < s.c.height; yy++) { var d = s.c.getContext('2d').getImageData(0, yy, s.c.width, 1).data, any = false; for (var q = 3; q < d.length; q += 4) if (d[q]) { any = true; break; } if (any) { sy = yy; break; } }
+    if (a.glitch) {
+      var g = Math.floor(t * 14);
+      ctx.globalAlpha = 0.6; ctx.drawImage(tint(s, P.machine).c, sx, sy, w, h, x + (g % 2 ? 1 : -1), y, w, h); ctx.globalAlpha = 1;
+      for (var row = 0; row < h; row += 2) { var dx = ((row * 7 + g * 3) % 5 === 0) ? (g % 2 ? 2 : -2) : 0; ctx.drawImage(s.c, sx, sy + row, w, 2, x + dx, y + row, w, 2); }
+    } else ctx.drawImage(s.c, sx, sy, w, h, x, y, w, h);
+  }
+  var LEGEND_LABEL = { move: 'MOVE', aim: 'AIM', fire: 'FIRE', accuse: 'ACCUSE', pickup: 'PICK UP', 'switch': 'SWITCH', repair: 'REPAIR', submit: 'SUBMIT', again: 'PLAY AGAIN', board: 'LEADERBOARD', start: 'START', back: 'BACK' };
+  var LEGEND_KEYS = { move: ['W', 'A', 'S', 'D', 'or', '^', '<', 'v', '>'], aim: ['MOUSE'], fire: ['LEFT CLICK'], accuse: ['SHIFT'], pickup: ['E'], 'switch': ['Q'], repair: ['SPACE'], submit: ['ENTER'], again: ['R'], board: ['L'], start: ['ENTER'], back: ['ESC'] };
+  function arrowIcon(dir) {
+    return function (ctx, cx, cy, ink) {
+      ctx.fillStyle = ink;
+      for (var i = 0; i < 3; i++) {
+        if (dir === '^') ctx.fillRect(cx - i, cy - 1 + i, 2 * i + 1, 1);
+        if (dir === 'v') ctx.fillRect(cx - i, cy + 1 - i, 2 * i + 1, 1);
+        if (dir === '<') ctx.fillRect(cx - 1 + i, cy - i, 1, 2 * i + 1);
+        if (dir === '>') ctx.fillRect(cx + 1 - i, cy - i, 1, 2 * i + 1);
+      }
+    };
+  }
+  function pxLegend(list, status, alert, disabled, painters) {
+    var u = UIK(); if (!u) return null;
+    var lp = UIP('legend'), gameKeys = ['move', 'aim', 'fire', 'accuse', 'pickup', 'switch', 'repair'];
+    if (lp && list.every(function (k) { return gameKeys.indexOf(k) >= 0; })) {
+      var LW = Math.floor((sizeWH().w - 26) / HS);
+      var lpart = pxPart(LW, 19, function (ctx, t, P) { lp(ctx, P, { keys: list, off: disabled || [], active: list.indexOf('repair') >= 0 ? ['repair'] : [], status: status ? status.toUpperCase() : '', alert: alert }, t, LW); });
+      var lwrap = el('div', 'scr-legend'); lwrap.appendChild(lpart.el); painters.push(lpart.paint); return lwrap;
+    }
+    if (!u.draw.keycap) return null;
+    var W = Math.floor((sizeWH().w - 26) / HS), part = pxPart(W, 18, function (ctx, t, P, u2) {
+      var x = 0;
+      list.forEach(function (k, i) {
+        var off = disabled && disabled.indexOf(k) >= 0;
+        if (i) x += 10;
+        x += u2.font.text(ctx, LEGEND_LABEL[k], x, 6, off ? shade(P.muted, 0.6) : P.muted, { font: 'm' }) + 4;
+        LEGEND_KEYS[k].forEach(function (key) {
+          if (key === 'or') { x += u2.font.text(ctx, 'OR', x + 1, 7, P.muted, { font: 's' }) + 4; return; }
+          var arrow = /^[\^<v>]$/.test(key);
+          x += u2.draw.keycap(ctx, P, x, 2, key, { state: off ? 'off' : 'normal', w: arrow ? 11 : undefined, icon: arrow ? arrowIcon(key) : undefined }) + 2;
+        });
+      });
+      if (status) {
+        var sw = u2.font.measure(status, 'm');
+        u2.draw.rect(ctx, W - sw - 12, 7, 5, 5, alert ? P.threat : P.machine);
+        u2.font.text(ctx, status, W - sw - 2, 6, P.ink, { font: 'm' });
+      }
+    });
+    var wrap = el('div', 'scr-legend'); wrap.appendChild(part.el); painters.push(part.paint);
+    return wrap;
+  }
+
+  function gameScreen(sc, view, note) {
+    var sh = shell(), g = roomGrid(sc.room, sc.mirror), painters = [];
+    sh.inner.appendChild(header(g ? 'Raum ' + g.number + ' von 5: ' + g.name : '', sc));
+    var field = el('div', 'scr-field'); sh.inner.appendChild(field);
+    mountScene(field, sc, view, { note: note, painters: painters });
+    if (UIK()) { used['ui-primitives'] = 'data'; safe(function () { hudParts(sc, field, painters); }); } else hud(sc, field);
+    sh.inner.appendChild(pxLegend(sc.legend || [], sc.status, sc.alert, sc.disabled, painters) || legend(sc.legend || [], sc.status, sc.alert, sc.disabled));
+    return sh;
+  }
+
+  // ---------------------------------------------------------------- the six screens
+  var SCREENS = [];
+  function def(id, title, intro, build) { SCREENS.push({ id: id, title: title, intro: intro, build: build }); }
+
+  def('start', '1. Start screen', 'View StartScreen (proposal P6 in design/HANDOFF.md): mark, title, one-line premise, Alias and start action, sound button, version in the footer (VERSION-PLACE). No view switch: the game is 2D only. The cast below the form uses the character and enemy models.', function (host, note) {
+    var sd = SD(), sh = shell(), view = state.view;
+    var top = el('div', 'scr-head'); top.style.justifyContent = 'flex-end'; top.style.gap = '12px';
+    top.appendChild(soundButton()); sh.inner.appendChild(top);
+    var c = el('div', 'start-c');
+    var bm = el('div', 'big-mark'); bm.appendChild(markCanvas(76)); c.appendChild(bm);
+    c.appendChild(el('h1', null, 'The Art of Tenure'));
+    c.appendChild(el('div', 'prem', esc(sd.start.premise)));
+    var form = el('div', 'form');
+    var lab = el('label', null, 'Alias'); var inp = el('input'); inp.value = sd.start.alias; inp.maxLength = 24; inp.setAttribute('aria-label', 'Alias'); lab.appendChild(inp); form.appendChild(lab);
+    var go = el('button', 'btn primary', 'Runde starten <kbd>Enter</kbd>'); go.style.alignSelf = 'flex-end'; go.style.height = '40px'; form.appendChild(go);
+    var lb = el('button', 'btn', 'Bestenliste <kbd>L</kbd>'); lb.style.alignSelf = 'flex-end'; lb.style.height = '40px'; form.appendChild(lb);
+    c.appendChild(form);
+    c.appendChild(el('div', 'hint', '2 bis 24 Zeichen: Buchstaben, Ziffern, Leerzeichen und . _ - &middot; wird beim ersten Start registriert und in diesem Browser gespeichert'));
+    // cast line-up: faculty left (warm), machines right (cold)
+    var cast = el('div', 'cast'), L = el('div', 'side'), R = el('div', 'side');
+    function castFig(kind, opts, k) {
+      var r = resolveFigure(kind, opts || {}), s = sprite(r.model, view, r.key + '|cast');
+      if (!s) return el('span');
+      var cv = canvas(s.c.width * k, s.c.height * k), x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(s.c, 0, 0, cv.width, cv.height); return cv;
+    }
+    [['ally', { ally: 0 }], ['player', {}], ['ally', { ally: 1 }], ['ally', { ally: 2 }]].forEach(function (p) { L.appendChild(castFig(p[0], p[1], 3)); });
+    [['grunt'], ['drone'], ['slide-bot'], ['server']].forEach(function (p) { R.appendChild(castFig(p[0], {}, p[0] === 'server' ? 2 : 3)); });
+    cast.appendChild(L); cast.appendChild(el('div', 'vs', 'Lehrende &nbsp;gegen&nbsp; Maschinen')); cast.appendChild(R);
+    c.appendChild(cast);
+    sh.inner.appendChild(c);
+    var foot = el('div', 'scr-foot');
+    foot.innerHTML = '<span>Einzelspieler &middot; drei Kollegen, einer davon ein KI-Imposter</span><span class="ver">Version ' + esc(sd.version) + '</span>';
+    sh.inner.appendChild(foot);
+    host.appendChild(sh.root);
+  });
+
+  def('fight', '2. Lecture hall demo: fight', 'Room 2 variant a of design/rooms/rooms.json, drawn as the composed room of data/environment.js (seat rows, sign, banner, loudspeaker, locked doors). Player with the red pen, Ally 1 to 3 with name tags, the weapon chest, 3 grunts and 2 drones (one taking a hit), shots in flight, HUD and controls legend (only the keys that apply yet: no Shift before the first tell, no Q with one weapon). Animated loop while "animate" is on; a blocked figure keeps its outline (WALL-CUTAWAY).', function (host, note) {
+    host.appendChild(gameScreen(SD().scenes.fight, state.view, note).root);
+  });
+
+  def('tell', '3. Tell moment', 'Sabotage weapon-jam in the lecture hall, map mirrored top to bottom (ROOM-MAPS). 3a, the 1.0 s tell: the Impostor and one genuine colleague glitch at the same time and look the same (FALSE-TELL, IMPOSTOR-ONE); the warning is red (THREAT-RED); Shift now appears in the legend (ACCUSE-UNLOCK). 3b, right after: the held weapon is jammed (lasting state in amber), the repair minigame is open (RepairWay: 3 hits, 25 % green zone, the other two ways keep their progress), Q and fire are out (JAM-NO-SWAP), enemies keep acting. The keys 1/2/3 for choosing the repair way are a PROPOSAL (no intent states them). The rules do not allow the glitch and the open repair in the same frame (the jam starts when the tell ends), so the moment is shown as two frames.', function (host, note) {
+    var a = el('p', 'sc-note', '<b>3a</b> during the tell'); host.appendChild(a);
+    host.appendChild(gameScreen(SD().scenes.tell, state.view, note).root);
+    var b = el('p', 'sc-note', '<b>3b</b> one second later: jammed, repair open'); b.style.marginTop = '14px'; host.appendChild(b);
+    host.appendChild(gameScreen(SD().scenes.jam, state.view, note).root);
+  });
+
+  def('server', '4. Final room', 'Room 5 variant a: the Server under half health fires a ring of 8 shots (Tuning serverRingShots) and has called its two drones (SERVER-LAST). The Server health bar is in the HUD, its comment (data/enemies.js serverComments) is a speech bubble. Ally 2 has just been exposed as the Impostor: the event feed shows the log-out lines and only two Ally bars remain.', function (host, note) {
+    host.appendChild(gameScreen(SD().scenes.server, state.view, note).root);
+  });
+
+  def('outcome', '5. Outcome: win and loss', 'View OutcomeScreen (proposal P6): one panel over the dimmed play field with the outcome and its reason, round time, rooms cleared and the Impostor (ROUND-OUTCOME), submit and play again, the version (VERSION-PLACE). Design-doc idea from FEEDBACK: the reveal of all three colleagues and a timeline of who glitched when and which sabotages happened. Every tell of the Impostor coincides with a glitch of one genuine colleague (FALSE-TELL) and genuine colleagues also glitch alone every 15 s, so only the sabotage row tells them apart.', function (host, note) {
+    ['win', 'loss'].forEach(function (k, idx) {
+      var o = SD().outcomes[k], painters = [];
+      var sc = { room: o.room, player: o.player, allies: o.allies, enemies: o.enemies, server: o.server, clock: '', health: 0, roomsCleared: o.roomsCleared };
+      var sh = shell(), g = roomGrid(o.room);
+      sh.inner.appendChild(header('Runde vorbei: ' + g.name));
+      var field = el('div', 'scr-field'); sh.inner.appendChild(field);
+      mountScene(field, sc, 'flat', { note: note, painters: painters });
+      var dim = el('div', 'dim'), card = el('div', 'panel oc oc-wide');
+      var imp = allyName(o.impostor), endTxt = { exposed: 'enttarnt und zerstört', undetected: 'nie entdeckt', wronglyAccused: 'nie entdeckt; du hast den falschen Kollegen beschuldigt' }[o.impostorEnd];
+      var left = el('div', 'oc-col');
+      left.innerHTML = '<div class="tag" style="color:' + (k === 'win' ? 'var(--signal)' : 'var(--threat)') + '">' + (k === 'win' ? 'RUNDE GEWONNEN' : 'RUNDE VERLOREN') + '</div>' +
+        '<h2>' + esc(o.title) + '</h2><div>' + esc(o.reason) + '</div>' +
+        '<dl><dt>Rundenzeit</dt><dd>' + esc(o.time) + ' <span style="color:var(--muted)">von 10:00' + (o.alliesLost ? ', inkl. +' + 60 * o.alliesLost + ' s Strafe' : '') + '</span></dd>' +
+        '<dt>Geräumte Räume</dt><dd>' + o.roomsCleared + ' / ' + o.roomsTotal + '</dd>' +
+        '<dt>Der Imposter</dt><dd><span style="color:var(--machine)">' + esc(imp) + '</span>, ' + esc(endTxt) + '</dd>' +
+        '<dt>Von dir zerstörte Kollegen</dt><dd>' + o.alliesLost + '</dd>' +
+        '<dt>Alias</dt><dd>' + esc(SD().start.alias) + '</dd></dl>';
+      var acts = el('div', 'acts');
+      var sub = uiButton('Ergebnis senden', 'Enter', true), again = uiButton('Nochmal spielen', 'R', false);
+      acts.appendChild(sub); acts.appendChild(again); left.appendChild(acts);
+      left.appendChild(el('div', 'oc-ver', 'Version ' + esc(SD().version)));
+      var right = el('div', 'oc-col');
+      right.appendChild(el('div', 'tag', 'DEINE KOLLEGEN'));
+      var rv = el('div', 'reveal');
+      [0, 1, 2].forEach(function (i) {
+        var isImp = i === o.impostor, wrong = (o.events || []).some(function (e) { return e.kind === 'wrong' && e.ally === i; });
+        var cell = el('div', 'rv' + (isImp ? ' imp' : ''));
+        cell.appendChild(revealSprite(i, isImp && o.impostorEnd === 'exposed' ? 'expose' : wrong ? 'death' : isImp ? 'expose' : null));
+        cell.appendChild(el('div', 'nm', esc(allyName(i)) + (allyType(i) ? ' <span class="ty">' + esc(allyType(i)) + '</span>' : '')));
+        cell.appendChild(el('div', 'st', isImp ? 'DER IMPOSTER' + (o.impostorEnd === 'exposed' ? ', enttarnt' : ', unentdeckt') : wrong ? 'echt, von dir zerstört' : 'echt'));
+        rv.appendChild(cell);
+      });
+      right.appendChild(rv);
+      right.appendChild(el('div', 'tag', 'WER GLITCHTE WANN'));
+      var tl = timelinePart(o);
+      right.appendChild(tl.el); painters.push(tl.paint);
+      card.appendChild(left); card.appendChild(right);
+      dim.appendChild(card); field.appendChild(dim);
+      feedPart(field, o.feed, painters, 12);
+      sh.inner.appendChild(legend(['submit', 'again', 'board'], k === 'win' ? 'Server zerstört' : 'Gesundheit auf null', k !== 'win'));
+      if (idx) { var gap = el('div'); gap.style.height = '16px'; host.appendChild(gap); }
+      host.appendChild(sh.root);
+    });
+  });
+  function uiButton(label, key, primary) {
+    var b = el('button', 'btn' + (primary ? ' primary' : ''), esc(label) + ' <kbd>' + esc(key) + '</kbd>');
+    return b;
+  }
+  function revealSprite(i, pose) {
+    var r = resolveFigure('ally', { ally: i }), m = r.model;
+    if (pose && !r.placeholder) {
+      var gone = pose !== 'expose', an = findAnim('characters', m.id, gone ? ['logout', 'log-out', 'leave', 'dissolve', 'defeat', 'death'] : ['expose', 'reveal']);
+      if (an && an.frames && an.frames.length) m = an.frames[gone ? Math.floor(an.frames.length / 2) : an.frames.length - 1];
+    }
+    var s = sprite(m, 'flat', r.key + '|reveal|' + (pose || ''));
+    var k = 3, c = canvas(40 * k, 40 * k), x = c.getContext('2d');
+    if (s) { x.imageSmoothingEnabled = false; x.drawImage(s.c, Math.round(20 - s.ax) * k, Math.round(34 - s.ay) * k, s.c.width * k, s.c.height * k); }
+    used['reveal-' + (pose || 'base')] = r.placeholder ? 'placeholder' : 'data';
+    return c;
+  }
+  // The timeline: one row per colleague with glitch ticks, one row of sabotages, room clears on the axis.
+  function timelinePart(o) {
+    var W = 300, H = 62, T = o.seconds || 300, x0 = 46, x1 = W - 6, imp = o.impostor;
+    var ev = o.events || [], gone = {};
+    ev.forEach(function (e) { if (e.kind === 'wrong' || e.kind === 'exposed') gone[e.ally] = e.t; });
+    var tells = ev.filter(function (e) { return e.kind === 'sabotage'; });
+    var glitches = [];
+    tells.forEach(function (e) { glitches.push({ t: e.t, ally: imp }); glitches.push({ t: e.t, ally: e.falseAlly }); });
+    for (var t = 15, n = 0; t < T; t += 15, n++) {
+      if (tells.some(function (e) { return Math.abs(e.t - t) < 4; })) continue;
+      var cand = [0, 1, 2].filter(function (a) { return a !== imp && !(gone[a] != null && gone[a] <= t); });
+      if (cand.length) glitches.push({ t: t, ally: cand[(n * 7 + 3) % cand.length] });
+    }
+    function X(t) { return Math.round(x0 + (x1 - x0) * Math.min(1, t / T)); }
+    var LABEL = { 'weapon-jam': 'WAFFE', 'exit-lock': 'TUR', 'back-shot': 'RUCKEN', 'ally-jam': 'A-JAM', 'blackout': 'DARK', 'enemy-call': 'CALL', 'server-repair': 'FIX', 'scramble-controls': 'KEYS' };
+    return pxPart(W, H, function (ctx, tt, P, u) {
+      var D = u.draw, Tx = u.font.text;
+      D.box(ctx, 0, 0, W, H, P.deep, P.line);
+      for (var a = 0; a < 3; a++) {
+        var y = 4 + a * 11, isImp = a === imp;
+        Tx(ctx, allyName(a).toUpperCase(), 4, y + 2, isImp ? P.machine : P.ink, { font: 's' });
+        D.rect(ctx, x0, y + 4, x1 - x0, 1, P.line);
+        if (gone[a] != null) { D.rect(ctx, X(gone[a]), y + 4, x1 - X(gone[a]), 1, P.deep); Tx(ctx, 'X', X(gone[a]) - 2, y + 2, a === imp ? P.machine : P.faculty, { font: 's' }); }
+      }
+      var ys = 37;
+      Tx(ctx, 'SABOTAGE', 4, ys + 2, P.muted, { font: 's' });
+      D.rect(ctx, x0, ys + 4, x1 - x0, 1, P.line);
+      // room clears and the end on the axis
+      var ya = 50;
+      D.rect(ctx, x0, ya, x1 - x0, 1, P.muted);
+      ev.forEach(function (e) {
+        if (e.kind === 'room') { D.rect(ctx, X(e.t), 3, 1, ya - 2, shade(P.signal, 0.45)); Tx(ctx, 'R' + e.n, X(e.t) - 3, ya + 3, P.signal, { font: 's' }); }
+        if (e.kind === 'end') { D.rect(ctx, X(e.t), 3, 1, ya + 1, P.ink); }
+        if (e.kind === 'wrong') Tx(ctx, '+60S', X(e.t) - 7, ya + 3, P.faculty, { font: 's' });
+      });
+      var ph = tt % 7, show = state.animate && ph >= 2 ? Math.min(T, (ph - 2) / 4 * T) : T;
+      glitches.forEach(function (gl) { if (gl.t > show) return; D.rect(ctx, X(gl.t), 5 + gl.ally * 11, 2, 7, P.machine); });
+      tells.forEach(function (e) {
+        if (e.t > show) return;
+        var c = e.cancelled ? shade(P.threat, 0.6) : P.threat;
+        D.rect(ctx, X(e.t), ys + 1, 2, 7, c);
+        Tx(ctx, LABEL[e.id] || '!', X(e.t) + 3, ys + 2, c, { font: 's' });
+      });
+      Tx(ctx, '0:00', x0 - 2, ya + 3, P.muted, { font: 's' });
+      if (state.animate && show < T) D.rect(ctx, X(show), 3, 1, ya - 2, P.ink);
+    });
+  }
+
+  def('board', '6. Leaderboard', 'View Leaderboard (tenure.results): every field of Record Result except its id, ordered by RESULT-RANK (wins by shortest time, then losses by most rooms cleared, then shortest time). Your own Alias is marked in faculty orange.', function (host, note) {
+    var sd = SD(), sh = shell();
+    sh.inner.appendChild(header('Bestenliste'));
+    var rows = sd.leaderboard.slice().sort(function (a, b) {
+      if (a.outcome !== b.outcome) return a.outcome === 'win' ? -1 : 1;
+      if (a.outcome === 'loss' && a.roomsCleared !== b.roomsCleared) return b.roomsCleared - a.roomsCleared;
+      return a.roundSeconds - b.roundSeconds || (a.submittedAt < b.submittedAt ? -1 : 1);
+    });
+    function mmss(s) { var m = Math.floor(s / 60), r = (s - m * 60); return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); }
+    var ends = { exposed: 'enttarnt', undetected: 'unentdeckt', wronglyAccused: 'falsch beschuldigt' };
+    var box = el('div', 'panel lb');
+    var html = '<div class="lb-top"><h2>Tenure-Kommission: Ergebnisse</h2><span>' + rows.length + ' Runden &middot; Siege zuerst, die schnellsten oben</span></div><table><thead><tr><th>#</th><th>Alias</th><th>Ergebnis</th><th>Grund</th><th>Rundenzeit</th><th>Räume</th><th>Kollegen zerstört</th><th>Imposter</th><th>Seed</th><th>Gen.</th><th>Version</th><th>Gesendet</th></tr></thead><tbody>';
+    var lastOutcome = null;
+    rows.forEach(function (r, i) {
+      if (r.outcome !== lastOutcome && i) html += '<tr class="sep"><td colspan="12">Niederlagen: die meisten geräumten Räume zuerst</td></tr>';
+      lastOutcome = r.outcome;
+      html += '<tr class="' + (r.alias === sd.start.alias ? 'me' : '') + '"><td class="rank">' + (i + 1) + '</td><td>' + esc(r.alias) + '</td><td class="' + r.outcome + '">' + (r.outcome === 'win' ? 'Server zerstört' : 'besiegt') + '</td><td>' + (r.lossReason ? (r.lossReason === 'timeLimit' ? 'Zeitlimit' : 'Gesundheit') : '&ndash;') + '</td><td>' + mmss(r.roundSeconds) + '</td><td>' + r.roomsCleared + ' / 5</td><td>' + r.genuineAlliesDestroyed + '</td><td>' + ends[r.impostorEnd] + '</td><td>' + esc(r.seed) + '</td><td>' + r.generatorVersion + '</td><td>' + esc(r.version) + '</td><td>' + esc(r.submittedAt.slice(5)) + '</td></tr>';
+    });
+    box.innerHTML = html + '</tbody></table>';
+    sh.inner.appendChild(box);
+    sh.inner.appendChild(legend(['again', 'back'], 'Dein Ergebnis ist gespeichert', false));
+    var foot = el('div', 'scr-foot'); foot.innerHTML = '<span>Ergebnisse werden einmal pro Runde unter deinem Alias gesendet</span><span class="ver">Version ' + esc(sd.version) + '</span>';
+    sh.inner.appendChild(foot);
+    host.appendChild(sh.root);
+  });
+
+  // ---------------------------------------------------------------- page
+  var main, toolbar, list, statusEl;
+  function loaded(name) { return !!(A()[name] && (A()[name].models || A()[name].components || A()[name].render)); }
+  function countModels(name) { var g = A()[name]; return g && g.models ? Object.keys(g.models).length : (g && g.components ? Object.keys(g.components).length : 0); }
+  function buildPage() {
+    var k = K();
+    main = null;
+    if (k && k.page) main = safe(function () { return k.page({ title: 'Screens', subtitle: 'The six screens, composed from the other pages’ assets', current: 'screens' }); }, null);
+    if (!main) { main = el('main'); main.style.padding = '16px'; main.innerHTML = '<h1 style="font-family:Impact,sans-serif;margin:0">The Art of Tenure: screens</h1><p style="color:#8fa3a3">kit.js is not loaded yet: page shell and models fall back to placeholders.</p>'; document.body.appendChild(main); }
+    toolbar = el('div', 'sc-bar'); main.appendChild(toolbar);
+    list = el('div'); main.appendChild(list);
+    if (k && k.onPaletteChange) safe(function () { k.onPaletteChange(function () { spriteCache = {}; roomCache = {}; renderAll(); }); });
+    renderAll();
+  }
+  function renderToolbar() {
+    toolbar.innerHTML = '';
+    var mk = function (label, fn) { var k = K(); var b = k && k.button ? safe(function () { return k.button(label, fn); }, null) : null; if (!b) { b = el('button', 'tk-button', esc(label)); b.addEventListener('click', fn); } return b; };
+    toolbar.appendChild(el('span', null, '2D top-down view only (team decision).'));
+    var sel = el('select'); ['1280x720', '1280x800', '1440x900', '1920x1080'].forEach(function (s) { var o = el('option', null, s.replace('x', ' × ')); o.value = s; if (s === state.size) o.selected = true; sel.appendChild(o); });
+    sel.addEventListener('change', function () { state.size = sel.value; safe(function () { localStorage.setItem('tenure.screens.size', sel.value); }); renderAll(); });
+    toolbar.appendChild(el('span', null, 'Browser size:')); toolbar.appendChild(sel);
+    toolbar.appendChild(mk(state.animate ? 'Animate: on' : 'Animate: off', function () { state.animate = !state.animate; renderAll(); }));
+    toolbar.appendChild(mk(state.follow ? 'Too big: camera follows' : 'Too big: zoom out', function () { state.follow = !state.follow; renderAll(); }));
+    toolbar.appendChild(mk('Rebuild', function () { spriteCache = {}; roomCache = {}; renderAll(); }));
+    toolbar.appendChild(mk('Reload data + rebuild', reloadData));
+    DATA_FILES.forEach(function (n) { var ok = loaded(n); toolbar.appendChild(el('span', 'sc-chip ' + (ok ? 'ok' : 'miss'), n + (ok ? ' (' + countModels(n) + ')' : ''))); });
+    toolbar.appendChild(el('span', 'sc-chip ' + (K() ? 'ok' : 'miss'), 'kit'));
+  }
+  function reloadData() {
+    var pending = DATA_FILES.length;
+    DATA_FILES.forEach(function (n) {
+      var s = document.createElement('script'); s.src = 'data/' + n + '.js?r=' + Date.now();
+      s.onload = s.onerror = function () { s.remove(); if (--pending === 0) { spriteCache = {}; roomCache = {}; renderAll(); } };
+      document.body.appendChild(s);
+    });
+  }
+  function renderAll() {
+    stopLoops(); used = {}; warnings = [];
+    if (!SD()) { list.innerHTML = '<p>data/screens.js is missing.</p>'; return; }
+    renderToolbar();
+    list.innerHTML = '';
+    var k = K(), only = (location.hash || '').replace('#', '');
+    SCREENS.filter(function (s) { return !only || only.split(',').indexOf(s.id) >= 0; }).forEach(function (s) {
+      var sec = null;
+      if (k && k.section) sec = safe(function () { return k.section(list, s.title, s.intro); }, null);
+      if (!sec) { sec = el('section'); sec.innerHTML = '<h2>' + esc(s.title) + '</h2><p class="sc-note">' + esc(s.intro) + '</p>'; list.appendChild(sec); }
+      var note = el('p', 'sc-note'), scroll = el('div', 'sc-scroll');
+      sec.appendChild(scroll); sec.appendChild(note);
+      var before = Object.keys(used).length;
+      safe(function () { s.build(scroll, note); });
+      var ph = Object.keys(used).filter(function (k2) { return used[k2] === 'placeholder'; });
+      if (ph.length) note.innerHTML = 'Placeholders so far (no model in the data yet): ' + esc(ph.join(', ')) + '.' + note.innerHTML;
+      used = {};
+    });
+    if (warnings.length) { var w = el('p', 'sc-note'); w.innerHTML = '<b>Warnings:</b> ' + esc(warnings.join(' | ')); list.appendChild(w); }
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildPage); else buildPage();
+})();
+</script>
+</body>
+</html>

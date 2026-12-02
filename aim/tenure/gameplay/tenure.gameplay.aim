@@ -16,48 +16,54 @@ The player-facing actions and outcomes within one round: fighting through rooms,
 ## Requirements
 
 - **FIRST-PLAYABLE** — The first playable version is for one player with computer-controlled Allies. It uses the Sabotage rows with firstPlayable true. Multiplayer is a later version. — from: Group 5 — Game Design, 2026-12-02
-- **ROUND-OUTCOME** — A round ends at the first of these: the Server is destroyed (win), the health of the player reaches zero (loss) or the round time reaches the time limit in Record Tuning (loss). If the Server is destroyed at the same moment as a loss would occur, the round is won. The player then sees the outcome and its reason, the round time, the rooms cleared and which Ally was the Impostor. — from: proposed by Claude, 2026-12-02
+- **ROUND-OUTCOME** — A round ends at the first of these: the Server is destroyed (win), the health of the player reaches zero (loss) or the round time reaches the time limit in Record Tuning (loss). If the Server is destroyed at the same moment as a loss would occur, the round is won. The player then sees the outcome and its reason, the round time, the rooms cleared and which Ally was the Impostor. If the health of the player reaches zero in the same simulation step as the time limit, the reason shown is the health loss. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P5)
 - **ROUND-TIME** — Round time is the play time plus the accusation penalties. The remaining time is always visible, as the countdown to the decision of the tenure committee. — from: proposed by Claude, 2026-12-02
 - **MOVE-AIM-FIRE** — The player moves with WASD or the arrow keys, aims at any point with the pointer and fires with the left mouse button. Every shot appears on screen, flies in a straight line and ends at the first wall, cover or valid target it reaches. — from: proposed by Claude, 2026-12-02
 - **TARGETS** — Valid targets are enemies, the Server in the final room and the coffee machine. Allies are valid targets only while the player holds Shift. Without Shift, shots of the player pass through Allies, so nobody is accused by accident. — from: proposed by Claude, 2026-12-02
-- **HIT-RULE** — A Hit counts when a shot touches the body of a valid target, once per shot and target. It reduces the health of an enemy, the Server or an Ally by the damage of the shot. Touching a wall, cover or a target that is not valid is no Hit. The coffee machine counts shots and has no health. Shots of Allies and enemies never damage their own side; back-shot is the only exception. — from: proposed by Claude, 2026-12-02
+- **HIT-RULE** — A Hit counts when a shot touches the body of a valid target, once per shot and target. It reduces the health of an enemy, the Server or an Ally by the damage of the shot. Touching a wall, cover or a target that is not valid is no Hit. The coffee machine has no health: a shot that touches it is a Hit on it and changes nothing in the round (KITCHEN-PROPS). Shots of Allies and enemies never damage their own side; back-shot is the only exception. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P4)
 - **HIT-FEEDBACK** — A Hit is shown at once, by a flash and a changed health bar. — from: proposed by Claude, 2026-12-02
+- **BODY** — The player, every Ally, every grunt and every drone has a round body with the radius bodyRadiusTiles in Record Tuning around its position. Bodies do not enter walls, cover, the chest or each other. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
+- **SIGHT** — Two figures see each other when the straight line between the centres of their bodies crosses no wall, cover or chest tile. Other figures do not block sight. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
+- **SHOT-FLIGHT** — A shot of the player starts at the centre of the player, flies with playerShotSpeedTilesPerSec in Record Tuning and ends at the first wall, cover, chest or body of a valid target its path touches, or after the rangeTiles of its weapon. A weapon with several pellets fires them at once, spread evenly over the spreadDegrees of Record Weapon around the aimed direction. Holding the left mouse button fires at once and then at the shotsPerSecond of the held weapon. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
 - **ROOM-ORDER** — A round has the rooms of Record RoomPlan in order. Each room is filled with enemies whose threat adds up to its budget, from enemies allowed from that room on. The map variant of each room, the enemy mix, the enemy spawns and the Impostor are drawn anew each round. — from: proposed by Claude, 2026-12-02
 - **ROOM-MAPS** — Every room uses one of its map variants in design/rooms/rooms.json, drawn at random and mirrored top to bottom at random. Enemies start on different marked enemy spawns, at least six tiles from the entrance. The exit of a room leads to the entrance of the next one and the group arrives together. In the final room the spawns are used only by the drones of the Server. — from: proposed by Claude, 2026-12-02
+- **ARRIVAL** — In rooms without a player start the player starts on the floor tile just inside the first entrance tile from the top, after any mirroring, and the Allies on the ally starts. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
 - **LEVEL-CURVE** — The rooms follow the idea in Record RoomPlan: learn, first doubt, loss of sight, hardest fight and last chance to accuse, finale. There is no fight until the player has entered a room and its entrance has closed. — from: proposed by Claude, 2026-12-02
 - **ROOM-LOCK** — The exit of a room opens only after all its enemies are defeated. Clearing a room gives the player the heal in Record Tuning, up to the maximum health. — from: proposed by Claude, 2026-12-02
-- **SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is always visible. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning. — from: proposed by Claude, 2026-12-02
+- **SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is visible whenever the player is in the final room. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P8)
 - **WEAPON-CHOICE** — The player starts with the red-pen and finds the other weapons of Record Weapon in the chests of rooms 2 and 3. At most two weapons are carried: E picks up and replaces the held weapon if both places are full, Q switches; neither works while the held weapon is jammed (JAM-NO-SWAP). Ammunition is unlimited. — from: proposed by Claude, 2026-12-02
-- **ALLIES** — Three Allies enter the round with the player, follow them and shoot at the nearest enemy with the values in Record Tuning. Enemies attack the player and not the Allies. — from: proposed by Claude, 2026-12-02
-- **GRUNT-CHASE** — A grunt moves along a shortest route around walls and cover to the player and attacks whenever its body touches the player, at most once per attack interval of Record Enemy. — from: proposed by Quality Control, 2026-12-02, for Game Design to confirm; work package Hörsaal-Demo
-- **DRONE-DISTANCE** — A drone that sees the player keeps a distance of 4 to 6 tiles: closer than 4 it moves away from the player in a direction from which it still sees the player, or stands still and keeps firing when there is none; farther than 6 it approaches; in between it stands still. — from: proposed by Quality Control, 2026-12-02, for Game Design to confirm; work package Hörsaal-Demo
-- **DRONE-SIGHT** — A drone fires only while it sees the player, that is while no wall or cover lies on the straight line between them, and only up to 8 tiles away, at most once per attack interval of Record Enemy. A drone that does not see the player moves along a shortest route toward the player until it does. — from: proposed by Quality Control, 2026-12-02, for Game Design to confirm; work package Hörsaal-Demo
+- **PICKUP** — A chest counts as cover. Pressing E while the centre of the player is within pickupRangeTiles in Record Tuning of the centre of the chest takes its weapon, which becomes the held weapon; the chest is then empty and E has no effect on it. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
+- **ALLIES** — Three Allies enter the round with the player, follow them and shoot at the nearest enemy with the values in Record Tuning. Enemies attack the player and not the Allies. Enemy shots pass through Allies. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P12)
+- **GRUNT-CHASE** — A grunt moves at its speed in Record Enemy towards the player on a shortest route over floor tiles, around walls, cover and the chest, with or without sight. It is in contact when its body touches the body of the player. It stops moving while in contact and hits at the first contact and then once per attackSeconds while the contact lasts; after a break, the next hit comes no earlier than attackSeconds after the last one. — from: proposed by Quality Control, 2026-12-02 (PR #13); confirmed and completed with values by Game Design, 2026-12-02, for the lecture hall demo
+- **DRONE-DISTANCE** — A drone keeps the distance between its centre and the centre of the player between droneMinDistanceTiles and droneMaxDistanceTiles in Record Tuning. Farther away or without sight of the player, it moves at its speed in Record Enemy on a shortest route towards the player until it sees the player within that distance. Nearer, it moves away from the player in a direction from which it still sees the player, or stands still when there is none. Within the distance and with sight, it stands still. A drone is blocked like every other body. — from: proposed by Quality Control, 2026-12-02 (PR #13); confirmed and completed with values by Game Design, 2026-12-02, for the lecture hall demo
+- **DRONE-SIGHT** — A drone fires only while it sees the player (SIGHT) and the player is within droneShotRangeTiles in Record Tuning. It first aims for droneAimSeconds, which the player can see, and then fires one shot at the centre of the player at that moment. While sight lasts, it fires again every attackSeconds of Record Enemy, each shot after the same aim. Losing sight cancels the aim. A drone shot flies with droneShotSpeedTilesPerSec, passes other enemies and the Allies, and ends at the first wall, cover or chest, at the body of the player, where it deals the damage of Record Enemy, or after droneShotRangeTiles. — from: proposed by Quality Control, 2026-12-02 (PR #13); confirmed and completed with values by Game Design, 2026-12-02, for the lecture hall demo
 - **IMPOSTOR-ONE** — Exactly one Ally is the Impostor. Nothing on screen marks it as such until it is exposed, other than the tells. Until then it fights like the other Allies. — from: proposed by Claude, 2026-12-02
 - **IMPOSTOR-SABOTAGE** — While hidden, the Impostor sabotages the player with the actions in Record Sabotage, using exactly the values stated there. Every sabotage starts with a tell: for the stated tell time the sprite of the Impostor glitches and the warning of the sabotage is shown. A damaging Hit on the Impostor during the tell cancels the sabotage. A cancelled sabotage counts as started. — from: proposed by Claude, 2026-12-02
-- **FALSE-TELL** — During each tell of the Impostor one random genuine Ally glitches at the same time and for the same duration. Between tells a random genuine Ally glitches alone for the time and at the interval in Record Tuning. The Impostor never glitches without a tell. The player therefore has to compare several sabotages to be sure. — from: proposed by Claude, 2026-12-02
+- **FALSE-TELL** — During each tell of the Impostor one random genuine Ally glitches at the same time and for the same duration. Between tells a random genuine Ally glitches alone for the time and at the interval in Record Tuning. The Impostor never glitches without a tell. The player therefore has to compare several sabotages to be sure. If no genuine Ally is left, a tell shows on the Impostor alone and no false tells happen. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P2)
 - **STRATEGIC-DECISION** — The player decides in each room whether to trust all Allies, interrupt a suspect with a Hit, or accuse one by destroying it. Trust keeps the firepower and risks sabotage. A wrong accusation costs an Ally, health and time. — from: proposed by Claude, 2026-12-02
 - **ACCUSE-UNLOCK** — Shift has no effect before the first tell of the round begins. — from: proposed by Claude, 2026-12-02
 - **IMPOSTOR-EXPOSE** — Accusing means destroying an Ally. Destroying the Impostor ends its sabotages and is announced. Destroying a genuine Ally removes that Ally, costs the health in Record Tuning and adds the penalty to the round time. A Hit that does not destroy an Ally has neither consequence. — from: proposed by Claude, 2026-12-02
 - **SABOTAGE-PACE** — The Impostor first sabotages no earlier than the first-sabotage second of a round, never has more than the allowed number of sabotages active, waits the gap between two sabotages and waits an action's own cooldown before using it again. An action is used at most its maximum per round and not before its first room. All of these values are in Record Tuning and Record Sabotage. — from: proposed by Claude, 2026-12-01
-- **WEAPON-JAM** — The Impostor can jam the weapon of the player or of an Ally (Sabotage rows weapon-jam and ally-jam). A jammed weapon cannot fire and is shown as jammed. A jammed Ally stops shooting. — from: proposed by Claude, 2026-12-01
-- **JAM-REPAIR** — A jammed weapon of the player is repaired in one of three ways stated in Record RepairWay: minigame, wait or mash. The player chooses the way, can switch at any time without losing the progress of the other ways and sees the progress. A jammed Ally repairs itself after the ally-jam repair time in Record Tuning. — from: proposed by Claude, 2026-12-01
+- **WEAPON-JAM** — The Impostor can jam the weapon of the player (Sabotage row weapon-jam) and, in a version whose Sabotage rows allow it, the weapon of an Ally (row ally-jam). A jammed weapon cannot fire and is shown as jammed. A jammed Ally stops shooting. — from: proposed by Claude, 2026-12-01; amended by Game Design, 2026-12-02 (handoff P3)
+- **JAM-REPAIR** — A jammed weapon of the player is repaired in one of three ways stated in Record RepairWay: minigame, wait or mash. The player chooses the way, can switch at any time without losing the progress of the other ways and sees the progress. A jammed Ally repairs itself after the effect time of Sabotage row ally-jam. — from: proposed by Claude, 2026-12-01; amended by Game Design, 2026-12-02 (handoff P10)
 - **REPAIR-TRADEOFF** — The repair ways differ as stated in Record RepairWay: the minigame is the fastest for a player who hits, the mash needs no skill but locks movement and waiting is slow but lets the player move. During a repair enemies keep acting. — from: proposed by Claude, 2026-12-01
-- **FRIENDLY-RISK** — The Impostor starts at least the minimum number of sabotages in Record Tuning before the final room. While it is alive and has started fewer, the exit to the final room stays closed and it sabotages as soon as the pace rules allow. — from: proposed by Claude, 2026-12-02
+- **FRIENDLY-RISK** — The Impostor starts at least the minimum number of sabotages in Record Tuning before the final room. While it is alive and has started fewer, the exit to the final room stays closed and it sabotages as soon as the pace rules allow. Once the Impostor is destroyed, the exit opens as ROOM-LOCK states. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P1)
 - **SATIRE** — The enemies, weapons, messages and Allies make fun of university life and AI hype. They do not depict real people. The Server comments on the round in the tone of a cheerful administration email. — from: proposed by Claude, 2026-12-02
 - **VERSION-PLACE** — The start screen and the outcome screen show the running version identifier in the footer. — from: proposed by Claude, 2026-12-02
 - **KITCHEN-PROPS** (should) — The props of the faculty kitchen may answer Hits with a short animation of their own, which may leave cosmetic marks on the player and the group until the round ends. None of it changes the round: no health, damage, time, weapon, sabotage or result. — from: Group 5 — Game Design, 2026-12-02
 - **JAM-NO-SWAP** — While the weapon of the player is jammed, Q does not switch to the other weapon and E picks nothing up, so the jam has to be repaired. — from: proposed by Claude, 2026-12-02
 - **HUD** — While playing, the player sees their health, both weapon places with the held weapon and any jam, the countdown of ROUND-TIME, the rooms cleared out of the rooms in Record RoomPlan and the health of every Ally that is not destroyed. In the final room the player also sees the health of the Server. — from: proposed by Claude, 2026-12-02
 - **LOOK** — Every screen of the game wears Style ServerRoom of the root intent (`tenure`) and is laid out as View GameScreen states. — from [tenure.gameplay#Knowledge:LookReference]
-- **ISO-VIEW** — The isometric view, the default, shows the current room in the 2.5D view the scaffold already draws: every tile is a 2:1 diamond of 64 by 32 pixels, walls and cover stand as raised blocks, and everything is drawn from back to front. The camera keeps the player in view and zooms out where needed, so that the whole room fits in the play field. Pixel art is drawn at whole-pixel scale, never smoothed. — from: jth for Game Design, 2026-12-02: the existing isometric view stays
-- **FLAT-VIEW** — The flat view shows the current room straight from above on square tiles of 32 by 32 pixels. The back wall is seen face-on as a band that carries the room sign; side and front walls are low edges; cover, shelves, chests and the Server show a short front face. The whole room fits in the play field between the HUD panels. Pixel art is drawn at whole-pixel scale, never smoothed. — from: jth for Game Design, 2026-12-02: the groups want a flat 2D version as well
-- **VIEW-SWITCH** — A control on the page switches between the isometric and the flat view at any time, shows which one is on and keeps the choice for the next round. Both views show the same room, figures, shots and HUD, and switching changes nothing in the round. — from: jth for Game Design, 2026-12-02: the groups want a flat 2D version as well
-- **WALL-CUTAWAY** — A wall or cover block that stands in front of the player, an Ally or an enemy turns half transparent, and every figure keeps a visible outline behind walls, so that nobody is hidden by the view. — from: proposed by Claude, 2026-12-02, adapted from the iso rules in the game design document
-- **ROOM-NAMES** — The name of each room in Record RoomPlan stands on a sign on its back wall (one of the two back walls in the isometric view) and in the page subtitle. — from [tenure.gameplay#Knowledge:LookReference]
+- **FLAT-VIEW** — The game is 2D: its only view shows the current room from above on square tiles of 32 by 32 pixels, with a 2.5D look. The back wall is seen face-on as a band that carries the room sign; side and front walls are low edges; walls, cover, shelves, chests, the Server and every figure show a short front face, and every figure stands on a soft shadow. The camera keeps the player in view and scales the room down where needed so that it fits in the play field between the HUD panels. At a scale of 1 or more, pixel art is drawn at whole-pixel steps; below 1, it is sampled without smoothing. — from: decision of all groups, 2026-12-02: the game is 2D only, which replaces ISO-VIEW and VIEW-SWITCH; the scale rule comes from handoff P7
+- **WALL-CUTAWAY** — A wall, cover block or prop whose front face covers the player, an Ally or an enemy turns half transparent, and every figure keeps a visible outline behind walls, so that nobody is hidden by the view. — from: proposed by Claude, 2026-12-02, adapted from the iso rules in the game design document
+- **ROOM-NAMES** — The name of each room in Record RoomPlan stands on a sign on its back wall and in the page subtitle. — from [tenure.gameplay#Knowledge:LookReference]
 - **SOUND-TOGGLE** — A button on the page switches all sound on and off at any time and shows which is set. — from [tenure.gameplay#Knowledge:LookReference]
 - **CONTROLS-LEGEND** — Under the play field the controls in use are shown as key caps: Move with WASD or the arrow keys, Aim with the mouse, Fire with a left click, and, once they apply, Accuse with Shift, Pick up with E, Switch with Q and Repair with Space. — from [tenure.gameplay#Knowledge:LookReference]
+- **ALLY-LOOK** (should) — The three Allies share one body and one set of animations, so that only a tell can set one apart. They differ by coat colour and one subject prop each: a lab coat, a cardigan with a stack of books, and a laptop under the arm. — from: Game Design, 2026-12-02
+- **LOG-OUT** (should) — When the health of the player or an Ally reaches zero, the figure dissolves into warm pixels like a closed connection, and a line "<name> left the game" in signal amber appears for a few seconds at the bottom left of the play field. When the Impostor is destroyed, the line reads "<name> was the Impostor" instead (IMPOSTOR-EXPOSE). — from: Game Design, 2026-12-02
 - **THREAT-RED** (should) — Red appears only on threats: enemy shots, the back-shot aim line, alarms and sabotage warnings. The player and the Allies are drawn in warm colours, enemies and the Server in cold colours such as cyan and white. — from: proposed by Claude, 2026-12-02, adapted from the colour rules in the game design document
 - **TELL-SOUND** (should) — Every tell of the Impostor plays the sound of its sabotage besides its warning, so that a player who looks away still notices it. A false tell alone plays no sound. — from: proposed by Claude, 2026-12-02, adapted from the sound concept in the game design document
+- **TIME-EXACT** — Every time stated in this intent holds within the tolerance of TIME-TOLERANCE in `tenure.verification`. — from: Game Design, 2026-12-02 (handoff P9, accepting the tolerance of Quality Control)
 
 ## Record: Tuning
 
@@ -69,7 +75,7 @@ The fixed numbers of a round that are not tied to one sabotage. A developer uses
 
 ```schema
 id: string required unique key
-value: integer required min(0)
+value: decimal required min(0)
 ```
 
 ### Rows
@@ -84,8 +90,6 @@ value: integer required min(0)
   - value: 40
 - **moveSpeedTilesPerSec** — Movement speed of the player in tiles per second.
   - value: 5
-- **allyJamRepairSeconds** — Seconds until a jammed Ally weapon works again.
-  - value: 10
 - **firstSabotageSecond** — Seconds after the round start before the first sabotage may begin.
   - value: 20
 - **sabotageGapSeconds** — Seconds between the end of one sabotage and the tell of the next.
@@ -114,6 +118,22 @@ value: integer required min(0)
   - value: 8
 - **serverRingIntervalSeconds** — Seconds between two rings.
   - value: 3
+- **bodyRadiusTiles** — Radius of the body of the player, an Ally, a grunt or a drone, in tiles.
+  - value: 0.4
+- **playerShotSpeedTilesPerSec** — Speed of a shot or pellet of the player in tiles per second.
+  - value: 14
+- **pickupRangeTiles** — Greatest distance in tiles between the centres of the player and a chest at which E takes the weapon.
+  - value: 1.5
+- **droneMinDistanceTiles** — A drone moves away from the player when nearer than this, in tiles.
+  - value: 4
+- **droneMaxDistanceTiles** — A drone moves towards the player when farther than this, in tiles.
+  - value: 6
+- **droneShotRangeTiles** — Greatest distance in tiles at which a drone fires, and how far its shot flies.
+  - value: 8
+- **droneShotSpeedTilesPerSec** — Speed of a drone shot in tiles per second.
+  - value: 6
+- **droneAimSeconds** — Seconds a drone visibly aims before each shot.
+  - value: 0.5
 
 ## Record: Sabotage
 
@@ -178,7 +198,7 @@ firstPlayable: boolean required
   - maxPerRound: 3
   - finalRoomOnly: false
   - firstPlayable: true
-- **back-shot** — One shot from the Impostor hits the player for 15 health points. A red aim line from the Impostor to the player is visible during the tell.
+- **back-shot** — One shot from the Impostor hits the player for 15 health points. During the tell a red aim line runs to the player from both glitching Allies; only the Impostor fires.
   - target: player_health
   - endsBy: instant
   - tellSeconds: 1.5
@@ -269,6 +289,7 @@ damage: integer required min(1)
 pellets: integer required min(1)
 shotsPerSecond: decimal required min(0)
 rangeTiles: integer required min(1)
+spreadDegrees: decimal required min(0)
 ```
 
 ### Rows
@@ -278,16 +299,19 @@ rangeTiles: integer required min(1)
   - pellets: 1
   - shotsPerSecond: 4
   - rangeTiles: 12
+  - spreadDegrees: 0
 - **chalk-shotgun** — Strong up close.
   - damage: 8
   - pellets: 6
   - shotsPerSecond: 1.2
   - rangeTiles: 5
+  - spreadDegrees: 30
 - **citation-gun** — Fast, with light single shots.
   - damage: 5
   - pellets: 1
   - shotsPerSecond: 10
   - rangeTiles: 9
+  - spreadDegrees: 0
 
 ## Record: Enemy
 
@@ -384,14 +408,47 @@ The one page a round is played on.
 - The mark, the game title and a subtitle naming the current room — [reads](aim:tenure.gameplay#Record:RoomPlan)
 - The play field: the current room with its walls, cover and sign, the player, the Allies, the enemies and every shot — [reads](aim:tenure.gameplay#Record:Enemy)
 - The HUD that Requirements HUD lists — [reads](aim:tenure.gameplay#Record:Weapon)
-- The view switch, the sound button and the controls legend
+- The sound button and the controls legend
 - One status line for what is going on now
 
 ### Layout
 
-- The mark stands left of the title, the subtitle under the title, the view switch and the sound button at the right end of the same row.
+- The mark stands left of the title, the subtitle under the title, the sound button at the right end of the same row.
 - The play field sits in a frame under that row and takes the full width.
 - The controls legend runs in one line under the play field, with the status line at its right end.
+
+## View: StartScreen
+
+### Summary
+
+Where a round begins.
+
+### Display
+
+- The mark, the game title and a one-line premise
+- The Alias of the player and the start action
+- The sound button
+- The running version identifier in the footer (VERSION-PLACE)
+
+### Layout
+
+- The title block is centred above the start action; the footer runs along the bottom.
+
+## View: OutcomeScreen
+
+### Summary
+
+What a finished round shows, over the dimmed play field.
+
+### Display
+
+- The outcome and its reason, the round time, the rooms cleared and which Ally was the Impostor (ROUND-OUTCOME)
+- The actions to submit the Result and to play again
+- The running version identifier (VERSION-PLACE)
+
+### Layout
+
+- One panel in the middle of the play field; the controls legend shows the keys for its actions.
 
 ## Knowledge: LookReference
 
@@ -401,7 +458,7 @@ Look reference: Server Room practice range
 
 ### Summary
 
-A photo of a prototype build, "The Art of the Tenure", showing the Server Room as a practice range, presented in class on 2 December 2026. It is the reference for the colours and page layout of Style ServerRoom and View GameScreen where those leave a detail open. Its straight top-down camera is the model for FLAT-VIEW; ISO-VIEW stays the default.
+A photo of a prototype build, "The Art of the Tenure", showing the Server Room as a practice range, presented in class on 2 December 2026. It is the reference for the colours and page layout of Style ServerRoom and View GameScreen where those leave a detail open. Its straight top-down camera is the model for FLAT-VIEW, the only view of the game.
 
 ### Source
 

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Characters - The Art of Tenure - asset preview</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* Only what this page needs beyond kit.css. */
+  .ch-msg { font: 20px VT323, ui-monospace, monospace; color: #ece8df; background: #1b1d1f; padding: 24px; margin: 0; min-height: 100vh; }
+  .ch-err { font: 15px VT323, ui-monospace, monospace; }
+  .ch-pair { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: flex-end; }
+</style>
+<script src="kit.js"></script>
+<script src="data/characters.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+  var K = window.TenureKit;
+  if (!K || typeof K.page !== 'function') {
+    var p = document.createElement('p');
+    p.className = 'ch-msg';
+    p.textContent = 'Kit not ready yet — reload in a minute';
+    document.body.appendChild(p);
+    return;
+  }
+  var A = (window.TenureAssets && window.TenureAssets.characters) || null;
+  var main = K.page({ title: 'Characters', subtitle: 'The lecturer, three colleagues, the glitch tell and what the Impostor is made of. Top-down 2D (flat view) is the game view.', current: 'characters' });
+
+  var REC = {
+    allies: 'tenure.gameplay#Requirements[ALLIES]',
+    one: 'tenure.gameplay#Requirements[IMPOSTOR-ONE]',
+    sab: 'tenure.gameplay#Requirements[IMPOSTOR-SABOTAGE]',
+    falseTell: 'tenure.gameplay#Requirements[FALSE-TELL]',
+    expose: 'tenure.gameplay#Requirements[IMPOSTOR-EXPOSE]',
+    hit: 'tenure.gameplay#Requirements[HIT-FEEDBACK]',
+    jam: 'tenure.gameplay#Requirements[WEAPON-JAM]',
+    hud: 'tenure.gameplay#Requirements[HUD]',
+    marker: 'tenure#Style:ServerRoom (Shape: marker)',
+    pen: 'tenure.gameplay#Record:Weapon[red-pen]'
+  };
+
+  // Custom cards re-render on a palette change (showAsset cards do that themselves).
+  var custom = [];
+  function customCard(section, opts, draw) {
+    var card = K.card(section, opts);
+    function rebuild() {
+      card.body.textContent = '';
+      try { draw(card.body); } catch (e) { fail(card.body, e); }
+    }
+    rebuild();
+    custom.push(rebuild);
+    return card;
+  }
+  K.onPaletteChange(function () { custom.forEach(function (fn) { fn(); }); });
+
+  function fail(where, e) {
+    var p = document.createElement('p');
+    p.className = 'tk-note tk-error ch-err';
+    p.textContent = 'Could not render: ' + (e && e.message || e);
+    where.appendChild(p);
+    if (window.console) console.error(e);
+  }
+  function row(parent) { var r = document.createElement('div'); r.className = 'tk-row'; parent.appendChild(r); return r; }
+  function keys(parent) { var r = document.createElement('div'); r.className = 'tk-keys'; parent.appendChild(r); return r; }
+
+  // An animation as a flat player (one-shots hold their last frame, then replay, like showAsset).
+  function play(parent, anim, scale, caption) {
+    var frames = anim.frames.map(function (m) { return K.renderFlat(m, { scale: scale }); });
+    if (anim.loop === false) { var hold = Math.max(1, Math.round(anim.fps * 0.8)); for (var i = 0; i < hold; i++) frames.push(frames[frames.length - 1]); }
+    var pl = K.player(null, frames, anim.fps, true);
+    K.figure(parent, pl.canvas, caption || (anim.id + ' · ' + anim.frames.length + ' f @ ' + anim.fps + ' fps' + (anim.loop === false ? ' · once' : '')));
+    return pl;
+  }
+  function anims(id, names) {
+    return names.map(function (n) { return A.animations[id + '-' + n]; }).filter(Boolean);
+  }
+  function pending(section, title, record) { K.card(section, { title: title, record: record || '', note: 'in progress' }); }
+  function label(id) { return (A.labels && A.labels[id]) || id; }
+  // A sprite (flat) with a small warm name tag above its head, as the game would draw it.
+  function tagged(model, text, scale) {
+    var spr = K.renderFlat(model, { scale: scale });
+    if (!text || typeof A.drawTag !== 'function') return spr;
+    var tag = A.drawTag(text, scale), gap = 1 * scale;
+    var c = document.createElement('canvas');
+    c.width = Math.max(spr.width, tag.width); c.height = tag.height + gap + spr.height; c.className = 'tk-px';
+    var ctx = c.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tag, Math.floor((c.width - tag.width) / 2), 0);
+    ctx.drawImage(spr, Math.floor((c.width - spr.width) / 2), tag.height + gap);
+    return c;
+  }
+
+  if (!A) {
+    var s0 = K.section(main, 'Characters', 'The data file data/characters.js did not load.');
+    pending(s0, 'Characters');
+    return;
+  }
+
+  // ------------------------------------------------------------- the cast
+  var sCast = K.section(main, 'The cast at game scale', 'All four side by side on the floor, flat view ×1 and ×2, facing the viewer and facing away. Each has one head shape nobody else has: mortarboard, messy tufts, bald dome, hair bun.');
+  customCard(sCast, { title: 'Player and Allies', record: REC.allies,
+    note: 'Faculty colours only (warm); no cyan on a genuine person. The pale ring marks the player (Style ServerRoom: marker).' }, function (body) {
+    [1, 2].forEach(function (scale) {
+      var r = row(body);
+      A.cast.forEach(function (id) {
+        K.figure(r, tagged(A.models[id], id === 'player' ? '' : label(id), scale), label(id) + ' ×' + scale);
+      });
+    });
+    var r2 = row(body);
+    A.cast.forEach(function (id) { K.figure(r2, K.renderFlat(K.rotate(A.models[id], 2), { scale: 2 }), label(id) + ' back'); });
+  });
+
+  // --------------------------------------------------------------- player
+  var sPlayer = K.section(main, 'Player', 'A lecturer in a mortarboard with the red-pen pistol, held in both hands. Faculty-orange jacket, cream shirt, pale marker ring under the feet.');
+  K.showAsset(sPlayer, A.models.player, {
+    title: 'Player · the lecturer', record: REC.pen + ' · ' + REC.marker,
+    anim: anims('player', ['idle', 'walk', 'shoot', 'hit', 'logout']),
+    note: 'Idle 2 f, walk 4 f, shoot 3 f (recoil 1 voxel, warm cream muzzle flash on frame 1), hit flash 2 f (whole sprite in ink, HIT-FEEDBACK), log-out 7 f (the figure dissolves into warm pixels like a closed connection; no death pose, team decision). The pistol: cream marker slide, red only as the 1-voxel tip (THREAT-RED, see FEEDBACK). Joke: the mortarboard as everyday headwear.'
+  });
+
+  // ------------------------------------------------- body facings and gun
+  var sAim = K.section(main, 'Body facings and the gun', 'The body takes one of 4 facings from the aim direction; the gun is a separate small sprite that turns freely to the aim point (MOVE-AIM-FIRE). The sprites above keep the gun drawn in, for the preview.');
+  if (A.models['player-body']) {
+    K.showAsset(sAim, A.models['player-body'], {
+      title: 'Player body without gun', record: 'tenure.gameplay#Requirements[MOVE-AIM-FIRE]',
+      note: 'Both hands together at the front (z7), where the gun sprite is attached. Every Ally has the same: ' + A.allies.map(function (id) { return id + '-body'; }).join(', ') + '.'
+    });
+    customCard(sAim, { title: 'Gun turns to the aim point', record: 'tenure.gameplay#Requirements[MOVE-AIM-FIRE]',
+      note: '16 aim angles at 8 fps. Body facing = the nearest of down, left, up, right; the gun sprite (gun-red-pen) is turned around its grip at the hands. When the body faces up the gun is drawn behind it.' }, function (body) {
+      var r = row(body);
+      [['player', 'gun-red-pen'], ['ally-postdoc', 'gun-ally']].forEach(function (pair) {
+        [3, 1].forEach(function (scale) {
+          var frames = [];
+          for (var i = 0; i < 16; i++) frames.push(aimFrame(pair[0], pair[1], i * Math.PI / 8, scale));
+          var pl = K.player(null, frames, 8, true);
+          K.figure(r, pl.canvas, label(pair[0]) + ' aims · ×' + scale);
+        });
+      });
+    });
+    ['gun-red-pen', 'gun-ally'].forEach(function (id) {
+      if (!A.models[id]) return;
+      K.showAsset(sAim, A.models[id], { title: A.models[id].name, record: REC.pen, facings: false,
+        note: 'Stand-in pointing right; the weapons page owns the real held guns. Player: cream marker slide, 1-voxel red cap. Allies: grey slide, cream tip.' });
+    });
+  } else pending(sAim, 'Body facings and the gun');
+
+  // One frame of the aim demo: body in the facing nearest to angle a (0 = right, PI/2 = down),
+  // the gun sprite rotated by a around its grip, placed at the hands.
+  function aimFrame(id, gunId, a, s) {
+    var c = Math.cos(a), sn = Math.sin(a);
+    var q = Math.abs(c) > Math.abs(sn) ? (c > 0 ? 3 : 1) : (sn > 0 ? 0 : 2);
+    var bodyModel = K.rotate(A.models[id + '-body'] || A.models[id], q);
+    var spr = K.renderFlat(bodyModel, { scale: s });
+    var gun = K.renderFlat(A.models[gunId], { scale: s });
+    // hand point after q clockwise quarter turns: (x, y) -> (10 - y, x)
+    var hx = A.hand.x, hy = A.hand.y;
+    for (var i = 0; i < q; i++) { var t = hx; hx = 10 - hy; hy = t; }
+    var o = bodyModel.origin || [5, 5];
+    var px = spr.tkAnchor.x + 2 * s * (hx - o[0]), py = spr.tkAnchor.y + s * (2 * (hy - o[1]) - (A.hand.z + 1));
+    var pad = 10 * s, cv = document.createElement('canvas');
+    cv.width = spr.width + 2 * pad; cv.height = spr.height + 2 * pad; cv.className = 'tk-px';
+    var ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    function drawGun() {
+      ctx.save();
+      ctx.translate(Math.round(pad + px), Math.round(pad + py));
+      ctx.rotate(Math.round(a / (Math.PI / 8)) * Math.PI / 8);
+      ctx.drawImage(gun, -gun.tkAnchor.x, -gun.tkAnchor.y + s);
+      ctx.restore();
+    }
+    if (q === 2) drawGun();
+    ctx.drawImage(spr, pad, pad);
+    if (q !== 2) drawGun();
+    return cv;
+  }
+
+  // --------------------------------------------------------------- allies
+  var sAllies = K.section(main, 'Allies', 'Three colleagues: same height and warm family, told apart by head shape and prop. Each also has the glitch tell and the jammed state.');
+  var ALLY_NOTES = {
+    'ally-postdoc': 'Ally 1, the Postdoc: cream hoodie (#f2dcb0), messy dark hair, orange lanyard and badge, a backpack with the coffee mug in its side pocket.',
+    'ally-emeritus': 'Ally 2, the Emeritus: tan cardigan (#c9a46a) with chalk dust on it, bald dome with a ring of white hair, white brows and moustache, chalk behind the ear.',
+    'ally-adjunct': 'Ally 3, the Adjunct: orange coat (#d98a4e) with a belt, auburn hair in a big bun with a pencil through it, three ID cards for three institutions, a tote bag of ungraded papers.'
+  };
+  A.allies.forEach(function (id) {
+    var m = A.models[id];
+    K.showAsset(sAllies, m, {
+      title: m.name, record: REC.allies,
+      anim: anims(id, ['idle', 'walk', 'shoot', 'hit', 'tell', 'jam', 'logout']),
+      note: ALLY_NOTES[id] + ' Jam (WEAPON-JAM): the gun shakes and an amber spark pops and falls; a jammed Ally stops shooting.'
+    });
+  });
+
+  // ------------------------------------------------------------ the tell
+  var sTell = K.section(main, 'Glitch tell', 'The same 6-frame glitch on every Ally: rows of the sprite slide sideways, one frame shows a few machine voxels, one frame is normal. 12 fps, looped for the tell time.');
+  customCard(sTell, { title: 'Tell on every Ally', record: REC.falseTell + ' · ' + REC.sab,
+    note: 'Built by one function (TenureAssets.characters.tell(model)) from any Ally model, so the Impostor and a genuine Ally glitch alike.' }, function (body) {
+    var r = row(body);
+    A.allies.forEach(function (id) { play(r, A.animations[id + '-tell'], 3, label(id) + ' tell · ×3'); });
+    var r2 = row(body);
+    A.allies.forEach(function (id) { play(r2, A.animations[id + '-tell'], 1, '×1'); });
+    var k = keys(body);
+    A.allies.forEach(function (id) {
+      k.appendChild(K.button('PNG ' + id + '-tell', function () {
+        K.downloadPNG(K.sheet(A.animations[id + '-tell'].frames, { view: 'flat', scale: 1 }), id + '-tell-sheet.png');
+      }));
+    });
+  });
+  customCard(sTell, { title: 'Impostor tell vs. false tell', record: REC.one,
+    note: 'Left: Ally 1 as the Impostor starting a sabotage. Right: Ally 1 as a genuine Ally with a false tell. They are the same frames; only the sabotage warning and its sound (TELL-SOUND) differ, so the player has to compare several sabotages.' }, function (body) {
+    var r = row(body), a = A.animations['ally-postdoc-tell'];
+    play(r, a, 3, 'Impostor tell');
+    play(r, a, 3, 'false tell (genuine Ally)');
+  });
+
+  customCard(sTell, { title: 'Tell extras: aim line and repair beam', record: 'tenure.gameplay#Record:Sabotage[back-shot] · Record:Sabotage[server-repair]',
+    note: 'During the tell of back-shot a threat-red aim line runs from the Impostor to the player (THREAT-RED allows it); during server-repair a machine-coloured beam runs to the Server. Both are drawn by the game between the sprites, 1 px wide at ×1, dashes marching. The warning boxes and icons per Sabotage row live on the ui page.' }, function (body) {
+    var r = row(body);
+    ['back-shot', 'server-repair'].forEach(function (kind) {
+      [2, 1].forEach(function (s) {
+        var frames = [];
+        for (var i = 0; i < 12; i++) frames.push(tellScene(kind, i, s));
+        var pl = K.player(null, frames, 12, true);
+        K.figure(r, pl.canvas, kind + ' tell · ×' + s);
+      });
+    });
+  });
+  // A 6 x 2 tile strip of floor with the Impostor (glitching, facing right) and the player or the Server.
+  function tellScene(kind, i, s) {
+    var T = 32, cols = 6, rowsN = 2, cv = document.createElement('canvas');
+    cv.width = cols * T * s; cv.height = rowsN * T * s; cv.className = 'tk-px';
+    var ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+    for (var ty = 0; ty < rowsN; ty++) for (var tx = 0; tx < cols; tx++) {
+      ctx.fillStyle = K.color('floor', (tx + ty) % 2); ctx.fillRect(tx * T * s, ty * T * s, T * s, T * s);
+    }
+    function put(model, tx, ty) {
+      var c = K.renderFlat(model, { scale: s }), x = Math.round((tx + 0.5) * T * s - c.tkAnchor.x), y = Math.round((ty + 0.5) * T * s - c.tkAnchor.y);
+      ctx.drawImage(c, x, y);
+      return { x: x + c.tkAnchor.x, y: y + c.tkAnchor.y };
+    }
+    var tell = A.animations[A.allies[0] + '-tell'];
+    var from = put(K.rotate(tell.frames[i % tell.frames.length], 3), 1, 1), to;
+    if (kind === 'back-shot') to = put(K.rotate(A.models.player, 1), 4.6, 1);
+    else {  // stand-in for the Server edge (the enemies page owns the Server)
+      ctx.fillStyle = K.color('teal'); ctx.fillRect((cols - 0.6) * T * s, 0, 0.6 * T * s, rowsN * T * s);
+      ctx.fillStyle = K.color('machine'); ctx.fillRect((cols - 0.6) * T * s, T * 0.9 * s, 2 * s, 6 * s);
+      to = { x: (cols - 0.6) * T * s, y: (1.5 * T - 10) * s };
+    }
+    var ax = from.x + 8 * s, ay = from.y - 9 * s, bx = to.x, by = kind === 'back-shot' ? to.y - 14 * s : to.y;
+    var n = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) / s, col = K.color(kind === 'back-shot' ? 'threat' : 'machine');
+    ctx.fillStyle = col;
+    for (var k = 0; k <= n; k++) {
+      if ((k + i) % 4 === 3) continue;              // marching dashes
+      var px = ax + (bx - ax) * k / n, py = ay + (by - ay) * k / n;
+      ctx.fillRect(Math.round(px / s) * s, Math.round(py / s) * s, s, kind === 'back-shot' ? s : 2 * s);
+    }
+    return cv;
+  }
+
+  // ------------------------------------------------------------- exposed
+  var sExpose = K.section(main, 'Impostor exposed', 'Destroying the Impostor: the warm shell splits open over a teal machine core, falls to both sides, and the core shuts down. A genuine Ally logs out: it dissolves into warm pixels.');
+  customCard(sExpose, { title: 'Exposed vs. genuine defeat', record: REC.expose,
+    note: 'Top: each Ally destroyed as the Impostor (6 f @ 8 fps). Bottom: the same Ally destroyed while genuine (log-out, 7 f @ 10 fps). Then an event line: “Ally 2 left the game” or “Ally 1 was the Impostor”. The core’s chest display is a loading bar stuck at 50 %.' }, function (body) {
+    if (typeof A.drawTag === 'function') {
+      var rb = row(body);
+      K.figure(rb, A.drawTag(label(A.allies[0]) + ' was the Impostor', 2, 'ink'), 'announcement, pixel font ×2 (ui and screens own the banner)');
+    }
+    var r = row(body);
+    A.allies.forEach(function (id) { play(r, A.animations[id + '-expose'], 3, label(id) + ' · Impostor'); });
+    var r2 = row(body);
+    A.allies.forEach(function (id) { play(r2, A.animations[id + '-logout'], 3, label(id) + ' · genuine'); });
+    if (typeof A.drawTag === 'function') {
+      var rl = row(body);
+      K.figure(rl, A.drawTag(label(A.allies[1]) + ' left the game', 2, 'signal'), 'event line, signal amber (the ui page owns the component)');
+    }
+    var k = keys(body);
+    A.allies.forEach(function (id) {
+      k.appendChild(K.button('PNG ' + id + '-expose', function () {
+        K.downloadPNG(K.sheet(A.animations[id + '-expose'].frames, { view: 'flat', scale: 1 }), id + '-expose-sheet.png');
+      }));
+    });
+  });
+  K.showAsset(sExpose, A.models['impostor-core'], {
+    title: 'Impostor core (alone)', record: REC.expose,
+    note: 'The machine inside every Impostor: dark head with a machine visor and antenna light, teal chassis, 50 % loading bar on the chest. At least 60 % cold, one lit detail.'
+  });
+
+  // ----------------------------------------------------------- portraits
+  var sPort = K.section(main, 'Portraits', 'Head icons for the HUD (Ally health) and the outcome screen (which Ally was the Impostor).');
+  if (A.portraits && typeof A.drawPortrait === 'function') {
+    customCard(sPort, { title: 'Portraits 20 × 20', record: REC.hud,
+      note: 'Front view, 1 px outline, faculty colours. Same shapes as the sprites: mortarboard, tufts, bald dome, bun.' }, function (body) {
+      [1, 2, 4].forEach(function (scale) {
+        var r = row(body);
+        Object.keys(A.portraits).forEach(function (id) { K.figure(r, A.drawPortrait(id, scale), label(id) + ' ×' + scale); });
+      });
+      var k = keys(body);
+      Object.keys(A.portraits).forEach(function (id) {
+        k.appendChild(K.button('PNG ' + id, function () { K.downloadPNG(A.drawPortrait(id, 1), 'portrait-' + id + '.png'); }));
+      });
+    });
+  } else pending(sPort, 'Portraits', REC.hud);
+})();
+</script>
+</body>
+</html>

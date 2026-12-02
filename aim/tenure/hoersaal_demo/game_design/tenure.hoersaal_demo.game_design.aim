@@ -41,3 +41,8 @@ Die Definition der Szene und die beobachtbaren Beispiele für Development und Qu
 
 - Nennt Kartenvariante, Seed, zweite Waffe, Position der Kiste und Gegnerbelegung so, dass beide Rollen denselben Startzustand herstellen können. Die Szene erlaubt Waffenaufnahme und die Beobachtung beider Gegnertypen in einem Durchlauf. — [reads](aim:tenure.gameplay#Record:RoomPlan), [reads](aim:tenure.gameplay#Record:Weapon), [satisfies](aim:tenure.hoersaal_demo.game_design#Requirements[SCENE]), [satisfies](aim:tenure.hoersaal_demo#Requirements[DEMO-SCOPE])
 - Nennt für Grunt und Drone je einen Ausgangszustand mit erwarteter Beobachtung. Das Drone-Beispiel erfasst auch beide Seiten der Deckung und verweist auf die festgelegten AIM-Regeln und Werte. — [reads](aim:tenure.gameplay#Record:Enemy), [satisfies](aim:tenure.hoersaal_demo.game_design#Requirements[ENEMY-RULES])
+
+### Bindings
+
+- binds: `design/hoersaal-demo/SCENE.md` — as: document
+- binds: `design/hoersaal-demo/scene.json` — as: model

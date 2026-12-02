@@ -9,3 +9,4 @@ node_modules/
 data/
 levels/
 *.log
+!design/assets-preview/data/

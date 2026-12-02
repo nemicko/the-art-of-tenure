@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weapons and shots | The Art of Tenure asset preview</title>
+<link rel="stylesheet" href="kit.css">
+<script src="kit.js"></script>
+<script src="data/weapons.js"></script>
+<style>
+  .wp-demo { display: block; image-rendering: pixelated; }
+  .wp-stats { margin: 6px 0 0; color: var(--tk-muted); font: 16px VT323, ui-monospace, monospace; }
+  .wp-stats b { color: var(--tk-ink); font-weight: 400; }
+</style>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+  if (!window.TenureKit || !window.TenureAssets || !window.TenureAssets.weapons) {
+    var p = document.createElement('p');
+    p.textContent = 'Kit not ready yet — reload in a minute.';
+    p.style.cssText = 'font:20px VT323, ui-monospace, monospace;color:#ece8df;background:#1b1d1f;padding:24px;margin:0;min-height:100vh';
+    document.body.appendChild(p);
+    return;
+  }
+  var K = window.TenureKit, W = window.TenureAssets.weapons, A = W.assumptions;
+  var IDS = ['red-pen', 'chalk-shotgun', 'citation-gun'];
+  var NAMES = { 'red-pen': 'Red pen', 'chalk-shotgun': 'Chalk shotgun', 'citation-gun': 'Citation gun' };
+  var T = 32;          // flat tile in px at game scale
+  var SHOT_Z = 7;      // shots fly at gun height: 7 voxels = 7 px above the floor in the flat view
+
+  // ------------------------------------------------------------ pixel helpers
+  function hexRgb(h) {
+    h = String(h).replace('#', '');
+    return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)];
+  }
+  function newCanvas(w, h) {
+    var c = document.createElement('canvas');
+    c.width = Math.max(1, w); c.height = Math.max(1, h);
+    c.className = 'tk-px';
+    return c;
+  }
+  /* rows -> canvas at game scale. o: { outline, dim, w, h (centre in a box) } */
+  function pix(rows, colors, o) {
+    o = o || {};
+    var pad = o.outline ? 1 : 0, w = 0, h = rows.length;
+    rows.forEach(function (r) { w = Math.max(w, r.length); });
+    var CW = (o.w || w) + 2 * pad, CH = (o.h || h) + 2 * pad;
+    var ox = pad + (o.w ? Math.floor((o.w - w) / 2) : 0), oy = pad + (o.h ? Math.floor((o.h - h) / 2) : 0);
+    var c = newCanvas(CW, CH), ctx = c.getContext('2d'), img = ctx.createImageData(CW, CH), d = img.data, cache = {};
+    function rgb(ch) {
+      if (!cache[ch]) {
+        var hx = K.color(colors[ch]);
+        if (o.dim) hx = K.shade(hx, o.dim);
+        cache[ch] = hexRgb(hx);
+      }
+      return cache[ch];
+    }
+    rows.forEach(function (r, y) {
+      for (var x = 0; x < r.length; x++) {
+        if (r[x] === '.' || r[x] === ' ') continue;
+        var i = ((x + ox) + (y + oy) * CW) * 4, v = rgb(r[x]);
+        d[i] = v[0]; d[i + 1] = v[1]; d[i + 2] = v[2]; d[i + 3] = 255;
+      }
+    });
+    if (pad) {
+      var out = hexRgb(K.color('outline')), marks = [];
+      var solid = function (x, y) { return x >= 0 && y >= 0 && x < CW && y < CH && d[(x + y * CW) * 4 + 3] === 255; };
+      for (var y = 0; y < CH; y++) for (var x = 0; x < CW; x++) {
+        if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) marks.push(x + y * CW);
+      }
+      marks.forEach(function (m) { d[m * 4] = out[0]; d[m * 4 + 1] = out[1]; d[m * 4 + 2] = out[2]; d[m * 4 + 3] = 255; });
+    }
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+  function zoom(src, s) {
+    var c = newCanvas(src.width * s, src.height * s), ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(src, 0, 0, c.width, c.height);
+    if (src.tkAnchor) c.tkAnchor = { x: src.tkAnchor.x * s, y: src.tkAnchor.y * s };
+    return c;
+  }
+  /* Copy where every pixel that is not outline turns ink: the hit flash. */
+  function flashOf(src) {
+    var c = newCanvas(src.width, src.height), ctx = c.getContext('2d');
+    ctx.drawImage(src, 0, 0);
+    var img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+    var ink = hexRgb(K.color('ink')), out = hexRgb(K.color('outline'));
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] < 200) continue;   // keep the soft floor shadow
+      if (d[i] === out[0] && d[i + 1] === out[1] && d[i + 2] === out[2]) continue;
+      d[i] = ink[0]; d[i + 1] = ink[1]; d[i + 2] = ink[2]; d[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    if (src.tkAnchor) c.tkAnchor = src.tkAnchor;
+    return c;
+  }
+  function silhouetteOf(src) {
+    var c = newCanvas(src.width, src.height), ctx = c.getContext('2d');
+    ctx.drawImage(src, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = K.color('ink');
+    ctx.fillRect(0, 0, c.width, c.height);
+    return c;
+  }
+  function spriteFrames(id, opts) {
+    var s = W.sprites[id];
+    return s.frames.map(function (rows) { return pix(rows, s.colors, { outline: s.outline, dim: opts && opts.dim }); });
+  }
+  /* HUD icon: size x size, optional jam frame (0/1) dims the gun and adds the overlay. */
+  function icon(id, size, jam) {
+    var jammed = jam === 0 || jam === 1;
+    var c = pix(W.icons[id][size], W.icons.colors, { w: size, h: size, dim: jammed ? 0.55 : 0 });
+    if (jammed) c.getContext('2d').drawImage(pix(W.icons.jamOverlay[size][jam], W.icons.colors), 0, 0);
+    return c;
+  }
+  function onPanel(src, pad) {
+    pad = pad || 3;
+    var c = newCanvas(src.width + 2 * pad, src.height + 2 * pad), ctx = c.getContext('2d');
+    ctx.fillStyle = K.color('panel'); ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = K.color('line');
+    ctx.fillRect(0, 0, c.width, 1); ctx.fillRect(0, c.height - 1, c.width, 1);
+    ctx.fillRect(0, 0, 1, c.height); ctx.fillRect(c.width - 1, 0, 1, c.height);
+    ctx.drawImage(src, pad, pad);
+    return c;
+  }
+  /* Animated sprite in a player; one-shot sprites get a pause, then replay. */
+  function playSprite(parent, frames, fps, loop, s, caption) {
+    var fr = frames.map(function (f) { return zoom(f, s); });
+    if (loop === false) {   // one-shots: slowed to 8 fps for review, then a short pause
+      var blank = newCanvas(fr[0].width, fr[0].height);
+      for (var i = 0; i < 4; i++) fr.push(blank);
+      fps = 8;
+      caption += ' · slowed';
+    }
+    var pl = K.player(null, fr, fps, true);
+    K.figure(parent, pl.canvas, caption);
+    return pl;
+  }
+  function stripOf(frames, s, gap) {
+    gap = gap || 2;
+    var w = 0, h = 0;
+    frames.forEach(function (f) { w += f.width + gap; h = Math.max(h, f.height); });
+    var c = newCanvas(w - gap, h), ctx = c.getContext('2d'), x = 0;
+    frames.forEach(function (f) { ctx.drawImage(f, x, Math.floor((h - f.height) / 2)); x += f.width + gap; });
+    return zoom(c, s);
+  }
+  function recordNote(id) {
+    var r = W.records[id];
+    return 'Record Weapon ' + id + ': damage ' + r.damage + ' · pellets ' + r.pellets + ' · shotsPerSecond ' +
+      r.shotsPerSecond + ' · rangeTiles ' + r.rangeTiles + ' — "' + r.text + '"';
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function stats(parent, html) {
+    var p = el('p', 'wp-stats');
+    p.innerHTML = html;
+    parent.appendChild(p);
+    return p;
+  }
+  function safe(sec, label, fn) {
+    try { fn(); } catch (e) {
+      var c = K.card(sec, { title: label });
+      c.body.appendChild(el('p', 'tk-note tk-error', 'Could not build: ' + e.message));
+      if (window.console) console.error(e);
+    }
+  }
+
+  // ------------------------------------------------------------ scene helpers (demos)
+  function sceneCanvas(wTiles, hTiles, extra, z) {
+    var c = newCanvas(wTiles * T, hTiles * T + (extra || 0));
+    c.classList.add('wp-demo');
+    c.style.width = (c.width * (z || 2)) + 'px';
+    c.style.height = (c.height * (z || 2)) + 'px';
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    return { c: c, ctx: ctx, wT: wTiles, hT: hTiles };
+  }
+  function drawFloor(S) {
+    var ctx = S.ctx;
+    for (var ty = 0; ty < S.hT; ty++) for (var tx = 0; tx < S.wT; tx++) {
+      ctx.fillStyle = K.color('floor', (tx + ty) % 2);
+      ctx.fillRect(tx * T, ty * T, T, T);
+      ctx.fillStyle = K.color('floorEdge');
+      ctx.fillRect(tx * T, ty * T, T, 1);
+      ctx.fillRect(tx * T, ty * T, 1, T);
+    }
+  }
+  function drawAt(ctx, c, x, y) {
+    var a = c.tkAnchor || { x: c.width / 2, y: c.height / 2 };
+    ctx.drawImage(c, Math.round(x - a.x), Math.round(y - a.y));
+  }
+  function drawCentered(ctx, c, x, y) {
+    ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
+  }
+  function drawBar(ctx, x, y, frac, colour) {
+    var w = 18;
+    ctx.fillStyle = K.color('outline'); ctx.fillRect(Math.round(x - w / 2) - 1, y - 1, w + 2, 4);
+    ctx.fillStyle = K.color('line'); ctx.fillRect(Math.round(x - w / 2), y, w, 2);
+    ctx.fillStyle = K.color(colour); ctx.fillRect(Math.round(x - w / 2), y, Math.round(w * Math.max(0, frac)), 2);
+  }
+  /* Nearest-neighbour rotation that keeps pixels crisp. opt: { px, py (pivot in src px), flip
+     (mirror the sprite vertically first, so a gun aimed left keeps its slide on top) }.
+     Returns a canvas whose tkAnchor is the pivot. */
+  function rotPix(src, ang, opt) {
+    opt = opt || {};
+    var sw = src.width, sh = src.height;
+    var px = opt.px !== undefined ? opt.px : sw / 2, py = opt.py !== undefined ? opt.py : sh / 2;
+    var r = Math.ceil(Math.max(Math.hypot(px, py), Math.hypot(sw - px, py), Math.hypot(px, sh - py), Math.hypot(sw - px, sh - py))) + 1;
+    if (!src._px) src._px = src.getContext('2d').getImageData(0, 0, sw, sh).data;
+    var sd = src._px, size = 2 * r, c = newCanvas(size, size), ctx = c.getContext('2d');
+    var img = ctx.createImageData(size, size), d = img.data, co = Math.cos(ang), si = Math.sin(ang);
+    for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) {
+      var dx = x + 0.5 - r, dy = y + 0.5 - r;
+      var u = co * dx + si * dy, v = -si * dx + co * dy;
+      if (opt.flip) v = -v;
+      var ix = Math.floor(px + u), iy = Math.floor(py + v);
+      if (ix < 0 || iy < 0 || ix >= sw || iy >= sh) continue;
+      var i = (ix + iy * sw) * 4;
+      if (!sd[i + 3]) continue;
+      var j = (x + y * size) * 4;
+      d[j] = sd[i]; d[j + 1] = sd[i + 1]; d[j + 2] = sd[i + 2]; d[j + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    c.tkAnchor = { x: r, y: r };
+    return c;
+  }
+  function rotated(src, ang) { return Math.abs(ang) < 0.01 ? src : rotPix(src, ang); }
+  /* The gun as a separate sprite that turns freely towards the aim point (FEEDBACK). */
+  function gunSprite(id) {
+    var c = K.renderFlat(K.rotate(W.models[id], 3));   // muzzle to the right, profile up
+    return { img: c, px: 2, py: Math.floor(c.height / 2) + 1 };
+  }
+  function gunAt(g, ang) {
+    var left = Math.cos(ang) < 0;
+    return rotPix(g.img, ang, { px: g.px, py: g.py, flip: left });
+  }
+  /* The mark (Style ServerRoom): amber crosshair in a dark square tile with a thin outline. */
+  function reticle() {
+    var c = newCanvas(11, 11), ctx = c.getContext('2d');
+    ctx.fillStyle = K.color('line'); ctx.fillRect(0, 0, 11, 11);
+    ctx.fillStyle = K.color('outline'); ctx.fillRect(1, 1, 9, 9);
+    ctx.fillStyle = K.color('signal');
+    ctx.fillRect(5, 2, 1, 2); ctx.fillRect(5, 7, 1, 2); ctx.fillRect(2, 5, 2, 1); ctx.fillRect(7, 5, 2, 1);
+    return c;
+  }
+  /* Effects list: { frames, fps, t, x, y } */
+  function fxAdd(list, frames, fps, x, y) { list.push({ frames: frames, fps: fps, t: 0, x: x, y: y }); }
+  function fxStep(list, ctx, dt) {
+    for (var i = list.length - 1; i >= 0; i--) {
+      var f = list[i]; f.t += dt;
+      var k = Math.floor(f.t * f.fps);
+      if (k >= f.frames.length) { list.splice(i, 1); continue; }
+      drawCentered(ctx, f.frames[k], f.x, f.y);
+    }
+  }
+  function runLoop(canvas, step) {
+    var last = null, seen = false;
+    function frame(ts) {
+      if (canvas.isConnected) seen = true; else if (seen) return;
+      var dt = last === null ? 0 : Math.min(0.05, (ts - last) / 1000);
+      last = ts;
+      try { step(dt); } catch (e) { if (window.console) console.error(e); return; }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+  function dashedLine(ctx, x0, y0, x1, y1, colour, on, off, phase) {
+    var len = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(len);
+    ctx.fillStyle = colour;
+    for (var i = 0; i <= n; i++) {
+      if (((i + phase) % (on + off) + (on + off)) % (on + off) >= on) continue;
+      var t = n ? i / n : 0;
+      ctx.fillRect(Math.round(x0 + (x1 - x0) * t), Math.round(y0 + (y1 - y0) * t), 1, 1);
+    }
+  }
+
+  // ------------------------------------------------------------ page
+  function build() {
+    var main = K.page({
+      title: 'Weapons and shots',
+      subtitle: 'red-pen, chalk-shotgun, citation-gun · player, enemy, Server and Ally shots · hits',
+      current: 'weapons'
+    });
+    var figs = {
+      faculty: K.renderFlat(W.models['standin-faculty']),
+      machine: K.renderFlat(W.models['standin-machine']),
+      server: K.renderFlat(W.models['server-standin'])
+    };
+    figs.facultyFlash = flashOf(figs.faculty);
+    figs.machineFlash = flashOf(figs.machine);
+    figs.serverFlash = flashOf(figs.server);
+    var spr = {};
+    Object.keys(W.sprites).forEach(function (id) { spr[id] = spriteFrames(id); });
+
+    // ---------------------------------------------------- 1 weapons
+    var s1 = K.section(main, 'Weapons',
+      'Guns first: grip, trigger guard, barrel, stock or magazine read at game scale; the faculty joke lives in the parts and the ammunition. ' +
+      '2D top-down: every gun lies flat, so the flat view shows its side profile from above in all four facings. Held models are about 6 voxels long and point to +y (down on screen); pickups are 14 voxels long and lie in the open chest. ' +
+      'Jammed: an amber hazard X just above the gun (signal = lasting state), the gun shakes 1 voxel, an amber spark pops and falls, smoke rises (4 f @ 8 fps).');
+    IDS.forEach(function (id) {
+      safe(s1, NAMES[id], function () {
+        var held = W.models[id], world = W.models[id + '-world'];
+        K.showAsset(s1, held, {
+          title: NAMES[id] + ' · held',
+          note: recordNote(id) + '. grip voxel ' + JSON.stringify(held.grip) + ', muzzle voxel ' + JSON.stringify(held.muzzle) + '.',
+          anim: [W.animations[id + '-jammed']]
+        });
+        K.showAsset(s1, world, {
+          title: NAMES[id] + (id === 'red-pen' ? ' · large model (not used as a pickup)' : ' · pickup'),
+          note: {
+            'red-pen': 'Not used as a pickup: the player starts with the red pen and it is never in a chest (WEAPON-CHOICE). Large model for the icon and reference. Compact precise pistol. The slide is a giant marker: faculty-orange cap, cream barrel with print, warm grip. THREAT-RED: the only red is the 1-voxel ink tip at the muzzle; its rounds are warm ink.',
+            'chalk-shotgun': 'Pump action. Receiver = chalk box with a blackboard-green label, chalk-stick shells lying in its open top, blackboard-green barrel with a chalk tip, wooden stock and pump.',
+            'citation-gun': 'SMG / nail-gun hybrid. Dark housing, warm nose plate, index-card magazine in front of the grip, a card popping out of the ejection port. Fires footnotes "[1]".'
+          }[id],
+          anim: [W.animations[id + '-world-jammed']],
+          facings: false
+        });
+        if (W.models[id + '-in-chest']) K.showAsset(s1, W.models[id + '-in-chest'], {
+          title: NAMES[id] + ' · in the open chest',
+          note: 'Pickup colour code: a weapon in a chest sits in an amber signal frame. The chest is a stand-in; environment.html owns the real chest. ' + (id === 'red-pen' ? 'The red pen is the starting weapon; it lies in a chest only if Game Design wants a pickup for it.' : 'Found in the chest of room 2 or 3') +
+            ' (WEAPON-CHOICE).',
+          facings: false
+        });
+      });
+    });
+    safe(s1, 'Silhouette test', function () {
+      var c = K.card(s1, { title: 'Silhouette test: the three guns in the hand', record: 'tenure.gameplay#Record:Weapon',
+        note: 'CONCEPT accept: each reads as a firearm and the three are told apart from above at ×1. The guns lie flat, so the 2D view shows their side profile in every facing. Left to right: red pen (short L-shaped pistol, cream slide), chalk shotgun (longest, stock and pump), citation gun (dark, boxy, card magazine). The figure is a stand-in; characters.html owns the hands.' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      var held = IDS.map(function (id) { return W.models[id]; });
+      var inHand = IDS.map(function (id) { return W.models[id + '-in-hand']; });
+      var turns = [0, 3, 1];   // down, right, left
+      K.figure(row, K.sheet(held, { view: 'flat', scale: 1, gap: 8, shadow: false }), 'held · ×1');
+      K.figure(row, K.sheet(held, { view: 'flat', scale: 4, gap: 8, shadow: false }), 'held · ×4');
+      K.figure(row, silhouetteOf(K.sheet(held, { view: 'flat', scale: 4, gap: 8, shadow: false })), 'silhouettes · ×4');
+      var row2 = el('div', 'tk-row'); c.body.appendChild(row2);
+      turns.forEach(function (q) {
+        var set = inHand.map(function (m) { return K.rotate(m, q); });
+        K.figure(row2, K.sheet(set, { view: 'flat', scale: 1, gap: 8 }), 'in hand · ' + ['down', 'left', '', 'right'][q] + ' · ×1');
+      });
+      var row3 = el('div', 'tk-row'); c.body.appendChild(row3);
+      turns.forEach(function (q) {
+        var set = inHand.map(function (m) { return K.rotate(m, q); });
+        K.figure(row3, K.sheet(set, { view: 'flat', scale: 3, gap: 8 }), 'in hand · ' + ['down', 'left', '', 'right'][q] + ' · ×3');
+      });
+    });
+    safe(s1, 'THREAT-RED option', function () {
+      var c = K.card(s1, { title: 'Open question: red on the red pen?', record: 'tenure.gameplay#THREAT-RED',
+        note: 'Default (left): one red voxel, the ink tip at the muzzle (FEEDBACK allows it until Game Design decides). Strict (right): no red at all, the tip is faculty orange. Player shots stay warm in both.' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      K.figure(row, K.renderFlat(W.models['red-pen-world'], { scale: 4 }), 'default · ×4');
+      K.figure(row, K.renderFlat(W.models['red-pen-world'], { scale: 1 }), 'default · ×1');
+      K.figure(row, K.renderFlat(W.models['red-pen-world-strict'], { scale: 4 }), 'strict · ×4');
+      K.figure(row, K.renderFlat(W.models['red-pen-world-strict'], { scale: 1 }), 'strict · ×1');
+      K.figure(row, icon('red-pen', 24), 'icon ×1');
+      K.figure(row, zoom(icon('red-pen', 24), 3), 'icon ×3');
+    });
+
+    safe(s1, 'Aim', function () {
+      var c = K.card(s1, { title: 'Aim: the gun turns freely towards the mark', record: 'tenure.gameplay#MOVE-AIM-FIRE',
+        note: 'The body keeps 4 facings; the gun is a separate small sprite that turns to any angle (nearest-neighbour, never smoothed) and is mirrored when it aims left, so the slide stays on top. Aiming up, it is drawn behind the body. Shots leave the muzzle along the aim line and end at their range or at the wall. Each stand-in fires at its Record rate; the mark is the Style ServerRoom reticle.' });
+      c.el.classList.add('tk-wide');
+      var keys = { 'red-pen': 'red-pen', 'chalk-shotgun': 'chalk', 'citation-gun': 'citation' };
+      var wallFx = { 'red-pen': 'impact-wall-ink', 'chalk-shotgun': 'impact-wall-chalk', 'citation-gun': 'impact-wall-card' };
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      IDS.forEach(function (id) {
+        var g = gunSprite(id), frames = [];
+        for (var i = 0; i < 16; i++) frames.push(gunAt(g, i * Math.PI / 8));
+        K.figure(row, stripOf(frames, 2, 2), NAMES[id] + ' · 16 sample angles · ×2');
+      });
+      var S = sceneCanvas(12, 5, 0, 2), ctx = S.ctx, ret = reticle(), fx = [], shots = [], t = 0;
+      var shooters = IDS.map(function (id, i) { return { id: id, g: gunSprite(id), x: (2 + i * 4) * T, y: 3 * T, fireT: 0, n: 0 }; });
+      runLoop(S.c, function (dt) {
+        t += dt;
+        var mx = S.c.width / 2 + Math.cos(t * 0.6) * S.c.width * 0.44, my = S.c.height / 2 + Math.sin(t * 1.1) * S.c.height * 0.4;
+        drawFloor(S);
+        shooters.forEach(function (sh) {
+          var R = W.records[sh.id], hx = sh.x + 3, hy = sh.y - SHOT_Z;
+          var ang = Math.atan2(my - hy, mx - hx), gun = gunAt(sh.g, ang), behind = Math.sin(ang) < -0.3;
+          if (behind) drawAt(ctx, gun, hx, hy);
+          drawAt(ctx, figs.faculty, sh.x, sh.y);
+          if (!behind) drawAt(ctx, gun, hx, hy);
+          sh.fireT += dt;
+          var gl = sh.g.img.width - sh.g.px;
+          while (sh.fireT >= 1 / R.shotsPerSecond) {
+            sh.fireT -= 1 / R.shotsPerSecond; sh.n++;
+            var ox = hx + Math.cos(ang) * gl, oy = hy + Math.sin(ang) * gl;
+            for (var p = 0; p < R.pellets; p++) {
+              var a = ang;
+              if (R.pellets > 1) {
+                var half = A.shotgunSpreadDegrees / 2;
+                a += (-half + p * (2 * half / (R.pellets - 1))) * Math.PI / 180;
+              }
+              shots.push({ id: sh.id, x: ox, y: oy, a: a, d: 0, k: sh.n % 3 });
+            }
+            fxAdd(fx, spr['flash-' + keys[sh.id]], 24, ox, oy);
+          }
+        });
+        for (var i = shots.length - 1; i >= 0; i--) {
+          var s = shots[i], v = A.projectileTilesPerSec[s.id] * T * dt;
+          s.x += Math.cos(s.a) * v; s.y += Math.sin(s.a) * v; s.d += v;
+          var out = s.x < 2 || s.y < 2 || s.x > S.c.width - 2 || s.y > S.c.height - 2;
+          if (out || s.d >= W.records[s.id].rangeTiles * T) {
+            if (out) fxAdd(fx, spr[wallFx[s.id]], 12, Math.max(3, Math.min(S.c.width - 3, s.x)), Math.max(3, Math.min(S.c.height - 3, s.y)));
+            shots.splice(i, 1);
+            continue;
+          }
+          var img = spr['shot-' + keys[s.id]][s.id === 'citation-gun' ? s.k : Math.floor(t * 12) % 2];
+          if (s.id === 'red-pen') img = rotated(img, s.a);
+          drawCentered(ctx, img, s.x, s.y);
+        }
+        fxStep(fx, ctx, dt);
+        drawCentered(ctx, ret, mx, my);
+      });
+      K.figure(c.body, S.c, '2D ×2 · red pen, chalk shotgun, citation gun aim at the mark (stand-in figures)');
+    });
+
+    // ---------------------------------------------------- 2 HUD icons
+    var s2 = K.section(main, 'HUD icons',
+      'Hand-drawn side views in 16 × 16 and 24 × 24, shown on the HUD panel colour. Jammed: the gun dims, an amber hazard X sits top right and smoke rises (2 f @ 4 fps). ui.html owns the HUD layout.');
+    IDS.forEach(function (id) {
+      safe(s2, NAMES[id] + ' icon', function () {
+        var c = K.card(s2, { title: NAMES[id] + ' · HUD icon', record: 'tenure.gameplay#HUD', note: recordNote(id) });
+        var row = el('div', 'tk-row'); c.body.appendChild(row);
+        var i16 = icon(id, 16), i24 = icon(id, 24);
+        K.figure(row, onPanel(i16), '16 ×1');
+        K.figure(row, zoom(onPanel(i16), 4), '16 ×4');
+        K.figure(row, onPanel(i24), '24 ×1');
+        K.figure(row, zoom(onPanel(i24), 3), '24 ×3');
+        var row2 = el('div', 'tk-row'); c.body.appendChild(row2);
+        var p16 = K.player(null, [0, 1].map(function (f) { return zoom(onPanel(icon(id, 16, f)), 4); }), 4, true);
+        K.figure(row2, p16.canvas, 'jammed 16 ×4');
+        var p24 = K.player(null, [0, 1].map(function (f) { return zoom(onPanel(icon(id, 24, f)), 3); }), 4, true);
+        K.figure(row2, p24.canvas, 'jammed 24 ×3');
+        K.figure(row2, onPanel(icon(id, 24, 0)), 'jammed 24 ×1');
+        var keys = el('div', 'tk-keys'); c.body.appendChild(keys);
+        keys.appendChild(K.button('PNG 16', function () { K.downloadPNG(icon(id, 16), id + '-icon-16.png'); }));
+        keys.appendChild(K.button('PNG 24', function () { K.downloadPNG(icon(id, 24), id + '-icon-24.png'); }));
+        keys.appendChild(K.button('PNG 24 jammed', function () { K.downloadPNG(icon(id, 24, 0), id + '-icon-24-jammed.png'); }));
+      });
+    });
+
+    // ---------------------------------------------------- 3 player shots
+    var s3 = K.section(main, 'Player shots',
+      'Warm and never red (THREAT-RED): cream core, faculty trail; chalk white; citation footnotes. Muzzle flash 2 f @ 24 fps = 83 ms (one frame of the 12 fps shoot animation). ' +
+      'Impacts 3 f @ 12 fps. On a wall or cover a shot only makes dust in the colour of its material (no Hit, HIT-RULE); on an enemy it makes a hit spark and the white hit flash (HIT-FEEDBACK).');
+    IDS.forEach(function (id) {
+      safe(s3, NAMES[id] + ' shot', function () {
+        var key = { 'red-pen': 'red-pen', 'chalk-shotgun': 'chalk', 'citation-gun': 'citation' }[id];
+        var wall = { 'red-pen': 'impact-wall-ink', 'chalk-shotgun': 'impact-wall-chalk', 'citation-gun': 'impact-wall-card' }[id];
+        var c = K.card(s3, { title: NAMES[id] + ' · shot, flash, impact', record: 'tenure.gameplay#Record:Weapon[' + id + ']',
+          note: W.sprites['shot-' + key].name + '. Speed ' + A.projectileTilesPerSec[id] + ' tiles/s (Tuning playerShotSpeedTilesPerSec, SHOT-FLIGHT). ' + recordNote(id) });
+        var row = el('div', 'tk-row'); c.body.appendChild(row);
+        var sh = spr['shot-' + key];
+        K.figure(row, stripOf(sh, 1, 4), 'shot ×1');
+        playSprite(row, sh, W.sprites['shot-' + key].fps, true, 4, 'shot ×4');
+        playSprite(row, spr['flash-' + key], 24, false, 4, 'muzzle flash ×4');
+        playSprite(row, spr[wall], 12, false, 4, 'on wall ×4');
+        playSprite(row, spr['impact-enemy'], 12, false, 4, 'on enemy ×4');
+        var row2 = el('div', 'tk-row'); c.body.appendChild(row2);
+        K.figure(row2, stripOf(spr['flash-' + key], 3, 4), 'flash frames ×3');
+        K.figure(row2, stripOf(spr[wall], 3, 4), 'wall impact frames ×3');
+      });
+    });
+    safe(s3, 'Shotgun spread', function () {
+      var c = K.card(s3, { title: 'Chalk shotgun · pellet spread', record: 'tenure.gameplay#Record:Weapon[chalk-shotgun]',
+        note: 'Record Weapon spreadDegrees ' + A.shotgunSpreadDegrees + ': the 6 pellets leave evenly at −15, −9, −3, +3, +9 and +15° around the aim, no jitter (deterministic simulation), ' +
+          A.projectileTilesPerSec['chalk-shotgun'] + ' tiles/s (playerShotSpeedTilesPerSec). Each pellet is its own shot: 8 damage, one Hit per pellet and target (HIT-RULE), ends at 5 tiles. At 3 tiles the fan is about 1.6 tiles wide. Flat view ×2.' });
+      var S = sceneCanvas(6, 3, 0, 2), ctx = S.ctx;
+      drawFloor(S);
+      var x0 = 16, y0 = 48, half = A.shotgunSpreadDegrees / 2 * Math.PI / 180, R = 5 * T;
+      for (var i = 0; i < 6; i++) {
+        var a = -half + i * (2 * half / 5);
+        dashedLine(ctx, x0 + 10, y0 - SHOT_Z, x0 + 10 + Math.cos(a) * R, y0 - SHOT_Z + Math.sin(a) * R, K.color('muted'), 2, 3, 0);
+        drawCentered(ctx, spr['shot-chalk'][i % 2], x0 + 10 + Math.cos(a) * 3 * T, y0 - SHOT_Z + Math.sin(a) * 3 * T);
+      }
+      for (var k = -20; k <= 20; k++) {   // range arc
+        var b = k / 20 * (half + 0.12);
+        ctx.fillStyle = K.color('signal');
+        if (k % 2 === 0) ctx.fillRect(Math.round(x0 + 10 + Math.cos(b) * R), Math.round(y0 - SHOT_Z + Math.sin(b) * R), 1, 1);
+      }
+      drawAt(ctx, figs.faculty, x0, y0);
+      drawCentered(ctx, spr['flash-chalk'][0], x0 + 14, y0 - SHOT_Z);
+      K.figure(c.body, S.c, 'flat ×2 · amber dots = range 5 tiles');
+    });
+    safe(s3, 'Hit flash', function () {
+      var c = K.card(s3, { title: 'Hit flash principle', record: 'tenure.gameplay#HIT-FEEDBACK',
+        note: 'A Hit is shown at once: for one frame (83 ms at 12 fps) every pixel of the target except its outline turns ink white, and the health bar drops in the same frame. The same rule for enemies, the Server, Allies and the player. Target: machine stand-in, a slide-bot has 100 health; here the red pen hits for 10.' });
+      var base = K.renderFlat(W.models['standin-machine'], { scale: 4 }), white = flashOf(base);
+      function frameWith(img, hp) {
+        var f = newCanvas(base.width + 8, base.height + 14), ctx = f.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, 4, 0);
+        ctx.fillStyle = K.color('outline'); ctx.fillRect(4, base.height + 4, base.width, 8);
+        ctx.fillStyle = K.color('line'); ctx.fillRect(6, base.height + 6, base.width - 4, 4);
+        ctx.fillStyle = K.color('machine'); ctx.fillRect(6, base.height + 6, Math.round((base.width - 4) * hp / 100), 4);
+        return f;
+      }
+      var seq = [], hp = 100;
+      for (var i = 0; i < 24; i++) {
+        var hit = i % 6 === 3;
+        if (hit) hp -= 10;
+        seq.push(frameWith(hit ? white : base, hp));
+      }
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      K.figure(row, frameWith(base, 100), 'normal');
+      K.figure(row, frameWith(white, 90), 'hit frame');
+      K.figure(row, K.player(null, seq, 12, true).canvas, 'loop · 12 fps · a Hit every 0.5 s');
+      var row2 = el('div', 'tk-row'); c.body.appendChild(row2);
+      K.figure(row2, stripOf([figs.faculty, figs.facultyFlash, figs.machine, figs.machineFlash], 3, 6), 'flat ×3 · person and machine, normal and hit frame');
+    });
+
+    // ---------------------------------------------------- 4 enemy, Server and Ally shots
+    var s4 = K.section(main, 'Enemy, Server and Ally shots',
+      'THREAT-RED: every shot that can hurt the player is threat red with an ink core and a dark outline. Ally shots are small, warm and soft, so they look harmless. Drone aim and speed are stated (DRONE-SIGHT); Server ring, back-shot and Ally speeds are assumed, not yet in the rules.');
+    safe(s4, 'Lineup', function () {
+      var c = K.card(s4, { title: 'All shots side by side', record: 'tenure.gameplay#THREAT-RED',
+        note: 'Warm = from the faculty side, cannot hurt you. Red = can hurt you. Left to right: red pen, chalk pellet, citation, Ally | drone, Server ring, back-shot.' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      var all = ['shot-red-pen', 'shot-chalk', 'shot-citation', 'shot-ally', 'shot-drone', 'shot-server', 'shot-back'].map(function (id) { return spr[id][0]; });
+      K.figure(row, stripOf(all, 1, 8), '×1');
+      K.figure(row, stripOf(all, 3, 8), '×3');
+    });
+    safe(s4, 'Drone shot', function () {
+      var c = K.card(s4, { title: 'Drone shot · confident nonsense', record: 'tenure.gameplay#Record:Enemy[drone]',
+        note: 'A red speech bubble with typing dots, the chatbot "thinking". Record Enemy drone: damage 6, one attack every 1.5 s. DRONE-SIGHT: it visibly aims for ' + A.droneAimSeconds + ' s (droneAimSeconds; here the bubble fills above the drone and a dotted red line shows the aim), then fires at ' + A.projectileTilesPerSec.drone + ' tiles/s (droneShotSpeedTilesPerSec). Flat ×2 with stand-in figures.' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      playSprite(row, spr['shot-drone'], 6, true, 4, 'shot ×4');
+      var S = sceneCanvas(6, 2, 0, 2), ctx = S.ctx, fx = [], shots = [], t = 0, hp = 100, flash = 0;
+      var P = { x: 24, y: 50 }, D = { x: 5.5 * T, y: 50 };
+      runLoop(S.c, function (dt) {
+        t += dt;
+        if (t >= 1.5) { t -= 1.5; shots.push({ x: D.x - 10, y: D.y, k: 0 }); }
+        drawFloor(S);
+        drawAt(ctx, figs.machine, D.x, D.y);
+        if (t >= 1.5 - A.droneAimSeconds) {   // visible aim before each shot
+          var aimP = (t - (1.5 - A.droneAimSeconds)) / A.droneAimSeconds;
+          drawCentered(ctx, spr['shot-drone'][Math.min(2, Math.floor(aimP * 3))], D.x, D.y - 38);
+          dashedLine(ctx, D.x - 8, D.y - SHOT_Z - 4, P.x + 6, P.y - SHOT_Z - 4, K.color('threat'), 1, 4, 0);
+        }
+        drawAt(ctx, flash > 0 ? figs.facultyFlash : figs.faculty, P.x, P.y);
+        drawBar(ctx, P.x, 4, hp / 100, 'faculty');
+        flash -= dt;
+        for (var i = shots.length - 1; i >= 0; i--) {
+          var s = shots[i]; s.x -= A.projectileTilesPerSec.drone * T * dt; s.k += dt;
+          if (s.x <= P.x + 4) {
+            shots.splice(i, 1); hp -= 6; if (hp <= 0) hp = 100; flash = 0.083;
+            fxAdd(fx, spr['impact-person'], 12, P.x, P.y - SHOT_Z - 2);
+            continue;
+          }
+          drawCentered(ctx, spr['shot-drone'][Math.floor(s.k * 6) % 3], s.x, s.y - SHOT_Z - 4);
+        }
+        fxStep(fx, ctx, dt);
+      });
+      K.figure(c.body, S.c, 'flat ×2 · drone (right) fires at the player (left)');
+    });
+    safe(s4, 'Server ring', function () {
+      var c = K.card(s4, { title: 'Server ring shot · cheerful admin email', record: 'tenure.gameplay#SERVER-LAST',
+        note: 'Record Tuning: serverRingShots 8, serverRingDamage 8, serverRingIntervalSeconds 3. Each shot is a red memo envelope. Speed ' + A.projectileTilesPerSec.server + ' tiles/s: assumed, not yet in the rules; the ring ends on the walls with dust. Server is a 2 × 2 tile stand-in (enemies.html owns it).' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      playSprite(row, spr['shot-server'], 6, true, 4, 'shot ×4');
+      var S = sceneCanvas(6, 5, 0, 2), ctx = S.ctx, fx = [], shots = [], t = 2.4, cx = 3 * T, cy = 2.5 * T + 14, flash = 0;
+      runLoop(S.c, function (dt) {
+        t += dt;
+        if (t >= 3) {
+          t -= 3;
+          for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4; shots.push({ x: cx + Math.cos(a) * 22, y: cy - 14 + Math.sin(a) * 22, a: a, k: 0 }); }
+        }
+        drawFloor(S);
+        drawAt(ctx, flash > 0 ? figs.serverFlash : figs.server, cx, cy);
+        flash -= dt;
+        for (var j = shots.length - 1; j >= 0; j--) {
+          var s = shots[j], v = A.projectileTilesPerSec.server * T * dt;
+          s.x += Math.cos(s.a) * v; s.y += Math.sin(s.a) * v; s.k += dt;
+          if (s.x < 4 || s.y < 4 || s.x > S.c.width - 4 || s.y > S.c.height - 4) {
+            shots.splice(j, 1);
+            fxAdd(fx, spr['impact-wall'], 12, Math.max(4, Math.min(S.c.width - 4, s.x)), Math.max(4, Math.min(S.c.height - 4, s.y)));
+            continue;
+          }
+          drawCentered(ctx, spr['shot-server'][Math.floor(s.k * 6) % 2], s.x, s.y);
+        }
+        fxStep(fx, ctx, dt);
+      });
+      K.figure(c.body, S.c, 'flat ×2 · one ring every 3 s');
+    });
+    safe(s4, 'Back-shot', function () {
+      var c = K.card(s4, { title: 'Back-shot · red aim line', record: 'tenure.gameplay#Record:Sabotage[back-shot]',
+        note: 'Record Sabotage back-shot: tell 1.5 s with a red aim line from the Impostor to the player, then one shot for 15 health at ' + A.projectileTilesPerSec.back + ' tiles/s (assumed, not yet in the rules). The line is 1 px threat red, dashes march towards the player and blink fast in the last 0.5 s. The Impostor glitches during the tell (characters.html owns the glitch and the warning). Loop shortened: the cooldown is 20 s in the rules, ' + A.backShotDemoCooldownSeconds + ' s here.' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      playSprite(row, spr['shot-back'], 12, true, 4, 'shot ×4');
+      var S = sceneCanvas(6, 2, 0, 2), ctx = S.ctx, fx = [], t = 0, hp = 100, flash = 0, bolt = null;
+      var I = { x: 26, y: 50 }, P = { x: 5.5 * T, y: 50 };
+      var cycle = 1.5 + 0.5 + A.backShotDemoCooldownSeconds;
+      runLoop(S.c, function (dt) {
+        t += dt;
+        if (t >= cycle) t -= cycle;
+        drawFloor(S);
+        var tell = t < 1.5;
+        var jx = tell && Math.floor(t * 12) % 3 !== 2 ? (Math.floor(t * 12) % 2 ? 2 : -1) : 0;
+        drawAt(ctx, figs.faculty, I.x + jx, I.y);
+        if (tell) {
+          var on = t < 1.0 || Math.floor(t * 16) % 2 === 0;
+          if (on) dashedLine(ctx, I.x + 8, I.y - SHOT_Z, P.x - 6, P.y - SHOT_Z, K.color('threat'), 4, 2, -Math.floor(t * 24));
+        }
+        if (!tell && !bolt && t < 1.5 + dt * 2) bolt = { x: I.x + 10, k: 0 };
+        drawAt(ctx, flash > 0 ? figs.facultyFlash : figs.faculty, P.x, P.y);
+        drawBar(ctx, P.x, 4, hp / 100, 'faculty');
+        flash -= dt;
+        if (bolt) {
+          bolt.x += A.projectileTilesPerSec.back * T * dt; bolt.k += dt;
+          if (bolt.x >= P.x - 4) {
+            bolt = null; hp -= 15; if (hp <= 0) hp = 100; flash = 0.083;
+            fxAdd(fx, spr['impact-person'], 12, P.x, P.y - SHOT_Z - 2);
+          } else drawCentered(ctx, spr['shot-back'][Math.floor(bolt.k * 12) % 2], bolt.x, I.y - SHOT_Z);
+        }
+        fxStep(fx, ctx, dt);
+      });
+      K.figure(c.body, S.c, 'flat ×2 · Impostor (left), player (right)');
+    });
+    safe(s4, 'Ally shots', function () {
+      var c = K.card(s4, { title: 'Ally shots · warm and harmless-looking', record: 'tenure.gameplay#ALLIES',
+        note: 'Record Tuning: allyDamage 4, allyShotsPerSecond 2. A small soft warm dot, smaller than the player\'s shots, so the player reads it as "ours". Speed ' + A.projectileTilesPerSec.ally + ' tiles/s: assumed, not yet in the rules. The target is a grunt stand-in with 20 health (Record Enemy).' });
+      var row = el('div', 'tk-row'); c.body.appendChild(row);
+      playSprite(row, spr['shot-ally'], 8, true, 4, 'shot ×4');
+      var S = sceneCanvas(6, 2, 0, 2), ctx = S.ctx, fx = [], shots = [], t = 0, hp = 20, flash = 0, dead = 0;
+      var L = { x: 24, y: 50 }, E = { x: 5.5 * T, y: 50 };
+      runLoop(S.c, function (dt) {
+        t += dt;
+        if (t >= 0.5) { t -= 0.5; shots.push({ x: L.x + 10, k: 0 }); fxAdd(fx, spr['flash-red-pen'].slice(1), 24, L.x + 12, L.y - SHOT_Z); }
+        drawFloor(S);
+        drawAt(ctx, figs.faculty, L.x, L.y);
+        if (dead > 0) { dead -= dt; if (dead <= 0) hp = 20; }
+        else { drawAt(ctx, flash > 0 ? figs.machineFlash : figs.machine, E.x, E.y); drawBar(ctx, E.x, 4, hp / 20, 'machine'); }
+        flash -= dt;
+        for (var i = shots.length - 1; i >= 0; i--) {
+          var s = shots[i]; s.x += A.projectileTilesPerSec.ally * T * dt; s.k += dt;
+          if (dead <= 0 && s.x >= E.x - 4) {
+            shots.splice(i, 1); hp -= 4; flash = 0.083;
+            fxAdd(fx, spr['impact-enemy'], 12, E.x, E.y - SHOT_Z - 2);
+            if (hp <= 0) dead = 0.8;
+            continue;
+          }
+          if (s.x > S.c.width) { shots.splice(i, 1); continue; }
+          drawCentered(ctx, spr['shot-ally'][Math.floor(s.k * 8) % 2], s.x, L.y - SHOT_Z);
+        }
+        fxStep(fx, ctx, dt);
+      });
+      K.figure(c.body, S.c, 'flat ×2 · Ally (left) fires at a grunt stand-in');
+    });
+
+    // ---------------------------------------------------- 5 fire-rate demo
+    var s5 = K.section(main, 'Fire-rate demo',
+      'Each weapon at game scale (flat view, shown ×2) with its Record Weapon values. The target has 100 health, like a slide-bot (Record Enemy); it comes back 0.6 s after it is destroyed. ' +
+      'The strip below each lane is one second: one tick per shot, lit when the shot is fired. Shot speed 14 tiles/s (playerShotSpeedTilesPerSec) and the even 30° shotgun spread (spreadDegrees) are from the rules.');
+    IDS.forEach(function (id) {
+      safe(s5, NAMES[id] + ' demo', function () {
+        var R = W.records[id], key = { 'red-pen': 'red-pen', 'chalk-shotgun': 'chalk', 'citation-gun': 'citation' }[id];
+        var wallFx = { 'red-pen': 'impact-wall-ink', 'chalk-shotgun': 'impact-wall-chalk', 'citation-gun': 'impact-wall-card' }[id];
+        var dps = Math.round(R.damage * R.pellets * R.shotsPerSecond * 10) / 10;
+        var c = K.card(s5, { title: NAMES[id] + ' · ' + R.shotsPerSecond + ' shots/s', record: 'tenure.gameplay#Record:Weapon[' + id + ']', note: recordNote(id) });
+        c.el.classList.add('tk-wide');
+        var RULER = 12, S = sceneCanvas(R.rangeTiles + 2, 3, RULER, 2), ctx = S.ctx;
+        var P = { x: 22, y: 56 }, dist = { 'red-pen': 8, 'chalk-shotgun': 3.5, 'citation-gun': 6 }[id];
+        var Tg = { x: P.x + dist * T, y: P.y, hp: 100, flash: 0, dead: 0 };
+        var cover = id === 'chalk-shotgun' ? { x0: 3 * T, x1: 4 * T, y0: 2 * T, y1: 3 * T } : null;
+        var coverImg = cover ? K.renderFlat(K.make('lane-cover', [16, 16, 10], { g: 'cover' }, function () { return 'g'; })) : null;
+        var speed = A.projectileTilesPerSec[id] * T, maxD = R.rangeTiles * T;
+        var shots = [], fx = [], t = 0, fireT = 0, n = 0, recoil = 0, fired = 0, killT = 0, kills = [];
+        var statsEl = stats(c.body, '');
+        function fire() {
+          n++; recoil = 0.083;
+          for (var i = 0; i < R.pellets; i++) {
+            var a = 0;
+            if (R.pellets > 1) {
+              var half = A.shotgunSpreadDegrees / 2;
+              a = (-half + i * (2 * half / (R.pellets - 1))) * Math.PI / 180;
+            }
+            shots.push({ x: P.x + 10, y: P.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, d: 0, a: a, k: n % 3 });
+          }
+          fxAdd(fx, spr['flash-' + key], 24, P.x + 14, P.y - SHOT_Z);
+        }
+        runLoop(S.c, function (dt) {
+          t += dt; fireT += dt; killT += dt;
+          var interval = 1 / R.shotsPerSecond;
+          while (fireT >= interval) { fireT -= interval; fire(); fired = t; }
+          drawFloor(S);
+          if (cover) drawAt(ctx, coverImg, (cover.x0 + cover.x1) / 2, (cover.y0 + cover.y1) / 2);
+          dashedLine(ctx, P.x + maxD, 0, P.x + maxD, 3 * T - 1, K.color('signal'), 2, 3, 0);
+          if (Tg.dead > 0) {
+            Tg.dead -= dt;
+            if (Tg.dead <= 0) { Tg.hp = 100; killT = 0; }
+          } else {
+            drawAt(ctx, Tg.flash > 0 ? figs.machineFlash : figs.machine, Tg.x, Tg.y);
+            drawBar(ctx, Tg.x, Tg.y - 34, Tg.hp / 100, 'machine');
+          }
+          Tg.flash -= dt;
+          drawAt(ctx, figs.faculty, P.x - (recoil > 0 ? 1 : 0), P.y);
+          recoil -= dt;
+          for (var i = shots.length - 1; i >= 0; i--) {
+            var s = shots[i];
+            s.x += s.vx * dt; s.y += s.vy * dt; s.d += speed * dt;
+            if (cover && s.x >= cover.x0 && s.x < cover.x1 && s.y >= cover.y0 && s.y < cover.y1) {
+              shots.splice(i, 1); fxAdd(fx, spr[wallFx], 12, s.x, s.y - SHOT_Z); continue;
+            }
+            if (Tg.dead <= 0 && Math.abs(s.x - Tg.x) < 8 && Math.abs(s.y - Tg.y) < 7) {
+              shots.splice(i, 1); Tg.hp -= R.damage; Tg.flash = 0.083;
+              fxAdd(fx, spr['impact-enemy'], 12, s.x, s.y - SHOT_Z);
+              if (Tg.hp <= 0) { Tg.dead = 0.6; kills.push(killT); if (kills.length > 5) kills.shift(); }
+              continue;
+            }
+            if (s.d >= maxD) { shots.splice(i, 1); continue; }
+            var img = spr['shot-' + key][id === 'citation-gun' ? s.k : Math.floor(t * 12) % 2];
+            if (id === 'red-pen') img = rotated(img, s.a);
+            drawCentered(ctx, img, s.x, s.y - SHOT_Z);
+          }
+          fxStep(fx, ctx, dt);
+          // one-second ruler
+          var y0 = 3 * T, w = S.c.width, sec = Math.floor(t), cur = (t - sec) * w;
+          ctx.fillStyle = K.color('panel'); ctx.fillRect(0, y0, w, RULER);
+          ctx.fillStyle = K.color('line'); ctx.fillRect(0, y0, w, 1);
+          for (var k = Math.ceil(sec * R.shotsPerSecond - 1e-6); k / R.shotsPerSecond < sec + 1; k++) {
+            var tx = Math.round((k / R.shotsPerSecond - sec) * w);
+            ctx.fillStyle = k / R.shotsPerSecond <= t ? K.color('signal') : K.color('muted');
+            ctx.fillRect(Math.min(w - 2, tx), y0 + 3, 2, RULER - 6);
+          }
+          ctx.fillStyle = K.color('ink'); ctx.fillRect(Math.round(cur), y0 + 1, 1, RULER - 1);
+        });
+        K.figure(c.body, S.c, 'flat ×2 · amber dashes = range ' + R.rangeTiles + ' tiles · target at ' + dist + ' tiles' + (cover ? ' · cover block below the lane (pellets that meet it make chalk dust)' : ''));
+        c.body.appendChild(statsEl);
+        statsEl.innerHTML = '<b>' + dps + '</b> damage per second if every pellet hits · <b>' + Math.ceil(100 / (R.damage * R.pellets)) +
+          '</b> full hits for 100 health · speed <b>' + A.projectileTilesPerSec[id] + '</b> tiles/s (playerShotSpeedTilesPerSec), a shot needs <b>' +
+          (R.rangeTiles / A.projectileTilesPerSec[id]).toFixed(2) + ' s</b> to full range';
+      });
+    });
+  }
+
+  build();
+  K.onPaletteChange(build);
+})();
+</script>
+</body>
+</html>
