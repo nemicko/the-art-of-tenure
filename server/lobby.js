@@ -100,10 +100,33 @@ export class Lobby {
     this.#announce(session);
   }
 
+  /**
+   * The connection of a client dropped. In a running round the player may come back for a while
+   * (the computer plays their role meanwhile); in a lobby that has not started they are simply gone.
+   */
+  drop(client) {
+    const session = this.#sessionOf(client);
+    if (!session) return;
+    if (!session.started) return this.disconnect(client);
+    session.setAway(client.alias);
+    this.#announce(session);
+    return undefined;
+  }
+
+  /** A player logged in again while still in a round: they get their role and the current state back. */
+  reconnect(client) {
+    const session = this.#sessionOf(client);
+    if (!session || !session.comeBack(client.alias, client.send)) return false;
+    this.#announce(session);
+    if (session.started) client.send({ t: 'state', view: session.viewFor(session.members.get(client.alias)), events: [] });
+    return true;
+  }
+
   /** Advances every running round by one step. The transport calls this at the simulation rate. */
   tick() {
     for (const [code, session] of this.sessions) {
       session.tick();
+      for (const alias of session.expired()) this.disconnect({ alias, send: () => {} }); // away for too long
       if (session.finished) {
         for (const alias of [...this.where.keys()]) if (this.where.get(alias) === code) this.where.delete(alias);
         this.sessions.delete(code);

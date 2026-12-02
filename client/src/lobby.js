@@ -14,6 +14,7 @@ export class Lobby {
     this.getPlayer = getPlayer;
     this.onUnknownAlias = onUnknownAlias;
     this.net = null;
+    this.wanted = false;
     this.info = null;
     game.onLeaveOnline = () => this.leave();
     $('lobby-create').addEventListener('click', () => this.ready((n) => n.send({ t: 'create', ...($('lobby-seed').value.trim() ? { seed: $('lobby-seed').value.trim() } : {}) })));
@@ -36,10 +37,7 @@ export class Lobby {
     if (this.net?.open) return;
     const player = this.getPlayer();
     const net = new Net();
-    await net.connect({ alias: player.alias, key: player.key });
-    this.net = net;
     net.on('lobby', (m) => this.onLobby(m));
-    net.on('created', () => {});
     net.on('error', (m) => {
       this.error(m.message);
       if (m.check === 'alias-key') this.onUnknownAlias?.();
@@ -47,11 +45,30 @@ export class Lobby {
     net.on('state', (m) => this.game.applyView(m.view, m.events));
     net.on('outcome', (m) => this.game.applyOutcome(m));
     net.on('actor-lost', (m) => this.game.say(`${ACTOR_LABEL(m.actor)} ist ausgeschieden – du kannst eine neue Rolle wählen.`));
-    net.on('closed', () => {
-      this.error('Die Verbindung zum Spielserver ist abgebrochen.');
-      this.game.stop();
-      this.show('lobby-screen');
-    });
+    net.on('closed', () => this.dropped(net));
+    await net.connect({ alias: player.alias, key: player.key });
+    this.net = net;
+    this.wanted = true;
+  }
+
+  /** The connection broke: try to log in again for a while; the server keeps the role for 30 seconds. */
+  async dropped(net) {
+    if (this.net !== net || !this.wanted) return;
+    this.net = null;
+    for (let attempt = 1; attempt <= 10 && this.wanted; attempt++) {
+      this.error(`Verbindung abgebrochen – verbinde neu (${attempt}/10) …`);
+      await new Promise((r) => setTimeout(r, 2000));
+      try {
+        await this.connect();
+        this.error('');
+        return;
+      } catch {
+        // try again
+      }
+    }
+    this.error('Die Verbindung zum Spielserver ist verloren.');
+    this.game.stop();
+    this.show('lobby-screen');
   }
 
   async ready(action) {
@@ -89,6 +106,7 @@ export class Lobby {
   }
 
   leave() {
+    this.wanted = false;
     this.net?.send({ t: 'leave' });
     this.net?.close();
     this.net = null;

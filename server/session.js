@@ -10,6 +10,7 @@ import { MAX_MEMBERS } from '../shared/protocol.js';
 import { resultFromRound } from '../shared/resultRules.js';
 import { PLAYER_ID, createRound, requestSabotage, step, tellLine } from '../shared/sim.js';
 
+export const AWAY_SECONDS = 30; // how long a dropped player may come back
 const EDGE_FIELDS = ['pickup', 'switchWeapon', 'repairPress']; // one step only
 const HIDDEN_EVENT_FIELDS = []; // events carry no secret; the Impostor is named only in 'exposed'
 
@@ -32,8 +33,31 @@ export class Session {
   addMember(client, actor = null) {
     if (this.members.size >= MAX_MEMBERS) return 'full';
     if (this.members.has(client.alias)) return 'already-in';
-    this.members.set(client.alias, { alias: client.alias, send: client.send, actor });
+    this.members.set(client.alias, { alias: client.alias, send: client.send, actor, away: null });
     return null;
+  }
+
+  /** The connection of a player dropped: the player keeps the role for a while, the computer plays it meanwhile. */
+  setAway(alias) {
+    const m = this.members.get(alias);
+    if (!m) return;
+    m.away = 0;
+    m.send = () => {};
+    if (m.actor) this.inputs.delete(m.actor); // no stale input keeps the Actor walking
+  }
+
+  /** A returning player gets a new connection and its role back. */
+  comeBack(alias, send) {
+    const m = this.members.get(alias);
+    if (!m) return false;
+    m.away = null;
+    m.send = send;
+    return true;
+  }
+
+  /** Players away for longer than AWAY_SECONDS; the Lobby removes them. */
+  expired() {
+    return [...this.members.values()].filter((m) => m.away !== null && m.away !== undefined && m.away > AWAY_SECONDS * 60).map((m) => m.alias);
   }
 
   /** The Actors a joining player could take now: Allies and enemies that have no human Controller. */
@@ -119,6 +143,8 @@ export class Session {
     const controllers = {};
     for (const [id, ctl] of Object.entries(computer)) if (!humans.has(id)) controllers[id] = ctl;
     for (const id of humans) controllers[id] = () => this.#takeInput(id);
+
+    for (const m of this.members.values()) if (m.away !== null && m.away !== undefined) m.away += 1;
 
     step(this.state, controllers);
     this.pendingEvents.push(...this.state.events.splice(0).map((e) => this.#publicEvent(e)));

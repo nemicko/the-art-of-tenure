@@ -58,11 +58,15 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
         if (msg?.t !== 'hello') return fail('Zuerst anmelden.', 'login-first');
         const row = typeof msg.alias === 'string' ? db.getAlias(normalizePlayerName(msg.alias)) : null;
         if (!row || typeof msg.key !== 'string' || !keyMatches(msg.key, row.keyHash)) return fail('Alias oder Schlüssel stimmen nicht.', 'alias-key');
-        if (online.has(row.alias)) return fail('Dieser Alias ist schon verbunden.', 'already-connected');
         clearTimeout(login);
-        client = { alias: row.alias, send };
+        // A new login of the same Alias takes over: it is the same player coming back (or a stale connection).
+        const previous = online.get(row.alias);
+        client = { alias: row.alias, send, ws };
         online.set(row.alias, client);
-        return send({ t: 'welcome', alias: row.alias });
+        previous?.ws.terminate();
+        send({ t: 'welcome', alias: row.alias });
+        lobby.reconnect(client);
+        return undefined;
       }
       lobby.handle(client, msg);
     });
@@ -70,8 +74,10 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
     ws.on('close', () => {
       clearTimeout(login);
       if (!client) return;
-      lobby.disconnect(client);
-      if (online.get(client.alias) === client) online.delete(client.alias);
+      // A connection that was replaced by a newer login must not drop the player.
+      if (online.get(client.alias) !== client) return;
+      online.delete(client.alias);
+      lobby.drop(client);
     });
     ws.on('error', () => ws.terminate());
   }

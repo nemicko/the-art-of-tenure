@@ -82,10 +82,12 @@ test('a connection must log in first, with the Alias and its key', async () => {
 
   const ok = await browser(a.alias, a.key);
   assert.equal(ok.last('welcome').alias, 'Net Login');
+  // A second login of the same Alias takes over, the first connection is closed.
   const twice = await browser(a.alias, a.key);
-  assert.equal(twice.last('error').check, 'already-connected');
-  ok.sock.close();
+  assert.equal(twice.last('welcome').alias, 'Net Login');
   await ok.waitFor(() => ok.closed);
+  twice.sock.close();
+  await twice.waitFor(() => twice.closed);
 });
 
 test('bad messages are answered, too-large ones close the connection', async () => {
@@ -131,11 +133,11 @@ test('two browsers play one round: the host moves the player, the guest moves a 
   assert.ok(Math.abs(a1(v1).x - a1(v0).x) < 0.01);
   assert.equal(guest.last('state').view.tick, v1.tick);
 
+  host.send({ t: 'leave' }); // leaving on purpose ends the round at once; a dropped connection waits (see below)
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(net.lobby.sessions.size, 0, 'the host leaving ends the round');
   host.sock.close();
   guest.sock.close();
-  await host.waitFor(() => host.closed);
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(net.lobby.sessions.size, 0, 'the host leaving ends the round');
 });
 
 test('ONLINE-RESULT: the finished round is stored by the server under the host and shows in the leaderboard', async () => {
@@ -181,4 +183,75 @@ test('the game server runs the steps by itself at the simulation rate and sends 
   assert.ok(states.length >= 10 && states.length <= 30, `${states.length} states in about a second`);
   const ticks = states.at(-1).tick - states[0].tick;
   assert.ok(ticks > 30 && ticks < 90, `${ticks} simulation steps in about a second, 60 expected`);
+});
+
+test('a player whose connection drops comes back to the round with their role and the current state', async () => {
+  const h = await register('Net Back Host');
+  const g = await register('Net Back Guest');
+  const host = await browser(h.alias, h.key);
+  let guest = await browser(g.alias, g.key);
+  host.send({ t: 'create', seed: 'back1' });
+  const { code } = await host.waitFor((m) => m.t === 'created');
+  guest.send({ t: 'join', code });
+  await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
+  guest.send({ t: 'claim', actor: 'a2' });
+  await guest.waitFor((m) => m.t === 'lobby' && m.members.some((x) => x.actor === 'a2'));
+  host.send({ t: 'start' });
+  await guest.waitFor((m) => m.t === 'lobby' && m.started);
+  await pump(5);
+
+  guest.sock.terminate(); // the connection drops
+  await guest.waitFor(() => guest.closed);
+  await pump(30);
+  const session = net.lobby.sessions.get(code);
+  assert.ok(session, 'the round goes on');
+  assert.equal(session.members.get(g.alias).actor, 'a2', 'the player keeps the role while away');
+  assert.ok(session.members.get(g.alias).away > 0);
+
+  guest = await browser(g.alias, g.key); // logs in again
+  const back = await guest.waitFor((m) => m.t === 'state');
+  assert.equal(back.view.you.actor, 'a2');
+  assert.equal(session.members.get(g.alias).away, null);
+  host.sock.close();
+  await host.waitFor(() => host.closed);
+  guest.sock.close();
+});
+
+test('a player who stays away too long is removed and the Actor is free again', async () => {
+  const h = await register('Net Gone Host');
+  const g = await register('Net Gone Guest');
+  const host = await browser(h.alias, h.key);
+  const guest = await browser(g.alias, g.key);
+  host.send({ t: 'create', seed: 'gone1' });
+  const { code } = await host.waitFor((m) => m.t === 'created');
+  guest.send({ t: 'join', code });
+  await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
+  guest.send({ t: 'claim', actor: 'a3' });
+  host.send({ t: 'start' });
+  await guest.waitFor((m) => m.t === 'lobby' && m.started);
+  guest.sock.terminate();
+  await guest.waitFor(() => guest.closed);
+  await new Promise((r) => setTimeout(r, 50));
+  const session = net.lobby.sessions.get(code);
+  for (let i = 0; i < 60 * 31; i++) net.lobby.tick(); // 31 seconds of simulation time
+  assert.ok(!session.members.has(g.alias), 'removed after 30 seconds');
+  assert.ok(session.freeActors().includes('a3'));
+  host.sock.close();
+  await host.waitFor(() => host.closed);
+});
+
+test('a host who drops and does not come back ends the round after the same time', async () => {
+  const h = await register('Net Host Gone');
+  const host = await browser(h.alias, h.key);
+  host.send({ t: 'create', seed: 'hostgone' });
+  const { code } = await host.waitFor((m) => m.t === 'created');
+  host.send({ t: 'start' });
+  await host.waitFor((m) => m.t === 'lobby' && m.started);
+  host.sock.terminate();
+  await host.waitFor(() => host.closed);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.ok(net.lobby.sessions.get(code), 'still there while the host may return');
+  for (let i = 0; i < 60 * 31; i++) net.lobby.tick();
+  assert.equal(net.lobby.sessions.get(code), undefined);
+  assert.equal(net.lobby.where.has(h.alias), false);
 });
