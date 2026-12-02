@@ -14,7 +14,7 @@ function rows(record) {
   const body = aim.slice(aim.indexOf('### Rows', start), next === -1 ? undefined : next);
   const out = {};
   let key = null;
-  for (const line of body.split('\n')) {
+  for (const line of body.split(/\r?\n/)) {
     const k = line.match(/^- \*\*([^*]+)\*\*/);
     if (k) {
       key = k[1];
@@ -48,4 +48,12 @@ test('Sabotage rows equal SABOTAGE', () => {
 test('RoomPlan rows equal ROOM_PLAN', () => {
   const model = Object.entries(rows('RoomPlan')).map(([number, r]) => ({ number: Number(number), name: r.name, threatBudget: r.threatBudget }));
   assert.deepEqual(ROOM_PLAN, model);
+});
+
+test('the Tuning rows are read the same from a file with Windows line endings', () => {
+  // The parser above splits on /\r?\n/, so a checkout with core.autocrlf=true gives the same rows.
+  const crlf = aim.replaceAll('\n', '\r\n');
+  const lines = crlf.split(/\r?\n/);
+  assert.equal(lines.length, aim.split('\n').length);
+  assert.ok(lines.every((l) => !l.endsWith('\r')));
 });
