@@ -97,6 +97,7 @@ export class RoundGame {
     this.pressed = new Set();
     this.edges = { pickup: false, switchWeapon: false, repairPress: false };
     this.repairWay = null;
+    this.accuse = false; // Shift held
     this.mouse = { x: 0, y: 0, down: false, inside: false };
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.last = 0;
@@ -187,6 +188,7 @@ export class RoundGame {
         e.preventDefault();
       } else if (e.code === 'KeyE' && !e.repeat) this.edges.pickup = true;
       else if (e.code === 'KeyQ' && !e.repeat) this.edges.switchWeapon = true;
+      else if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.accuse = true;
       else if (e.code === 'Space') {
         this.edges.repairPress = !e.repeat || this.edges.repairPress;
         e.preventDefault();
@@ -197,9 +199,11 @@ export class RoundGame {
     });
     window.addEventListener('keyup', (e) => {
       if (KEYS[e.code]) this.pressed.delete(KEYS[e.code]);
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.accuse = false;
     });
     window.addEventListener('blur', () => {
       this.pressed.clear();
+      this.accuse = false;
       this.mouse.down = false;
     });
     for (const canvas of Object.values(this.canvases)) {
@@ -236,6 +240,7 @@ export class RoundGame {
       switchWeapon: this.edges.switchWeapon,
       repairPress: this.edges.repairPress,
       repairWay: this.repairWay,
+      accuse: this.accuse,
     };
     if (this.mouse.inside) Object.assign(input, { aimX: target.x, aimY: target.y });
     this.edges.pickup = false;
@@ -265,6 +270,7 @@ export class RoundGame {
     this.fx.hurt = Math.max(0, this.fx.hurt - dt);
     this.toast.left = Math.max(0, this.toast.left - dt);
     this.fx.glitch = this.state.glitch;
+    this.fx.accuse = this.accuse && this.state.sabotage.started >= 1;
     this.renderers[this.view].draw(this.state, this.fx);
     this.renderHud();
     requestAnimationFrame((t) => this.frame(t));
@@ -290,6 +296,9 @@ export class RoundGame {
       else if (ev.type === 'exit-locked') this.say('Der Ausgang ist verriegelt');
       else if (ev.type === 'exit-unlocked') this.say('Der Ausgang ist wieder offen');
       else if (ev.type === 'back-shot') this.say(`Rückenschuss! −${ev.damage} Gesundheit`);
+      else if (ev.type === 'exposed') this.say('Der Imposter ist enttarnt! Seine Sabotagen sind vorbei.');
+      else if (ev.type === 'wrong-accusation') this.say(`Falsch angeklagt! −${ev.damage} Gesundheit, +${ev.seconds} s auf die Rundenzeit`);
+      else if (ev.type === 'sabotage-cancelled') this.say('Sabotage unterbrochen – der Tell zählt trotzdem');
       else if (ev.type === 'tell') this.say(`Warnung: ${TELL_TEXT[ev.sabotage] ?? ev.sabotage}`);
       else if (ev.type === 'jammed') this.say('Deine Waffe ist blockiert – 1 Minigame · 2 Warten · 3 Tastenspam (Leertaste)');
       else if (ev.type === 'repaired') this.say('Waffe repariert');
@@ -358,6 +367,9 @@ export class RoundGame {
       el.classList.toggle('empty', !w);
     });
     this.renderRepair(s);
+    // Shift applies after the first tell; hidden by visibility so the layout never shifts.
+    $('key-shift').style.visibility = $('key-shift-label').style.visibility = s.sabotage.started < 1 ? 'hidden' : 'visible';
+    $('key-shift').classList.toggle('hot', this.accuse);
     $('hud-allies').innerHTML = s.allies
       .map((a) => `<span class="ally-hp" title="${a.id}"><i style="width:${(100 * a.hp) / TUNING.allyMaxHealth}%"></i></span>`)
       .join('');

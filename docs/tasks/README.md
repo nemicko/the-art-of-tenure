@@ -16,7 +16,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T05](T05.md) | B Kollegen und Imposter | Imposter und Tells: ein versteckter Ally, Glitch, falsche Tells | T04 | **fertig** |
 | [T06](T06.md) | B Kollegen und Imposter | Sabotage 1: weapon-jam mit Reparatur (Minigame, Warten, Tastenspam) | T05 | **fertig** |
 | [T07](T07.md) | B Kollegen und Imposter | Sabotage 2: exit-lock und back-shot | T06 | **fertig** |
-| [T08](T08.md) | B Kollegen und Imposter | Beschuldigen: Shift, Imposter erledigen, falsche Anklage | T05 | offen |
+| [T08](T08.md) | B Kollegen und Imposter | Beschuldigen: Shift, Imposter erledigen, falsche Anklage | T05 | **fertig** |
 | [T09](T09.md) | C Finale | Server-Raum: Server, Ringschüsse, Drohnen bei halber Gesundheit | T02 | offen |
 | [T10](T10.md) | C Finale | Ergebnisse speichern und Rangliste | T03, T08 | offen |
 | [T11](T11.md) | C Finale | Testmodus für Quality Control | T08, T09 | offen |

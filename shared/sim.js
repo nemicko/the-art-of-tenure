@@ -81,6 +81,8 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       jam: null, // a jammed weapon (WEAPON-JAM): the progress of each repair way
     },
     chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    impostorExposed: false, // the player destroyed the Impostor
+    genuineAlliesDestroyed: 0, // wrong accusations
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
     glitch: {}, // Ally id -> seconds left of a glitch; a tell and a false tell look the same
     sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds },
@@ -211,6 +213,7 @@ const clean = (input = {}) => ({
   switchWeapon: Boolean(input.switchWeapon),
   repairWay: REPAIR_WAYS.includes(input.repairWay) ? input.repairWay : null,
   repairPress: Boolean(input.repairPress),
+  accuse: Boolean(input.accuse),
 });
 
 function clamp(v, lo, hi) {
@@ -275,9 +278,11 @@ function actPlayer(state, input) {
     p.cooldown = 1 / weapon.shotsPerSecond;
     const base = Math.atan2(p.aimY - p.y, p.aimX - p.x);
     const spread = SPREAD[p.weapons[p.held]] ?? 0;
+    // Shift only works once the first tell has begun (ACCUSE-UNLOCK); then the shots may hit Allies (TARGETS).
+    const accuse = input.accuse && state.sabotage.started >= 1;
     for (let i = 0; i < weapon.pellets; i++) {
       const angle = base + (weapon.pellets > 1 || spread > 0 ? (state.rng.next() * 2 - 1) * spread : 0);
-      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles);
+      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse);
     }
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
   }
@@ -434,7 +439,7 @@ function actEnemy(state, enemy, input) {
   }
 }
 
-function addShot(state, owner, x, y, angle, speed, damage, range) {
+function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false) {
   state.shots.push({
     id: state.nextShotId++,
     owner,
@@ -445,6 +450,7 @@ function addShot(state, owner, x, y, angle, speed, damage, range) {
     speed,
     damage,
     left: range,
+    accuse,
   });
 }
 
@@ -467,8 +473,12 @@ function moveShots(state) {
         ended = true;
       } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
         const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
+        const ally = shot.accuse ? state.allies.find((a) => Math.hypot(a.x - shot.x, a.y - shot.y) <= ALLY_RADIUS) : null;
         if (target) {
           hitEnemy(state, target, shot);
+          ended = true;
+        } else if (ally) {
+          hitAlly(state, ally, shot);
           ended = true;
         }
       } else if (Math.hypot(state.player.x - shot.x, state.player.y - shot.y) <= PLAYER_RADIUS) {
@@ -485,6 +495,49 @@ function moveShots(state) {
 function hitEnemy(state, enemy, shot) {
   enemy.hp = Math.max(0, enemy.hp - shot.damage);
   state.events.push({ type: 'hit', target: enemy.id, enemy: enemy.type, damage: shot.damage, hp: enemy.hp, x: shot.x, y: shot.y });
+}
+
+/** A shot of an accusing player hits an Ally (STRATEGIC-DECISION, IMPOSTOR-EXPOSE). */
+function hitAlly(state, ally, shot) {
+  ally.hp = Math.max(0, ally.hp - shot.damage);
+  state.events.push({ type: 'ally-hit', target: ally.id, damage: shot.damage, hp: ally.hp, x: shot.x, y: shot.y });
+  const isImpostor = ally.id === state.impostorId;
+  // A damaging Hit on the Impostor during a tell cancels the sabotage; it still counts as started.
+  if (isImpostor && state.sabotage.active?.phase === 'tell') cancelTell(state);
+  if (ally.hp > 0) return; // a Hit that does not destroy an Ally has no other consequence
+  state.allies = state.allies.filter((a) => a.id !== ally.id);
+  delete state.glitch[ally.id];
+  if (isImpostor) exposeImpostor(state);
+  else {
+    state.genuineAlliesDestroyed += 1;
+    state.penaltySeconds += TUNING.wrongAccusationSeconds;
+    damagePlayer(state, TUNING.wrongAccusationDamage, ally.x, ally.y);
+    state.events.push({ type: 'wrong-accusation', ally: ally.id, damage: TUNING.wrongAccusationDamage, seconds: TUNING.wrongAccusationSeconds });
+  }
+}
+
+function cancelTell(state) {
+  const sab = state.sabotage;
+  const act = sab.active;
+  for (const id of act.glitchIds) delete state.glitch[id];
+  sab.perAction[act.id].endTime = state.time;
+  sab.lastEndTime = state.time;
+  sab.active = null;
+  state.events.push({ type: 'sabotage-cancelled', sabotage: act.id });
+}
+
+/** Destroying the Impostor ends its sabotages and is announced (IMPOSTOR-EXPOSE). */
+function exposeImpostor(state) {
+  const sab = state.sabotage;
+  if (sab.active) {
+    EFFECTS[sab.active.id]?.end?.(state);
+    for (const id of sab.active.glitchIds ?? []) delete state.glitch[id];
+    sab.perAction[sab.active.id].endTime = state.time;
+    sab.active = null;
+  }
+  state.player.jam = null;
+  state.impostorExposed = true;
+  state.events.push({ type: 'exposed', ally: state.impostorId });
 }
 
 function damagePlayer(state, damage, x, y) {

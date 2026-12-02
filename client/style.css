@@ -214,7 +214,7 @@ canvas[hidden] { display: none; }
 .ally-hp i { display: block; height: 100%; background: #e8c24a; }
 
 .weapon.jammed { border-color: #ff5c5c; color: #ff9b9b; text-decoration: line-through; }
-.repair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: 0 1.2rem 0.4rem; padding: 0.4rem 0.8rem; border: 1px solid #ff5c5c; color: #ffb1b1; font-size: 0.85rem; }
+.repair { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; background: rgba(13, 17, 19, 0.88); display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; padding: 0.4rem 0.8rem; border: 1px solid #ff5c5c; color: #ffb1b1; font-size: 0.85rem; }
 .repair[hidden] { display: none; }
 .way { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.5rem; border: 1px solid #3b4a4f; color: #cfe3e0; }
 .way.active { border-color: #e0a64a; background: rgba(224, 166, 74, 0.15); }
@@ -226,3 +226,4 @@ canvas[hidden] { display: none; }
 .repair-bar .marker { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #f1f1ea; }
 .repair-bar .marker.ok { background: #7ad07a; }
 .repair-bar.locked { opacity: 0.5; }
+#key-shift-label { color: var(--muted); }

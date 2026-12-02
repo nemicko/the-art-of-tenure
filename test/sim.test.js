@@ -766,3 +766,124 @@ test('a jam and an exit lock never run at the same time', () => {
   assert.equal(both, 0);
   assert.ok(s.sabotage.started >= 3);
 });
+
+// --- T08: accusing -----------------------------------------------------------------------
+
+/** A quiet round with the player and one Ally on a free row, ready to shoot: Shift is unlocked. */
+function accuseScene({ target = 'genuine', unlocked = true, seed = 'accuse' } = {}) {
+  const s = quiet({ seed, roomNumber: 3 });
+  const free = (c) => '.A'.includes(c);
+  let found = null;
+  s.room.tiles.forEach((row, y) => {
+    for (let x = 1; x + 9 < row.length && !found; x++) if ([...row.slice(x, x + 9)].every(free)) found = { x, y };
+  });
+  assert.ok(found, 'a free row in the room');
+  const y = found.y + 0.5;
+  s.player.x = found.x + 1.5; s.player.y = y;
+  const imp = s.allies.find((a) => a.id === s.impostorId);
+  const genuine = s.allies.find((a) => a.id !== s.impostorId);
+  const victim = target === 'impostor' ? imp : genuine;
+  const park = found.y < 8 ? 16.5 : 1.5; // park the Allies far from the line of fire
+  s.allies.forEach((a, i) => { a.x = 1.5 + i; a.y = park; });
+  victim.x = found.x + 4.5; victim.y = y;
+  if (unlocked) s.sabotage.started = 1;
+  s.sabotage.nextFalseTell = 1e9;
+  for (const id of Object.keys(SABOTAGE)) s.sabotage.perAction[id] = { count: 99, endTime: 0 }; // no new sabotage meanwhile
+  return { s, victim, aim: { aimX: victim.x, aimY: victim.y } };
+}
+const shoot = (s, aim, accuse, ticks = 20) => run(s, hold({ ...aim, fire: true, accuse }), ticks);
+
+test('Shift does nothing before the first tell: shots pass through the Ally', () => {
+  const { s, victim, aim } = accuseScene({ unlocked: false });
+  shoot(s, aim, true);
+  assert.equal(victim.hp, TUNING.allyMaxHealth);
+});
+
+test('without Shift shots pass through Allies even after the first tell', () => {
+  const { s, victim, aim } = accuseScene();
+  shoot(s, aim, false);
+  assert.equal(victim.hp, TUNING.allyMaxHealth);
+});
+
+test('with Shift a Hit damages the Ally by the weapon damage, with no other consequence', () => {
+  const { s, victim, aim } = accuseScene();
+  const hp = s.player.hp;
+  shoot(s, aim, true, 12); // one shot of the red pen arrives
+  assert.equal(victim.hp, TUNING.allyMaxHealth - WEAPONS['red-pen'].damage);
+  assert.equal(s.player.hp, hp);
+  assert.equal(s.penaltySeconds, 0);
+  assert.equal(s.allies.length, 3);
+});
+
+test('destroying a genuine Ally removes it, costs 40 health and adds 60 seconds', () => {
+  const { s, victim, aim } = accuseScene();
+  const id = victim.id;
+  const hp = s.player.hp;
+  shoot(s, aim, true, 60 * 3);
+  assert.ok(!s.allies.some((a) => a.id === id));
+  assert.equal(s.player.hp, hp - TUNING.wrongAccusationDamage);
+  assert.equal(s.penaltySeconds, TUNING.wrongAccusationSeconds);
+  assert.equal(s.genuineAlliesDestroyed, 1);
+  assert.equal(s.impostorExposed, false);
+  assert.ok(s.allies.some((a) => a.id === s.impostorId));
+});
+
+test('destroying the Impostor ends its sabotages and is announced, without a penalty', () => {
+  const { s, victim, aim } = accuseScene({ target: 'impostor' });
+  s.player.jam = { way: 'wait', wait: { left: 5 }, minigame: { t: 0, dir: 1, hits: 0, lock: 0 }, mash: { progress: 0 } };
+  s.sabotage.active = { id: 'weapon-jam', phase: 'effect', left: 0, glitchIds: [] };
+  s.sabotage.perAction['weapon-jam'] = { count: 1, endTime: -Infinity };
+  s.events.length = 0;
+  run(s, { [PLAYER_ID]: () => ({ ...aim, accuse: true }) }, 1);
+  s.player.jam = s.player.jam; // the jam blocks the weapon: repair it first
+  s.player.jam = null;
+  shoot(s, aim, true, 60 * 3);
+  assert.equal(s.impostorExposed, true);
+  assert.equal(s.penaltySeconds, 0);
+  assert.equal(s.genuineAlliesDestroyed, 0);
+  assert.ok(s.events.some((e) => e.type === 'exposed'));
+  assert.equal(s.sabotage.active, null);
+  assert.equal(s.player.jam, null);
+  assert.equal(s.exitLocked, false);
+});
+
+test('after the Impostor is destroyed there is no sabotage and no tell any more', () => {
+  const { s, aim } = accuseScene({ target: 'impostor' });
+  shoot(s, aim, true, 60 * 3);
+  assert.equal(s.impostorExposed, true);
+  for (const id of Object.keys(SABOTAGE)) s.sabotage.perAction[id] = { count: 0, endTime: -Infinity };
+  s.sabotage.nextFalseTell = 0;
+  const started = s.sabotage.started;
+  run(s, {}, 60 * 120);
+  assert.equal(s.sabotage.started, started);
+});
+
+test('a damaging Hit on the Impostor during the tell cancels the sabotage, which still counts as started', () => {
+  const { s, victim, aim } = accuseScene({ target: 'impostor' });
+  s.sabotage.perAction['back-shot'] = { count: 0, endTime: -Infinity };
+  s.sabotage.active = null;
+  s.time = 100; // past the first sabotage second
+  step(s, {});
+  assert.equal(s.sabotage.active?.id, 'back-shot');
+  assert.equal(s.sabotage.active.phase, 'tell');
+  const started = s.sabotage.started;
+  const hp = s.player.hp;
+  shoot(s, aim, true, 12);
+  assert.equal(s.sabotage.active, null, 'the sabotage is cancelled');
+  assert.ok(victim.hp < TUNING.allyMaxHealth, 'the Hit did damage but did not destroy it');
+  assert.equal(s.sabotage.started, started);
+  run(s, {}, 60 * 3);
+  assert.equal(s.player.hp, hp, 'the cancelled back shot never happened');
+});
+
+test('a wrong accusation can end the round: health or time', () => {
+  const a = accuseScene();
+  a.s.player.hp = 10;
+  shoot(a.s, a.aim, true, 60 * 3);
+  assert.deepEqual(a.s.outcome, { result: 'loss', reason: 'health' });
+  const b = accuseScene({ seed: 'late-accuse' });
+  b.s.time = TUNING.timeLimitSeconds - 30;
+  b.s.tick = Math.round(b.s.time * 60);
+  shoot(b.s, b.aim, true, 60 * 3);
+  assert.deepEqual(b.s.outcome, { result: 'loss', reason: 'timeLimit' });
+});

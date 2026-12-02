@@ -309,7 +309,7 @@ export class RoundRenderer {
     }
     this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
-    this.flatCrosshair(state);
+    this.flatCrosshair(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;
       ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
@@ -365,10 +365,18 @@ export class RoundRenderer {
     this.ctx.fillRect(Math.round(x + ((ax - x) / len) * T * 0.5) - px / 2, Math.round(y + ((ay - y) / len) * T * 0.5) - px / 2, px, px);
   }
 
-  flatCrosshair(state) {
+  flatCrosshair(state, fx = {}) {
     const { ctx } = this;
     const [x, y] = this.pt(state.player.aimX, state.player.aimY);
-    ctx.strokeStyle = '#d9f4ff';
+    if (fx.accuse) {
+      // Accusing: shots may hit Allies now, so the crosshair gets an amber ring.
+      ctx.strokeStyle = '#e0a64a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = fx.accuse ? '#ffe08a' : '#d9f4ff';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(x - 10, y);
