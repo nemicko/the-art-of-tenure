@@ -5,7 +5,7 @@
 
 import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
-import { DT, PLAYER_ID, createRound, step } from '/shared/sim.js';
+import { DT, PLAYER_ID, createRound, roundTime, step, timeLeft } from '/shared/sim.js';
 import { randomSeed } from '/shared/rng.js';
 import { ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
 import { assets } from './assets.js';
@@ -26,6 +26,11 @@ function storedView() {
   } catch {
     return null;
   }
+}
+
+function formatTime(seconds) {
+  const total = Math.ceil(seconds);
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
 /** Short synthetic sounds; all of them stay silent while sound is off (SOUND-TOGGLE). */
@@ -267,8 +272,7 @@ export class RoundGame {
         if (ev.room > 1 || this.state.tick > 0) this.say(`Raum ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – der Eingang schließt sich`);
       }
     }
-    if (this.state.phase === 'lost') this.showOutcome(false);
-    else if ((this.state.phase === 'cleared' || this.state.phase === 'won') && $('round-overlay').hidden) this.showOutcome(true);
+    if (this.state.outcome && $('round-overlay').hidden) this.showOutcome();
   }
 
   say(text) {
@@ -276,13 +280,18 @@ export class RoundGame {
     $('round-status').textContent = text;
   }
 
-  showOutcome(won) {
+  showOutcome() {
+    const o = this.state.outcome;
+    const REASONS = {
+      roomCleared: 'Alle Gegner im Raum sind besiegt.',
+      serverRoomReached: 'Der Server-Raum ist erreicht (der Server selbst folgt).',
+      serverDestroyed: 'Der Server ist zerstört.',
+      health: 'Deine Gesundheit ist auf 0 gesunken.',
+      timeLimit: 'Der Berufungsausschuss hat entschieden: Die Zeit ist abgelaufen.',
+    };
     $('round-overlay').hidden = false;
-    const finalRoom = this.state.roomNumber === FINAL_ROOM;
-    $('round-outcome').textContent = won ? (finalRoom ? 'Server-Raum erreicht' : 'Raum gesäubert') : 'Die Fakultät ist erledigt';
-    $('round-detail').textContent = won
-      ? `Zeit ${this.state.time.toFixed(1)} s · Gesundheit ${this.state.player.hp}`
-      : `Die Gesundheit ist bei 0. Zeit ${this.state.time.toFixed(1)} s`;
+    $('round-outcome').textContent = o.result === 'win' ? 'Geschafft' : 'Die Fakultät ist erledigt';
+    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} Rundenzeit ${formatTime(roundTime(this.state))} · geräumte Räume ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
     $('round-restart').focus();
   }
 
@@ -301,7 +310,8 @@ export class RoundGame {
       el.classList.toggle('empty', !w);
     });
     $('hud-enemies').textContent = `Raum ${s.roomNumber}/${FINAL_ROOM} · Gegner: ${s.enemies.length}`;
-    $('hud-time').textContent = `${s.time.toFixed(1)} s`;
+    $('hud-time').textContent = `Berufungsausschuss in ${formatTime(timeLeft(s))}`;
+    $('hud-time').classList.toggle('late', timeLeft(s) < 60);
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);
   }

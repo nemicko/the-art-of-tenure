@@ -55,6 +55,8 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     cleared: false,
     roomsCleared: 0,
     phase: 'playing', // playing | cleared (single room) | won | lost
+    outcome: null, // { result: 'win' | 'loss', reason } once the round has ended
+    penaltySeconds: 0, // added to the round time by wrong accusations (T08)
     player: {
       id: PLAYER_ID,
       x: 0,
@@ -210,6 +212,7 @@ export function step(state, controllers = {}) {
   state.roomTick += 1;
   state.tick += 1;
   state.time = state.tick * DT;
+  if (!state.outcome && roundTime(state) >= TUNING.timeLimitSeconds) finish(state, 'loss', 'timeLimit');
   return state;
 }
 
@@ -345,9 +348,22 @@ function hitEnemy(state, enemy, shot) {
 
 function damagePlayer(state, damage, x, y) {
   const p = state.player;
-  if (state.phase === 'lost') return;
+  if (state.outcome) return;
   p.hp = Math.max(0, p.hp - damage);
   state.events.push({ type: 'player-hit', damage, hp: p.hp, x, y });
+}
+
+/** Round time is the play time plus the penalties (ROUND-TIME). */
+export const roundTime = (state) => state.time + state.penaltySeconds;
+/** Seconds left until the decision of the tenure committee. */
+export const timeLeft = (state) => Math.max(0, TUNING.timeLimitSeconds - roundTime(state));
+
+/** Ends the round once; a win decided earlier in the same step is never turned into a loss (ROUND-OUTCOME). */
+function finish(state, result, reason) {
+  if (state.outcome) return;
+  state.outcome = { result, reason };
+  state.phase = result === 'win' ? (state.singleRoom ? 'cleared' : 'won') : 'lost';
+  state.events.push({ type: result === 'win' ? 'won' : 'lost', reason });
 }
 
 /** Removes the defeated, opens the exit of a cleared room and ends the round on a loss. */
@@ -361,14 +377,12 @@ function settle(state) {
     state.cleared = true;
     state.exitOpen = true;
     state.roomsCleared += 1;
-    if (state.singleRoom) state.phase = 'cleared';
+    if (state.singleRoom) finish(state, 'win', 'roomCleared');
     p.hp = Math.min(TUNING.playerMaxHealth, p.hp + TUNING.roomClearHeal);
     state.events.push({ type: 'cleared', heal: TUNING.roomClearHeal, room: state.roomNumber });
   }
-  if (p.hp <= 0 && state.phase !== 'lost') {
-    state.phase = 'lost';
-    state.events.push({ type: 'lost' });
-  }
+  if (state.outcome) return;
+  if (p.hp <= 0) finish(state, 'loss', 'health');
 }
 
 /** The group goes through the open exit into the next room (ROOM-MAPS). */
@@ -380,10 +394,7 @@ function passExit(state) {
   state.events.push({ type: 'room-left', room: state.roomNumber });
   enterRoom(state, next);
   // TODO(T09): the Server and its destruction decide the final room; until then reaching it ends the round.
-  if (next === FINAL_ROOM) {
-    state.phase = 'won';
-    state.events.push({ type: 'won', room: next });
-  }
+  if (next === FINAL_ROOM) finish(state, 'win', 'serverRoomReached');
 }
 
 /** Runs the round for `ticks` steps with the given controllers; returns the state. */

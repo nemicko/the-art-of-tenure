@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { botPlayer, idleController, scriptedController } from '../shared/controllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
-import { DT, PLAYER_ID, createRound, observe, run, snapshot, step } from '../shared/sim.js';
+import { DT, PLAYER_ID, createRound, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
 import { TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
@@ -321,4 +321,76 @@ test('the slide-bot chases like a grunt', () => {
   const d0 = Math.hypot(bot.x - s.player.x, bot.y - s.player.y);
   run(s, enemyControllers(s), 120);
   assert.ok(Math.hypot(bot.x - s.player.x, bot.y - s.player.y) < d0);
+});
+
+// --- T03: the end of a round ---------------------------------------------------
+
+test('the round time is the play time plus the penalties, and the time left counts down', () => {
+  const s = createRound({ roomsData, seed: 'time' });
+  assert.equal(timeLeft(s), TUNING.timeLimitSeconds);
+  run(s, {}, 60);
+  assert.ok(Math.abs(roundTime(s) - 1) < 1e-9);
+  s.penaltySeconds = 60;
+  assert.ok(Math.abs(timeLeft(s) - (TUNING.timeLimitSeconds - 61)) < 1e-6);
+});
+
+test('the round is lost when the time limit is reached, and the reason says so', () => {
+  const s = createRound({ roomsData, seed: 'late' });
+  s.enemies = [];
+  s.tick = TUNING.timeLimitSeconds * 60 - 1;
+  s.time = s.tick * DT;
+  step(s, {});
+  assert.equal(s.phase, 'lost');
+  assert.deepEqual(s.outcome, { result: 'loss', reason: 'timeLimit' });
+  const after = s.tick;
+  step(s, {});
+  assert.equal(s.tick, after, 'nothing runs after the end');
+});
+
+test('a penalty can bring the end forward', () => {
+  const s = createRound({ roomsData, seed: 'penalty' });
+  s.penaltySeconds = TUNING.timeLimitSeconds;
+  step(s, {});
+  assert.deepEqual(s.outcome, { result: 'loss', reason: 'timeLimit' });
+});
+
+test('health zero is a loss with the reason health, and the first end stays', () => {
+  const s = fighting(demo({ enemies: ['grunt'] }));
+  s.player.hp = 3;
+  const g = s.enemies[0];
+  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  step(s, { [g.id]: () => ({ fire: true }) });
+  assert.deepEqual(s.outcome, { result: 'loss', reason: 'health' });
+  s.time = 1e6; // a later time limit does not change a decided round
+  step(s, {});
+  assert.equal(s.outcome.reason, 'health');
+});
+
+test('a win is not turned into a loss in the same step', () => {
+  const s = demo({ enemies: [] });
+  s.penaltySeconds = TUNING.timeLimitSeconds + 5;
+  step(s, {});
+  assert.equal(s.outcome.result, 'win', 'the room was cleared in the same step, so the round is won');
+});
+
+test('clearing the room of the demo wins with the reason roomCleared', () => {
+  const s = demo({ enemies: ['grunt'] });
+  s.enemies[0].hp = 0;
+  step(s, {});
+  assert.deepEqual(s.outcome, { result: 'win', reason: 'roomCleared' });
+});
+
+test('reaching the server room ends a whole round for now (until T09)', () => {
+  const s = createRound({ roomsData, seed: 'final' });
+  s.roomNumber = 4;
+  s.enemies = [];
+  s.exitOpen = true;
+  s.cleared = true;
+  const exit = s.room;
+  // jump the player onto an exit tile of this room
+  exit.tiles.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && !s.__ex && (s.__ex = { x: x + 0.5, y: y + 0.5 })));
+  s.player.x = s.__ex.x; s.player.y = s.__ex.y;
+  step(s, {});
+  assert.equal(s.roomNumber, 5);
+  assert.deepEqual(s.outcome, { result: 'win', reason: 'serverRoomReached' });
 });
