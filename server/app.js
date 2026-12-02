@@ -8,7 +8,8 @@ import { LEVEL_FORMATS, contentTypeFor, serializeLevel } from '../shared/levelFo
 import { normalizePlayerName, validatePlayerName } from '../shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '../shared/rng.js';
 import { checkResult, sameResult } from '../shared/resultRules.js';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { hashKey, keyMatches } from './auth.js';
 
 const clientDir = fileURLToPath(new URL('../client', import.meta.url));
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
@@ -23,7 +24,7 @@ export function createApp({ db, version = 'dev', testMode = false }) {
   });
 
   // What the browser may offer: test mode is switched on only by the environment of the server (TEST-MODE).
-  app.get('/api/config', (_req, res) => res.json({ testMode }));
+  app.get('/api/config', (_req, res) => res.json({ testMode, online: true }));
 
   // --- Players (name input) ------------------------------------------------
 
@@ -43,12 +44,6 @@ export function createApp({ db, version = 'dev', testMode = false }) {
 
   // --- Aliases and Results (tenure.results) ---------------------------------
 
-  const hashKey = (key) => createHash('sha256').update(String(key)).digest('hex');
-  const keyMatches = (key, hash) => {
-    const a = Buffer.from(hashKey(key));
-    const b = Buffer.from(hash);
-    return a.length === b.length && timingSafeEqual(a, b);
-  };
   const publicResult = ({ id, ...rest }) => rest; // the leaderboard shows every field except the id
 
   // RegisterAlias: the browser receives the secret key once; the hash is never returned.

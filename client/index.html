@@ -36,6 +36,7 @@
           <button id="change-name" type="button" class="link">Namen ändern</button>
           <button id="start-round" type="button">Hörsaal-Demo</button>
           <button id="start-run" type="button">Runde spielen (Raum 1–5)</button>
+          <button id="start-online" type="button">Online spielen</button>
           <form id="seed-form" class="seed-form">
             <label for="seed">Seed</label>
             <input id="seed" name="seed" type="text" maxlength="64" placeholder="leer = zufällig" />
@@ -105,6 +106,7 @@
             <span id="repair-mash" class="way"><b>3</b> Tastenspam (Leertaste) <i class="meter"><i id="repair-mash-fill"></i></i></span>
             <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
           </div>
+          <div id="online-panel" class="onlinepanel" hidden></div>
           <aside id="test-panel" class="testpanel" hidden>
             <strong>TESTMODUS</strong> <span>Ergebnisse werden nicht gespeichert</span>
             <label>Seed <input id="test-seed" type="text" maxlength="64" placeholder="leer = zufällig" /></label>
@@ -143,6 +145,34 @@
           <span class="key">R</span> Neustart
           <span id="round-status" class="status"></span>
         </footer>
+      </section>
+
+      <!-- Screen 4: lobby of an online round -->
+      <section id="lobby-screen" class="screen" hidden>
+        <header class="toolbar">
+          <strong>Online-Runde</strong>
+          <button id="lobby-back" type="button" class="link">Zurück</button>
+        </header>
+        <div class="panel lobby">
+          <div id="lobby-entry">
+            <p>Starte eine Runde und gib den Code weiter, oder tritt mit einem Code bei.</p>
+            <p>
+              <input id="lobby-seed" type="text" maxlength="64" placeholder="Seed (leer = zufällig)" />
+              <button id="lobby-create" type="button">Neue Runde erstellen</button>
+            </p>
+            <p>
+              <input id="lobby-code" type="text" maxlength="4" placeholder="Code" />
+              <button id="lobby-join" type="button">Beitreten</button>
+            </p>
+          </div>
+          <div id="lobby-room" hidden>
+            <p>Code: <strong id="lobby-code-show"></strong></p>
+            <ul id="lobby-members"></ul>
+            <p id="lobby-claims"></p>
+            <p><button id="lobby-release" type="button" hidden>Rolle abgeben</button> <button id="lobby-start-round" type="button" hidden>Runde starten</button></p>
+          </div>
+          <p id="lobby-error" class="error" role="alert"></p>
+        </div>
       </section>
     </main>
     <footer id="app-version" class="app-version"></footer>

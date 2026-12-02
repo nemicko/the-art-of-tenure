@@ -88,7 +88,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     genuineAlliesDestroyed: 0, // wrong accusations
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
     glitch: {}, // Ally id -> seconds left of a glitch; a tell and a false tell look the same
-    sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds },
+    sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds, manual: false }, // manual: a human Controller picks the moment (REMOTE-CONTROLLER)
     allies: ALLY_IDS.map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
     server: null, // the Server of the final room (SERVER-LAST)
     enemies: [],
@@ -665,6 +665,17 @@ export function startSabotage(state, id) {
   return null;
 }
 
+/**
+ * A human Controller of the Impostor starts a sabotage within the pace rules (REMOTE-CONTROLLER).
+ * Returns null, or the reason it did not start. Unlike startSabotage this keeps every pace rule.
+ */
+export function requestSabotage(state, id) {
+  if (!state.allies.some((a) => a.id === state.impostorId)) return 'no-impostor';
+  if (!eligibleSabotages(state).includes(id)) return 'not-allowed-now';
+  startTell(state, id);
+  return null;
+}
+
 function startTell(state, id) {
   const def = SABOTAGE[id];
   const sab = state.sabotage;
@@ -732,7 +743,7 @@ function impostorStep(state) {
     return;
   }
 
-  const options = eligibleSabotages(state);
+  const options = sab.manual ? [] : eligibleSabotages(state); // a human Impostor starts its sabotages itself
   if (options.length) {
     startTell(state, state.rng.pick(options));
     return;
@@ -743,6 +754,14 @@ function impostorStep(state) {
     const others = genuineAllies(state);
     if (others.length) glitch(state, others[state.rng.int(0, others.length - 1)], TUNING.falseTellSeconds);
   }
+}
+
+/** The red aim line of a back shot during its tell, or null (a part of the tell, so every player may see it). */
+export function tellLine(state) {
+  const act = state.sabotage?.active;
+  if (!act || act.id !== 'back-shot' || act.phase !== 'tell') return null;
+  const imp = state.allies.find((a) => a.id === state.impostorId);
+  return imp ? { from: { x: imp.x, y: imp.y }, to: { x: state.player.x, y: state.player.y } } : null;
 }
 
 /** Round time is the play time plus the penalties (ROUND-TIME). */
