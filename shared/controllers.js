@@ -37,3 +37,6 @@ export function botPlayer({ keep = 4 } = {}) {
     return { moveX: d.x * move, moveY: d.y * move, aimX: target.x, aimY: target.y, fire: true };
   };
 }
+
+/** Enemy and Ally controllers of a round, by actor id; the player's controller is added by the caller. */
+export { allyControllers } from './allyControllers.js';

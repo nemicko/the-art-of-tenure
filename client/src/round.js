@@ -3,6 +3,7 @@
 // either view draws the same state (tenure.gameplay MOVE-AIM-FIRE,
 // WEAPON-CHOICE, HUD, VIEW-SWITCH).
 
+import { allyControllers } from '/shared/allyControllers.js';
 import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
 import { DT, PLAYER_ID, createRound, roundTime, step, timeLeft } from '/shared/sim.js';
@@ -239,7 +240,7 @@ export class RoundGame {
       this.acc -= DT;
       steps += 1;
       if (this.state.phase !== 'lost' && this.state.phase !== 'won' && this.state.phase !== 'cleared') {
-        step(this.state, { [PLAYER_ID]: this.humanController, ...enemyControllers(this.state) });
+        step(this.state, { [PLAYER_ID]: this.humanController, ...allyControllers(this.state), ...enemyControllers(this.state) });
         this.consume();
       }
     }
@@ -309,6 +310,9 @@ export class RoundGame {
       el.classList.toggle('active', i === s.player.held && Boolean(w));
       el.classList.toggle('empty', !w);
     });
+    $('hud-allies').innerHTML = s.allies
+      .map((a) => `<span class="ally-hp" title="${a.id}"><i style="width:${(100 * a.hp) / TUNING.allyMaxHealth}%"></i></span>`)
+      .join('');
     $('hud-enemies').textContent = `Raum ${s.roomNumber}/${FINAL_ROOM} · Gegner: ${s.enemies.length}`;
     $('hud-time').textContent = `Berufungsausschuss in ${formatTime(timeLeft(s))}`;
     $('hud-time').classList.toggle('late', timeLeft(s) < 60);

@@ -4,7 +4,7 @@
 
 import { PROJECTIONS } from '/shared/projection.js';
 import { assets } from './assets.js';
-import { ENEMIES } from '/shared/tuning.js';
+import { ENEMIES, TUNING } from '/shared/tuning.js';
 import { ENEMY_RADIUS, PLAYER_RADIUS, heldWeapon } from '/shared/sim.js';
 import { TILE_CHARS } from '/shared/room.js';
 
@@ -38,6 +38,10 @@ const SPRITES = {
   player: {
     rows: ['..hhhh..', '.hhhhhh.', '.hdhhdh.', '..hhhh..', '.oooooo.', 'oooooooo', 'oo.oo.oo', '.bb..bb.'],
     colors: { h: '#f3dcc0', d: '#3a2418', o: '#e8913a', b: '#6b4a2a' },
+  },
+  ally: {
+    rows: ['..hhhh..', '.hhhhhh.', '.hdhhdh.', '..hhhh..', '.yyyyyy.', 'yyyyyyyy', 'yy.yy.yy', '.bb..bb.'],
+    colors: { h: '#f3dcc0', d: '#3a2418', y: '#e8c24a', b: '#6b4a2a' },
   },
   grunt: {
     rows: ['..cccc..', '.cccccc.', 'cwdccdwc', 'cccccccc', 'cttttttc', '.cccccc.', 'cc.cc.cc', 'c..cc..c'],
@@ -180,7 +184,7 @@ export class RoundRenderer {
 
     // Things with a position, drawn from back to front.
     const items = [];
-    const actors = [state.player, ...state.enemies];
+    const actors = [state.player, ...state.allies, ...state.enemies];
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
         const c = room.tiles[ty][tx];
@@ -191,6 +195,7 @@ export class RoundRenderer {
     }
     for (const c of state.chests.filter((x) => !x.taken)) items.push({ depth: this.depth(c.x, c.y), kind: 'chest', c });
     for (const e of state.enemies) items.push({ depth: this.depth(e.x, e.y), kind: 'enemy', e });
+    for (const a of state.allies) items.push({ depth: this.depth(a.x, a.y), kind: 'ally', a });
     items.push({ depth: this.depth(state.player.x, state.player.y), kind: 'player' });
     items.sort((a, b) => a.depth - b.depth);
 
@@ -198,6 +203,7 @@ export class RoundRenderer {
       if (it.kind === 'block') this.block(it, actors);
       else if (it.kind === 'chest') this.chest(it.c);
       else if (it.kind === 'enemy') this.enemy(it.e, fx);
+      else if (it.kind === 'ally') this.allyIso(it.a);
       else this.player(state.player, fx);
     }
 
@@ -290,11 +296,15 @@ export class RoundRenderer {
     }
 
     for (const c of state.chests.filter((x) => !x.taken)) this.chest(c);
-    const order = [...state.enemies, state.player].sort((a, b) => a.y - b.y);
+    const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
     for (const a of order) this.flatActor(a, fx);
     for (const e of state.enemies) {
       const [x, y] = this.pt(e.x, e.y);
       this.healthBar(x, y - T * 0.62, ENEMIES[e.type].health, e.hp, C.hpEnemy, T * 0.8);
+    }
+    for (const a of state.allies) {
+      const [x, y] = this.pt(a.x, a.y);
+      this.healthBar(x, y - T * 0.62, TUNING.allyMaxHealth, a.hp, '#e8c24a', T * 0.7);
     }
     for (const s of state.shots) this.shot(s);
     this.flatCrosshair(state);
@@ -314,7 +324,7 @@ export class RoundRenderer {
     const { ctx } = this;
     const T = 32 * this.zoom;
     const isPlayer = a.id === 'player';
-    const kind = isPlayer ? 'player' : a.type;
+    const kind = isPlayer ? 'player' : (a.type ?? 'ally');
     const [x, y] = this.pt(a.x, a.y);
     // A pale ring under the figure (Style ServerRoom: marker).
     ctx.strokeStyle = isPlayer ? F.ring : F.ringEnemy;
@@ -322,7 +332,7 @@ export class RoundRenderer {
     ctx.beginPath();
     ctx.ellipse(x, y + T * 0.2, T * (kind === 'slide-bot' ? 0.6 : 0.46), T * 0.26, 0, 0, Math.PI * 2);
     ctx.stroke();
-    const textured = assets.draw(ctx, isPlayer ? 'player' : kind, 'flat', x, y, this.zoom, performance.now() / 1000);
+    const textured = assets.draw(ctx, kind, 'flat', x, y, this.zoom, performance.now() / 1000);
     if (textured) return this.flatMuzzle(a, x, y, 2);
     const sprite = SPRITES[kind];
     const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
@@ -427,6 +437,21 @@ export class RoundRenderer {
     this.healthBar(x, y - r - 8, ENEMIES[e.type].health, e.hp, C.hpEnemy, r * 2);
   }
 
+  allyIso(a) {
+    const { ctx } = this;
+    const [x, y] = this.pt(a.x, a.y, 8);
+    const r = this.radiusPx(0.35);
+    this.shadow(a.x, a.y, r);
+    ctx.fillStyle = '#e8c24a';
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fff0c8';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    this.healthBar(x, y - r - 8, TUNING.allyMaxHealth, a.hp, '#e8c24a', r * 2);
+  }
+
   player(p, fx) {
     const { ctx } = this;
     const [x, y] = this.pt(p.x, p.y, this.view === 'iso' ? 8 : 0);
@@ -454,7 +479,7 @@ export class RoundRenderer {
   outline(a) {
     const { ctx } = this;
     const [x, y] = this.pt(a.x, a.y, 8);
-    ctx.strokeStyle = a.id === 'player' ? C.playerEdge : '#9fe8f2';
+    ctx.strokeStyle = a.id === 'player' ? C.playerEdge : a.type ? '#9fe8f2' : '#f3dcc0';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(x, y, this.radiusPx(a.id === 'player' ? PLAYER_RADIUS : ENEMY_RADIUS), 0, Math.PI * 2);

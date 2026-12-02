@@ -17,6 +17,9 @@ import { ENEMIES, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS } from './tuning.js';
 export const DT = 1 / 60;
 export const PLAYER_RADIUS = 0.35;
 export const ENEMY_RADIUS = 0.4;
+export const ALLY_RADIUS = 0.35;
+export const ALLY_RANGE = 9; // tiles an ally shot flies
+export const ALLY_IDS = Object.freeze(['a1', 'a2', 'a3']);
 export const SHOT_SPEED = 20; // tiles per second, player shots
 export const ENEMY_SHOT_SPEED = 9;
 export const ENEMY_SHOT_RANGE = 14;
@@ -69,6 +72,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       cooldown: 0,
     },
     chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    allies: ALLY_IDS.map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
     enemies: [],
     chests: [],
     shots: [],
@@ -116,6 +120,11 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
     taken: false,
   }));
   Object.assign(state.player, { x: start.x, y: start.y, aimX: start.x + 1, aimY: start.y });
+  // The group arrives together: every Ally still alive stands at an ally start of the room.
+  state.allies.forEach((a, i) => {
+    const cell = room.allyStarts[i % Math.max(1, room.allyStarts.length)] ?? startCell;
+    Object.assign(a, { ...tileCenter(cell), aimX: start.x, aimY: start.y });
+  });
   state.events.push({ type: 'room-entered', room: number, variant: chosen, mirror: flip });
 }
 
@@ -160,6 +169,7 @@ export function observe(state) {
     exitOpen: state.exitOpen,
     room: { number: state.room.number, width: state.room.width, height: state.room.height, tiles: state.room.tiles },
     player: { ...state.player, weapons: [...state.player.weapons] },
+    allies: state.allies.map((a) => ({ ...a })),
     enemies: state.enemies.map((e) => ({ ...e })),
     chests: state.chests.map((c) => ({ ...c })),
     shots: state.shots.map((s) => ({ ...s })),
@@ -198,11 +208,12 @@ export function step(state, controllers = {}) {
   if (state.phase === 'lost' || state.phase === 'won') return state;
   const view = observe(state);
   const inputs = {};
-  for (const id of [PLAYER_ID, ...state.enemies.map((e) => e.id)]) {
+  for (const id of [PLAYER_ID, ...state.allies.map((a) => a.id), ...state.enemies.map((e) => e.id)]) {
     inputs[id] = clean(controllers[id]?.(view, id));
   }
 
   actPlayer(state, inputs[PLAYER_ID]);
+  for (const ally of state.allies) actAlly(state, ally, inputs[ally.id]);
   // Nobody fights until the player is in and the entrance has closed (LEVEL-CURVE).
   if (state.roomTick >= ENTER_GRACE_TICKS) for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
   moveShots(state);
@@ -248,6 +259,24 @@ function actPlayer(state, input) {
       addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles);
     }
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
+  }
+}
+
+/** An Ally acts through its controller like every actor: it moves, aims and shoots (ALLIES). */
+function actAlly(state, ally, input) {
+  if (input.aimX !== null) {
+    ally.aimX = input.aimX;
+    ally.aimY = input.aimY;
+  }
+  const len = Math.hypot(input.moveX, input.moveY);
+  if (len > 0) {
+    const speed = TUNING.moveSpeedTilesPerSec * DT;
+    moveCircle(state.room, ally, (input.moveX / len) * speed, (input.moveY / len) * speed, ALLY_RADIUS, state.exitOpen);
+  }
+  ally.cooldown = Math.max(0, ally.cooldown - DT);
+  if (input.fire && ally.cooldown <= 0) {
+    ally.cooldown = 1 / TUNING.allyShotsPerSecond;
+    addShot(state, ally.id, ally.x, ally.y, Math.atan2(ally.aimY - ally.y, ally.aimX - ally.x), SHOT_SPEED, TUNING.allyDamage, ALLY_RANGE);
   }
 }
 
@@ -324,7 +353,7 @@ function moveShots(state) {
       if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen)) {
         state.events.push({ type: 'wall', x: shot.x, y: shot.y });
         ended = true;
-      } else if (shot.owner === PLAYER_ID) {
+      } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
         const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
         if (target) {
           hitEnemy(state, target, shot);

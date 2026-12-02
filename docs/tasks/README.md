@@ -12,7 +12,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T02](T02.md) | A Grundlage | Mehrere Räume: Ausgang → nächster Raum, Heilung, Raumname | T01 (nicht zwingend) | **fertig** |
 | [T14](T14.md) | A Grundlage | Gegner-KI von Quality Control einbauen | T02 | **fertig** |
 | [T03](T03.md) | A Grundlage | Runde als Ganzes: Zeitlimit, Sieg, Niederlage, Ergebnis-Bildschirm | T02 | **fertig** |
-| [T04](T04.md) | B Kollegen und Imposter | Kollegen: drei Allies folgen und schießen | T02 | offen |
+| [T04](T04.md) | B Kollegen und Imposter | Kollegen: drei Allies folgen und schießen | T02 | **fertig** |
 | [T05](T05.md) | B Kollegen und Imposter | Imposter und Tells: ein versteckter Ally, Glitch, falsche Tells | T04 | offen |
 | [T06](T06.md) | B Kollegen und Imposter | Sabotage 1: weapon-jam mit Reparatur (Minigame, Warten, Tastenspam) | T05 | offen |
 | [T07](T07.md) | B Kollegen und Imposter | Sabotage 2: exit-lock und back-shot | T06 | offen |

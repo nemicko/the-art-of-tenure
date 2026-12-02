@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { botPlayer, idleController, scriptedController } from '../shared/controllers.js';
+import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
 import { DT, PLAYER_ID, createRound, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
@@ -393,4 +394,73 @@ test('reaching the server room ends a whole round for now (until T09)', () => {
   step(s, {});
   assert.equal(s.roomNumber, 5);
   assert.deepEqual(s.outcome, { result: 'win', reason: 'serverRoomReached' });
+});
+
+// --- T04: the Allies -------------------------------------------------------------
+
+test('three Allies start at the ally starts of the room with the stated health', () => {
+  const s = createRound({ roomsData, seed: 'allies' });
+  assert.equal(s.allies.length, 3);
+  for (const a of s.allies) {
+    assert.equal(a.hp, TUNING.allyMaxHealth);
+    assert.equal(s.room.tiles[Math.floor(a.y)][Math.floor(a.x)], 'A');
+  }
+});
+
+test('the Allies follow the player', () => {
+  const s = createRound({ roomsData, seed: 'follow', enemies: [] });
+  s.enemies = [];
+  s.cleared = true; s.exitOpen = false; // keep the room as it is
+  for (let i = 0; i < 60 * 5; i++) step(s, { [PLAYER_ID]: () => ({ moveX: i < 150 ? 1 : 0 }), ...allyControllers(s) });
+  for (const a of s.allies) assert.ok(Math.hypot(a.x - s.player.x, a.y - s.player.y) < 4.6, `${a.id} is ${Math.hypot(a.x - s.player.x, a.y - s.player.y).toFixed(1)} tiles away`);
+});
+
+test('an Ally shoots the nearest enemy in sight with the stated damage and rate', () => {
+  const s = createRound({ roomsData, seed: 'shoot', roomNumber: 2, variant: 'a', enemies: ['slide-bot'], singleRoom: true });
+  const bot = s.enemies[0];
+  const a1 = s.allies[0];
+  a1.x = 3.5; a1.y = 8.5;
+  for (const other of s.allies.slice(1)) { other.x = 1.5; other.y = 12.5; }
+  bot.x = 9.5; bot.y = 8.5; // the middle aisle, no cover in between
+  s.player.x = 1.5; s.player.y = 7.5;
+  const hp = bot.hp;
+  let hits = 0;
+  for (let i = 0; i < 120; i++) {
+    step(s, allyControllers(s));
+    hits += s.events.splice(0).filter((e) => e.type === 'hit' && e.damage === TUNING.allyDamage).length;
+  }
+  // Up to three Allies see the enemy; each fires at most twice per second (plus the shot at the start).
+  assert.ok(hits >= 3 && hits <= 3 * (2 * 2 + 1), `${hits} hits in 2 seconds`);
+  assert.equal(bot.hp, hp - hits * TUNING.allyDamage);
+});
+
+test('Ally shots never hurt the player and player shots pass through Allies', () => {
+  const s = createRound({ roomsData, seed: 'friends', roomNumber: 2, variant: 'a', enemies: [], singleRoom: true });
+  s.player.x = 3.5; s.player.y = 8.5;
+  s.allies[0].x = 5.5; s.allies[0].y = 8.5;
+  const hp = s.allies[0].hp;
+  s.events.length = 0;
+  run(s, { [PLAYER_ID]: () => ({ aimX: 14, aimY: 8.5, fire: true }) }, 60);
+  assert.equal(s.allies[0].hp, hp, 'a shot of the player passes through an Ally');
+  assert.equal(s.player.hp, TUNING.playerMaxHealth);
+});
+
+test('enemies attack the player and not the Allies', () => {
+  const s = fighting(createRound({ roomsData, seed: 'target', roomNumber: 2, variant: 'a', enemies: ['grunt'], singleRoom: true }));
+  const g = s.enemies[0];
+  s.player.x = 15.5; s.player.y = 8.5;
+  s.allies[0].x = g.x + 0.4; s.allies[0].y = g.y;
+  run(s, { ...enemyControllers(s) }, 90);
+  for (const a of s.allies) assert.equal(a.hp, TUNING.allyMaxHealth);
+});
+
+test('the Allies go on into the next room with their health', () => {
+  const s = createRound({ roomsData, seed: 'carry' });
+  s.allies[1].hp = 25;
+  s.enemies = [];
+  step(s, {});
+  for (let i = 0; i < 1500 && s.roomNumber === 1; i++) step(s, { [PLAYER_ID]: walkToExit });
+  assert.equal(s.roomNumber, 2);
+  assert.equal(s.allies[1].hp, 25);
+  for (const a of s.allies) assert.equal(s.room.tiles[Math.floor(a.y)][Math.floor(a.x)], 'A');
 });
