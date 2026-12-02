@@ -52,4 +52,4 @@ Alle zuf채lligen Entscheidungen kommen aus dem Seed (`shared/rng.js`): Gegnerpl�
 
 - Architect: Vertrag best채tigen oder 채ndern und in `ACTOR-CONTROL` 체bernehmen.
 - Game Design: Testszene festlegen. Bis dahin nutzt `shared/demoScene.js` Raum 2, Variante a, Seed `hoersaal-demo`, Kreide-Schrotflinte in der Kiste und 3 Grunts mit 2 Drones.
-- QA: `shared/controllers.js` enth채lt vorl채ufige Platzhalter f체r Grunt und Drone (`placeholderGrunt`, `placeholderDrone`). QA ersetzt sie durch die echten Controller.
+- QA: Die Controller von QA (`shared/enemyAI.js`) laufen in der Simulation 체ber den Adapter `shared/enemyControllers.js` (QA-Eingabe `{ move, aim, attack }` wird zu `{ moveX, moveY, aimX, aimY, fire }`). Der Folien-Roboter hat noch keinen eigenen Controller und jagt wie ein Grunt.

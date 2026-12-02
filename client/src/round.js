@@ -3,7 +3,7 @@
 // either view draws the same state (tenure.gameplay MOVE-AIM-FIRE,
 // WEAPON-CHOICE, HUD, VIEW-SWITCH).
 
-import { placeholderEnemies } from '/shared/controllers.js';
+import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
 import { DT, PLAYER_ID, createRound, step } from '/shared/sim.js';
 import { randomSeed } from '/shared/rng.js';
@@ -234,7 +234,7 @@ export class RoundGame {
       this.acc -= DT;
       steps += 1;
       if (this.state.phase !== 'lost' && this.state.phase !== 'won' && this.state.phase !== 'cleared') {
-        step(this.state, { [PLAYER_ID]: this.humanController, ...placeholderEnemies(this.state) });
+        step(this.state, { [PLAYER_ID]: this.humanController, ...enemyControllers(this.state) });
         this.consume();
       }
     }

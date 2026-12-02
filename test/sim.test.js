@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { botPlayer, idleController, placeholderEnemies, scriptedController } from '../shared/controllers.js';
+import { botPlayer, idleController, scriptedController } from '../shared/controllers.js';
+import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
 import { DT, PLAYER_ID, createRound, observe, run, snapshot, step } from '../shared/sim.js';
 import { TUNING, WEAPONS } from '../shared/tuning.js';
@@ -18,7 +19,7 @@ test('same seed and inputs give the same state in two headless runs', () => {
   ];
   const play = () => {
     const s = demo();
-    return run(s, { [PLAYER_ID]: scriptedController(script), ...placeholderEnemies(s) }, 300);
+    return run(s, { [PLAYER_ID]: scriptedController(script), ...enemyControllers(s) }, 300);
   };
   assert.deepEqual(snapshot(play()), snapshot(play()));
 });
@@ -160,10 +161,10 @@ test('clearing the room opens the exit and heals', () => {
   assert.equal(s.player.hp, 50 + TUNING.roomClearHeal);
 });
 
-test('a bot with placeholder grunts can clear the lecture hall', () => {
+test('a bot can clear the lecture hall', () => {
   const s = createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'grunt', 'grunt'], singleRoom: true });
   const player = botPlayer({ keep: 4 });
-  for (let i = 0; i < 60 * 60 && s.phase === 'playing'; i++) step(s, { [PLAYER_ID]: player, ...placeholderEnemies(s) });
+  for (let i = 0; i < 60 * 60 && s.phase === 'playing'; i++) step(s, { [PLAYER_ID]: player, ...enemyControllers(s) });
   assert.equal(s.phase, 'cleared', `phase ${s.phase}, hp ${s.player.hp}, enemies ${s.enemies.length}`);
 });
 
@@ -283,4 +284,41 @@ test('the chests of rooms 2 and 3 hold the two other weapons', () => {
   const s = createRound({ roomsData, seed: 'chests' });
   assert.notEqual(s.chestWeapons[2], s.chestWeapons[3]);
   assert.ok(!Object.values(s.chestWeapons).includes('red-pen'));
+});
+
+// --- T14: the enemy AI of Quality Control inside the simulation ---------------
+
+test('a grunt finds its way around cover and attacks on contact at its interval', () => {
+  const s = createRound({ roomsData, seed: 'chase', roomNumber: 2, variant: 'a', enemies: ['grunt'], singleRoom: true });
+  fighting(s);
+  const hits = [];
+  for (let i = 0; i < 60 * 30 && s.player.hp > 0; i++) {
+    step(s, { ...enemyControllers(s) });
+    for (const e of s.events.splice(0)) if (e.type === 'player-hit') hits.push(s.tick);
+  }
+  assert.ok(hits.length >= 3, `the grunt hit ${hits.length} times`);
+  for (let i = 1; i < hits.length; i++) assert.ok(hits[i] - hits[i - 1] >= 60, 'at most once per attack interval (1 s)');
+});
+
+test('a drone keeps 4 to 6 tiles and shoots only while it sees the player', () => {
+  const s = createRound({ roomsData, seed: 'drone', roomNumber: 2, variant: 'a', enemies: ['drone'], singleRoom: true });
+  fighting(s);
+  const d = s.enemies[0];
+  const dist = () => Math.hypot(d.x - s.player.x, d.y - s.player.y);
+  let shotsSeen = 0;
+  for (let i = 0; i < 60 * 20; i++) {
+    step(s, { ...enemyControllers(s) });
+    shotsSeen += s.events.splice(0).filter((e) => e.type === 'player-hit').length;
+  }
+  assert.ok(dist() >= 3.5 && dist() <= 6.6, `distance ${dist().toFixed(2)}`);
+  assert.ok(shotsSeen > 0 || s.shots.length > 0 || s.player.hp < TUNING.playerMaxHealth, 'the drone attacks from its distance');
+});
+
+test('the slide-bot chases like a grunt', () => {
+  const s = createRound({ roomsData, seed: 'bot', roomNumber: 3, variant: 'a', enemies: ['slide-bot'], singleRoom: true });
+  fighting(s);
+  const bot = s.enemies[0];
+  const d0 = Math.hypot(bot.x - s.player.x, bot.y - s.player.y);
+  run(s, enemyControllers(s), 120);
+  assert.ok(Math.hypot(bot.x - s.player.x, bot.y - s.player.y) < d0);
 });

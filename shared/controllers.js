@@ -1,9 +1,6 @@
 // Controllers: functions (view, actorId) => input for shared/sim.js.
-// The enemy controllers below are PROVISIONAL placeholders so that a round has
-// something to fight. Quality Control writes the real grunt and drone
-// controllers against the same contract (docs/work-packages/hoersaal-demo).
-
-import { lineOfSight } from './room.js';
+// The enemy controllers are in shared/enemyControllers.js (Quality Control's
+// shared/enemyAI.js behind an adapter). Here: test helpers.
 
 export const idleController = () => ({});
 
@@ -23,30 +20,6 @@ function toward(from, to) {
   const dy = to.y - from.y;
   const len = Math.hypot(dx, dy) || 1;
   return { x: dx / len, y: dy / len, dist: Math.hypot(dx, dy) };
-}
-
-/** PROVISIONAL grunt: runs at the player and attacks on contact. */
-export function placeholderGrunt(view, id) {
-  const me = view.enemies.find((e) => e.id === id);
-  if (!me) return {};
-  const d = toward(me, view.player);
-  return { moveX: d.x, moveY: d.y, aimX: view.player.x, aimY: view.player.y, fire: true };
-}
-
-/** PROVISIONAL drone: keeps 4 to 6 tiles away and shoots when it sees the player. */
-export function placeholderDrone(view, id) {
-  const me = view.enemies.find((e) => e.id === id);
-  if (!me) return {};
-  const d = toward(me, view.player);
-  const sees = lineOfSight({ ...view.room, tiles: view.room.tiles }, me.x, me.y, view.player.x, view.player.y, view.exitOpen);
-  const move = d.dist > 6 ? 1 : d.dist < 4 ? -1 : 0;
-  return { moveX: d.x * move, moveY: d.y * move, aimX: view.player.x, aimY: view.player.y, fire: sees && d.dist < 12 };
-}
-
-export function placeholderEnemies(state) {
-  const out = {};
-  for (const e of state.enemies) out[e.id] = e.type === 'drone' ? placeholderDrone : placeholderGrunt;
-  return out;
 }
 
 /**
