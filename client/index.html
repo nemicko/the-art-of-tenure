@@ -42,10 +42,6 @@
             <input id="seed" name="seed" type="text" maxlength="64" placeholder="leer = zufällig" />
             <button type="submit">Level generieren</button>
           </form>
-          <span class="view-switch" role="group" aria-label="Ansicht">
-            <button type="button" data-view="iso" aria-pressed="true">Isometrisch</button>
-            <button type="button" data-view="flat" aria-pressed="false">Flach 2D</button>
-          </span>
           <span class="downloads">
             Speichern:
             <a id="download-json" href="#" download>JSON</a>
@@ -54,8 +50,7 @@
         </header>
         <p id="level-error" class="error" role="alert"></p>
         <div class="stage">
-          <canvas id="game"></canvas>
-          <canvas id="game-flat" hidden></canvas>
+          <canvas id="game-flat"></canvas>
           <p class="hint">WASD / Pfeiltasten: Kamera bewegen · Mausrad: Zoom</p>
           <p id="level-info" class="info"></p>
         </div>
@@ -73,10 +68,6 @@
             <p class="subtitle"><span id="round-room"></span></p>
           </div>
           <div class="header-right">
-            <span class="view-switch" role="group" aria-label="Ansicht">
-              <button type="button" data-round-view="flat" aria-pressed="true">Flach 2D</button>
-              <button type="button" data-round-view="iso" aria-pressed="false">Isometrisch</button>
-            </span>
             <button id="sound-toggle" type="button" class="sound" aria-pressed="true">Sound on</button>
             <button id="round-back" type="button" class="link">Zurück</button>
           </div>
@@ -125,7 +116,6 @@
             <pre id="test-log"></pre>
           </aside>
           <canvas id="round-flat"></canvas>
-          <canvas id="round-iso" hidden></canvas>
           <div id="round-overlay" class="overlay" hidden>
             <h2 id="round-outcome"></h2>
             <p id="round-detail"></p>

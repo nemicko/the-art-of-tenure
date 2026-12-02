@@ -1,5 +1,5 @@
 // Flat 2D canvas renderer for generated levels (tenure.gameplay FLAT-VIEW).
-// Same interface as IsoRenderer: a pure view that draws the level and
+// A pure view that draws the level and
 // placeholder markers and knows no gameplay rules.
 
 import { TILE, FACTION } from '/shared/levelGenerator.js';
@@ -11,7 +11,7 @@ const PAN_SPEED = 600; // screen pixels per second
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.5;
 
-// Same palette as isoRenderer.js, so both views show one level the same way.
+// Palette of the level viewer.
 const COLORS = {
   floor: ['#3a3f4f', '#363a49'],
   floorEdge: '#2c303c',

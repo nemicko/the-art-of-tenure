@@ -1,6 +1,6 @@
 // The playable round in the browser: keyboard and mouse become the input of
 // the avatar's controller, the shared simulation runs in fixed steps, and
-// either view draws the same state (tenure.gameplay MOVE-AIM-FIRE,
+// the view draws the state (tenure.gameplay MOVE-AIM-FIRE,
 // WEAPON-CHOICE, HUD, VIEW-SWITCH).
 
 import { allyControllers } from '/shared/allyControllers.js';
@@ -16,22 +16,12 @@ import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 
-const VIEW_KEY = 'tenure.roundView'; // separate from the level viewer's choice
-const VIEWS = ['flat', 'iso'];
 const $ = (id) => document.getElementById(id);
 
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
 };
-
-function storedView() {
-  try {
-    return localStorage.getItem(VIEW_KEY);
-  } catch {
-    return null;
-  }
-}
 
 const TELL_TEXT = {
   'weapon-jam': 'Jemand macht sich an deiner Waffe zu schaffen!',
@@ -107,9 +97,8 @@ class Sound {
 
 export class RoundGame {
   constructor() {
-    this.canvases = { iso: $('round-iso'), flat: $('round-flat') };
-    this.renderers = { iso: new RoundRenderer(this.canvases.iso, 'iso'), flat: new RoundRenderer(this.canvases.flat, 'flat') };
-    this.view = VIEWS.includes(storedView()) ? storedView() : 'flat';
+    this.canvas = $('round-flat');
+    this.renderer = new RoundRenderer(this.canvas); // the one view (FLAT-VIEW)
     this.roomsData = null;
     this.state = null;
     this.running = false;
@@ -135,11 +124,8 @@ export class RoundGame {
       if (b.dataset.claim) this.net.send({ t: 'claim', actor: b.dataset.claim });
       if (b.dataset.onlineSabotage) this.pendingSabotage = b.dataset.onlineSabotage;
     });
-    for (const b of document.querySelectorAll('[data-round-view]')) {
-      b.addEventListener('click', () => this.setView(b.dataset.roundView));
-    }
     $('round-restart').addEventListener('click', () => this.restart());
-    this.setView(this.view);
+    this.renderer.resize();
   }
 
   async load() {
@@ -205,30 +191,12 @@ export class RoundGame {
     this.renderHud();
   }
 
-  /** Hands the current room to both views and names it in the subtitle and on the sign. */
+  /** Hands the current room to the view and names it in the subtitle and on the sign. */
   syncRoom() {
     const name = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
-    for (const r of Object.values(this.renderers)) {
-      r.room = null;
-      r.setRoom(this.state.room, name);
-    }
+    this.renderer.room = null;
+    this.renderer.setRoom(this.state.room, name);
     $('round-room').textContent = name;
-  }
-
-  setView(view) {
-    if (!VIEWS.includes(view)) return;
-    this.view = view;
-    this.canvases.iso.hidden = view !== 'iso';
-    this.canvases.flat.hidden = view !== 'flat';
-    for (const b of document.querySelectorAll('[data-round-view]')) {
-      b.setAttribute('aria-pressed', String(b.dataset.roundView === view));
-    }
-    try {
-      localStorage.setItem(VIEW_KEY, view);
-    } catch {
-      // The choice is only not remembered.
-    }
-    this.renderers[view].resize();
   }
 
   // --- Devices: the human controller -------------------------------------
@@ -259,7 +227,8 @@ export class RoundGame {
       this.accuse = false;
       this.mouse.down = false;
     });
-    for (const canvas of Object.values(this.canvases)) {
+    {
+      const canvas = this.canvas;
       canvas.addEventListener('mousemove', (e) => this.onMouse(e, canvas));
       canvas.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
@@ -305,7 +274,7 @@ export class RoundGame {
   /** The view of the server becomes the state the renderer and the HUD read (VISIBLE-STATE: nothing more is known). */
   applyView(view, events = []) {
     if (this.mode !== 'online') return;
-    const roomChanged = this.state?.roomNumber !== view.roomNumber || !this.renderers.flat.room;
+    const roomChanged = this.state?.roomNumber !== view.roomNumber || !this.renderer.room;
     this.state = {
       ...view,
       sabotage: { started: view.sabotageStarted, active: null },
@@ -368,7 +337,7 @@ export class RoundGame {
   /** The controller of the avatar: reads the devices once per simulation step. */
   humanController = () => {
     const p = this.pressed;
-    const target = this.renderers[this.view].pointerToTile(this.mouse.x, this.mouse.y);
+    const target = this.renderer.pointerToTile(this.mouse.x, this.mouse.y);
     const input = {
       moveX: (p.has('right') ? 1 : 0) - (p.has('left') ? 1 : 0),
       moveY: (p.has('down') ? 1 : 0) - (p.has('up') ? 1 : 0),
@@ -408,7 +377,7 @@ export class RoundGame {
     this.toast.left = Math.max(0, this.toast.left - dt);
     this.fx.glitch = this.state.glitch;
     this.fx.accuse = this.accuse && this.state.sabotage.started >= 1;
-    this.renderers[this.view].draw(this.state, this.fx);
+    this.renderer.draw(this.state, this.fx);
     this.renderHud();
     this.renderTestLog();
     this.renderOnline();

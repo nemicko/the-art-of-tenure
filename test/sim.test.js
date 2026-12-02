@@ -176,7 +176,7 @@ test('controllers read plain data only', () => {
   assert.equal(DT, 1 / 60);
 });
 
-test('both views map the pointer back to the same room position', () => {
+test('the view maps the pointer back to the same room position', () => {
   for (const view of Object.values(PROJECTIONS)) {
     for (const [x, y] of [[3.5, 4.5], [10.25, 7.75], [0.5, 15.5]]) {
       const { sx, sy } = view.toScreen(x, y);
