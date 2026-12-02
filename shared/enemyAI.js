@@ -63,7 +63,7 @@ export const isSolid = blocksMove;
 
 export function blocksSight(tiles, col, row) {
   const tile = tiles[row]?.[col];
-  return tile === undefined || tile === '#' || tile === 'c';
+  return tile === undefined || tile === '#' || tile === 'c' || tile === 'T'; // SIGHT: walls, cover and the chest
 }
 
 export function hasLineOfSight(tiles, a, b) {

@@ -38,3 +38,12 @@ test('every delivered texture exists and its size fits the frame', () => {
     }
   }
 });
+
+test('the keys the renderer asks for beyond the base ones are listed in the manifest, so the texture team sees them', () => {
+  const keys = Object.keys(manifest.textures);
+  for (const base of ['player', 'ally-1', 'ally-2', 'ally-3', 'grunt', 'drone', 'slide-bot']) {
+    for (const suffix of ['walk', 'shoot', 'logout']) assert.ok(keys.includes(`${base}-${suffix}`), `${base}-${suffix} missing`);
+  }
+  for (let room = 1; room <= 5; room++) assert.ok(keys.includes(`cover-${room}`), `cover-${room} missing`);
+  for (const k of ['shot-player', 'shot-enemy', 'server', 'desk', 'chest']) assert.ok(keys.includes(k));
+});

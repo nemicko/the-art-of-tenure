@@ -42,7 +42,7 @@ test('movement and sight have separate blockers and both stop at the room bounda
   assert.equal(isSolid, blocksMove);
   for (let col = 0; col < tiles[0].length; col++) {
     assert.equal(blocksMove(tiles, col, 0), col < 7);
-    assert.equal(blocksSight(tiles, col, 0), col < 2);
+    assert.equal(blocksSight(tiles, col, 0), col < 2 || col === 6, 'walls, cover and the chest (T) block sight (SIGHT)');
   }
   for (const [col, row] of [[-1, 0], [11, 0], [0, -1], [0, 1]]) {
     assert.equal(blocksMove(tiles, col, row), true);
@@ -81,7 +81,8 @@ test('a ray cannot pass through an exact diagonal corner between two blockers', 
 test('doorways do not block sight and can be route endpoints', () => {
   const a = { x: 0.5, y: 0.5 };
   const b = { x: 7.5, y: 0.5 };
-  assert.equal(hasLineOfSight(['.EXKST..'], a, b), true);
+  assert.equal(hasLineOfSight(['.EXKS...'], a, b), true);
+  assert.equal(hasLineOfSight(['.EXKST..'], a, b), false, 'a chest blocks sight like cover (SIGHT, PICKUP)');
   assert.deepEqual(nextStepToward(['E..X'], a, { x: 3.5, y: 0.5 }), { x: 1, y: 0 });
   assert.deepEqual(nextStepToward(['.E.'], a, { x: 2.5, y: 0.5 }), STAND);
 });

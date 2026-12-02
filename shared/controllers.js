@@ -2,6 +2,8 @@
 // The enemy controllers are in shared/enemyControllers.js (Quality Control's
 // shared/enemyAI.js behind an adapter). Here: test helpers.
 
+import { hasLineOfSight, nextStepToward } from './enemyAI.js';
+
 export const idleController = () => ({});
 
 /**
@@ -23,20 +25,18 @@ function toward(from, to) {
 }
 
 /**
- * A test player: walks to the nearest enemy until it is `keep` tiles away and
- * fires at it. Used to show that a room can be cleared without a human.
+ * A test player: goes by the shortest route to the nearest enemy until it sees it from `keep` tiles
+ * or closer, and fires at it. Used to show that a room can be cleared without a human.
  */
-export function botPlayer({ keep = 4 } = {}) {
+export function botPlayer({ keep = 5 } = {}) {
   return (view) => {
     const target = [...view.enemies].sort(
       (a, b) => Math.hypot(a.x - view.player.x, a.y - view.player.y) - Math.hypot(b.x - view.player.x, b.y - view.player.y),
     )[0];
     if (!target) return {};
     const d = toward(view.player, target);
-    const move = d.dist > keep ? 1 : d.dist < keep - 1 ? -1 : 0;
-    return { moveX: d.x * move, moveY: d.y * move, aimX: target.x, aimY: target.y, fire: true };
+    const sees = hasLineOfSight(view.room.tiles, view.player, target);
+    const move = sees && d.dist <= keep ? { x: 0, y: 0 } : nextStepToward(view.room.tiles, view.player, target);
+    return { moveX: move.x, moveY: move.y, aimX: target.x, aimY: target.y, fire: sees };
   };
 }
-
-/** Enemy and Ally controllers of a round, by actor id; the player's controller is added by the caller. */
-export { allyControllers } from './allyControllers.js';

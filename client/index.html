@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,9 +11,9 @@
       <!-- Screen 1: name input -->
       <section id="name-screen" class="screen" hidden>
         <h1>The Art of Tenure</h1>
-        <p class="tagline">Die Fakultät gegen die Maschinen.</p>
+        <p class="tagline">The faculty against the machines.</p>
         <form id="name-form" class="panel" novalidate>
-          <label for="player-name">Wie heißt du?</label>
+          <label for="player-name">What is your name?</label>
           <input
             id="player-name"
             name="name"
@@ -21,42 +21,37 @@
             autocomplete="nickname"
             minlength="2"
             maxlength="24"
-            placeholder="z. B. Prof. Müller"
+            placeholder="e.g. Prof. Miller"
             required
           />
           <p id="name-error" class="error" role="alert"></p>
-          <button type="submit">Weiter</button>
+          <button type="submit">Continue</button>
         </form>
       </section>
 
       <!-- Screen 2: level by seed -->
       <section id="level-screen" class="screen" hidden>
         <header class="toolbar">
-          <span>Spieler: <strong id="current-player"></strong></span>
-          <button id="change-name" type="button" class="link">Namen ändern</button>
-          <button id="start-round" type="button">Hörsaal-Demo</button>
-          <button id="start-run" type="button">Runde spielen (Raum 1–5)</button>
-          <button id="start-online" type="button">Online spielen</button>
+          <span>Player: <strong id="current-player"></strong></span>
+          <button id="change-name" type="button" class="link">Change name</button>
+          <button id="start-round" type="button">Lecture hall demo</button>
+          <button id="start-run" type="button">Play a round (rooms 1–5)</button>
+          <button id="start-online" type="button">Play online</button>
           <form id="seed-form" class="seed-form">
             <label for="seed">Seed</label>
-            <input id="seed" name="seed" type="text" maxlength="64" placeholder="leer = zufällig" />
-            <button type="submit">Level generieren</button>
+            <input id="seed" name="seed" type="text" maxlength="64" placeholder="empty = random" />
+            <button type="submit">Generate level</button>
           </form>
-          <span class="view-switch" role="group" aria-label="Ansicht">
-            <button type="button" data-view="iso" aria-pressed="true">Isometrisch</button>
-            <button type="button" data-view="flat" aria-pressed="false">Flach 2D</button>
-          </span>
           <span class="downloads">
-            Speichern:
+            Save:
             <a id="download-json" href="#" download>JSON</a>
             <a id="download-xml" href="#" download>XML</a>
           </span>
         </header>
         <p id="level-error" class="error" role="alert"></p>
         <div class="stage">
-          <canvas id="game"></canvas>
-          <canvas id="game-flat" hidden></canvas>
-          <p class="hint">WASD / Pfeiltasten: Kamera bewegen · Mausrad: Zoom</p>
+          <canvas id="game-flat"></canvas>
+          <p class="hint">WASD / Arrow keys: move the camera · Mouse wheel: zoom</p>
           <p id="level-info" class="info"></p>
         </div>
       </section>
@@ -73,50 +68,47 @@
             <p class="subtitle"><span id="round-room"></span></p>
           </div>
           <div class="header-right">
-            <span class="view-switch" role="group" aria-label="Ansicht">
-              <button type="button" data-round-view="flat" aria-pressed="true">Flach 2D</button>
-              <button type="button" data-round-view="iso" aria-pressed="false">Isometrisch</button>
-            </span>
             <button id="sound-toggle" type="button" class="sound" aria-pressed="true">Sound on</button>
-            <button id="round-back" type="button" class="link">Zurück</button>
+            <button id="round-back" type="button" class="link">Back</button>
           </div>
         </header>
         <div class="hud" aria-label="Anzeige">
           <div class="hud-block">
-            <span class="hud-label">Gesundheit</span>
+            <span class="hud-label">Health</span>
             <div class="bar"><div id="hud-hp-fill" class="bar-fill"></div></div>
             <span id="hud-hp-text"></span>
           </div>
           <div class="hud-block">
-            <span class="hud-label">Waffen (Q wechselt)</span>
+            <span class="hud-label">Weapons (Q switches)</span>
             <div class="weapons">
               <span id="hud-weapon-0" class="weapon"></span>
               <span id="hud-weapon-1" class="weapon"></span>
             </div>
           </div>
-          <div class="hud-block"><span class="hud-label">Kollegen</span><span id="hud-allies" class="allies"></span></div>
+          <div class="hud-block"><span class="hud-label">Colleagues</span><span id="hud-allies" class="allies"></span></div>
           <div id="hud-server-block" class="hud-block" style="visibility:hidden"><span class="hud-label">Server</span><div class="bar"><div id="hud-server-fill" class="bar-fill server-fill"></div></div><span id="hud-server-text"></span></div>
           <div class="hud-block"><span id="hud-enemies"></span><span id="hud-time"></span></div>
         </div>
         <div class="stage">
           <div id="repair-panel" class="repair" hidden>
-            <strong>Waffe blockiert</strong>
+            <strong>Weapon jammed</strong>
             <span id="repair-minigame" class="way"><b>1</b> Minigame <i class="meter"><i id="repair-minigame-fill"></i></i></span>
-            <span id="repair-wait" class="way active"><b>2</b> Warten <i class="meter"><i id="repair-wait-fill"></i></i></span>
-            <span id="repair-mash" class="way"><b>3</b> Tastenspam (Leertaste) <i class="meter"><i id="repair-mash-fill"></i></i></span>
+            <span id="repair-wait" class="way active"><b>2</b> Wait <i class="meter"><i id="repair-wait-fill"></i></i></span>
+            <span id="repair-mash" class="way"><b>3</b> Mash (Space) <i class="meter"><i id="repair-mash-fill"></i></i></span>
             <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
           </div>
+          <ul id="logout-feed" class="logout-feed" aria-live="polite"></ul>
           <div id="online-panel" class="onlinepanel" hidden></div>
           <aside id="test-panel" class="testpanel" hidden>
-            <strong>TESTMODUS</strong> <span>Ergebnisse werden nicht gespeichert</span>
-            <label>Seed <input id="test-seed" type="text" maxlength="64" placeholder="leer = zufällig" /></label>
-            <label>Imposter
-              <select id="test-impostor"><option value="">aus dem Seed</option><option value="a1">Kollege 1</option><option value="a2">Kollege 2</option><option value="a3">Kollege 3</option></select>
+            <strong>TEST MODE</strong> <span>Results are not stored</span>
+            <label>Seed <input id="test-seed" type="text" maxlength="64" placeholder="empty = random" /></label>
+            <label>Impostor
+              <select id="test-impostor"><option value="">from the seed</option><option value="a1">Colleague 1</option><option value="a2">Colleague 2</option><option value="a3">Colleague 3</option></select>
             </label>
-            <label>Start in Raum
+            <label>Start in room
               <select id="test-room"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
             </label>
-            <button id="test-restart" type="button">Runde mit diesen Werten starten</button>
+            <button id="test-restart" type="button">Start a round with these values</button>
             <div class="test-actions">
               <button type="button" data-sabotage="weapon-jam">weapon-jam</button>
               <button type="button" data-sabotage="exit-lock">exit-lock</button>
@@ -125,24 +117,23 @@
             <pre id="test-log"></pre>
           </aside>
           <canvas id="round-flat"></canvas>
-          <canvas id="round-iso" hidden></canvas>
           <div id="round-overlay" class="overlay" hidden>
             <h2 id="round-outcome"></h2>
             <p id="round-detail"></p>
             <p id="round-submit" class="submit"></p>
             <ol id="round-board" class="board"></ol>
-            <button id="round-restart" type="button">Nochmal (R)</button>
+            <button id="round-restart" type="button">Again (R)</button>
           </div>
         </div>
         <footer class="legend">
-          <span class="key">WASD / Pfeile</span> Bewegen
-          <span class="key">Maus</span> Zielen
-          <span class="key">Linksklick</span> Feuern
-          <span id="key-e" class="key">E</span> Aufnehmen
-          <span class="key">Q</span> Wechseln
-          <span id="key-shift" class="key shift-key">Shift halten</span> <span id="key-shift-label" class="shift-key">Beschuldigen</span>
-          <span class="key">Leertaste</span> Reparieren (1 · 2 · 3 wählt)
-          <span class="key">R</span> Neustart
+          <span class="key">WASD / Arrows</span> Move
+          <span class="key">Mouse</span> Aim
+          <span class="key">Left click</span> Fire
+          <span id="key-e" class="key">E</span> Pick up
+          <span class="key">Q</span> Switch
+          <span id="key-shift" class="key shift-key">Hold Shift</span> <span id="key-shift-label" class="shift-key">Accuse</span>
+          <span class="key">Space</span> Repair (1 · 2 · 3 chooses)
+          <span class="key">R</span> Restart
           <span id="round-status" class="status"></span>
         </footer>
       </section>
@@ -150,26 +141,26 @@
       <!-- Screen 4: lobby of an online round -->
       <section id="lobby-screen" class="screen" hidden>
         <header class="toolbar">
-          <strong>Online-Runde</strong>
-          <button id="lobby-back" type="button" class="link">Zurück</button>
+          <strong>Online round</strong>
+          <button id="lobby-back" type="button" class="link">Back</button>
         </header>
         <div class="panel lobby">
           <div id="lobby-entry">
-            <p>Starte eine Runde und gib den Code weiter, oder tritt mit einem Code bei.</p>
+            <p>Start a round and pass on the code, or join with a code.</p>
             <p>
-              <input id="lobby-seed" type="text" maxlength="64" placeholder="Seed (leer = zufällig)" />
-              <button id="lobby-create" type="button">Neue Runde erstellen</button>
+              <input id="lobby-seed" type="text" maxlength="64" placeholder="Seed (empty = random)" />
+              <button id="lobby-create" type="button">Create a new round</button>
             </p>
             <p>
               <input id="lobby-code" type="text" maxlength="4" placeholder="Code" />
-              <button id="lobby-join" type="button">Beitreten</button>
+              <button id="lobby-join" type="button">Join</button>
             </p>
           </div>
           <div id="lobby-room" hidden>
             <p>Code: <strong id="lobby-code-show"></strong></p>
             <ul id="lobby-members"></ul>
             <p id="lobby-claims"></p>
-            <p><button id="lobby-release" type="button" hidden>Rolle abgeben</button> <button id="lobby-start-round" type="button" hidden>Runde starten</button></p>
+            <p><button id="lobby-release" type="button" hidden>Give up role</button> <button id="lobby-start-round" type="button" hidden>Start the round</button></p>
           </div>
           <p id="lobby-error" class="error" role="alert"></p>
         </div>

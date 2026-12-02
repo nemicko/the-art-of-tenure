@@ -124,7 +124,7 @@ export class Session {
     this.inputs.set(m.actor, merged);
     if (sabotage && m.actor === this.state.impostorId) {
       const why = requestSabotage(this.state, sabotage);
-      if (why) m.send({ t: 'error', message: `Die Sabotage startet nicht (${why}).`, check: why });
+      if (why) m.send({ t: 'error', message: `The sabotage does not start (${why}).`, check: why });
     }
   }
 

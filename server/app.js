@@ -38,7 +38,7 @@ export function createApp({ db, version = 'dev', testMode = false }) {
   app.get('/api/players/:id', (req, res) => {
     const id = Number(req.params.id);
     const player = Number.isInteger(id) ? db.getPlayer(id) : null;
-    if (!player) return res.status(404).json({ error: 'Spieler nicht gefunden.' });
+    if (!player) return res.status(404).json({ error: 'Player not found.' });
     res.json(player);
   });
 
@@ -53,7 +53,7 @@ export function createApp({ db, version = 'dev', testMode = false }) {
     if (error) return res.status(400).json({ error });
     const key = randomBytes(24).toString('base64url');
     if (!db.registerAlias(alias, hashKey(key))) {
-      return res.status(409).json({ error: 'Dieser Alias ist schon vergeben.' });
+      return res.status(409).json({ error: 'This alias is already taken.' });
     }
     res.status(201).json({ alias, key });
   });
@@ -62,15 +62,15 @@ export function createApp({ db, version = 'dev', testMode = false }) {
   app.post('/api/results', (req, res) => {
     if (testMode) {
       // Rounds of a tester never reach the shared leaderboard.
-      return res.status(403).json({ error: 'Im Testmodus werden keine Ergebnisse gespeichert.', check: 'test-mode' });
+      return res.status(403).json({ error: 'No results are stored in test mode.', check: 'test-mode' });
     }
     const body = req.body ?? {};
     const player = typeof body.alias === 'string' ? db.getAlias(normalizePlayerName(body.alias)) : null;
     if (!player || typeof body.key !== 'string' || !keyMatches(body.key, player.keyHash)) {
-      return res.status(403).json({ error: 'Alias oder Schlüssel stimmen nicht.', check: 'alias-key' });
+      return res.status(403).json({ error: 'Alias or key do not match.', check: 'alias-key' });
     }
     if (typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.id)) {
-      return res.status(400).json({ error: 'Die Ergebnis-Kennung braucht 8 bis 64 Zeichen: Buchstaben, Ziffern, - oder _.', check: 'id' });
+      return res.status(400).json({ error: 'The result id needs 8 to 64 characters: letters, digits, - or _.', check: 'id' });
     }
     const failed = checkResult(body, { generatorVersion: GENERATOR_VERSION });
     if (failed) return res.status(400).json({ error: failed.message, check: failed.check });
@@ -81,7 +81,7 @@ export function createApp({ db, version = 'dev', testMode = false }) {
       if (known.alias.toLowerCase() === player.alias.toLowerCase() && sameResult(known, body)) {
         return res.status(200).json({ result: publicResult(known), place: placeOf(db, body.id) });
       }
-      return res.status(409).json({ error: 'Diese Ergebnis-Kennung ist schon vergeben.', check: 'submit-once' });
+      return res.status(409).json({ error: 'This result id is already used.', check: 'submit-once' });
     }
     const stored = db.insertResult({ ...body, alias: player.alias });
     res.status(201).json({ result: publicResult(stored), place: placeOf(db, body.id) });
@@ -143,7 +143,7 @@ export function createApp({ db, version = 'dev', testMode = false }) {
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
-    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Ungültiges JSON.' });
+    if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON.' });
     console.error(err);
     res.status(500).json({ error: 'Interner Serverfehler.' });
   });

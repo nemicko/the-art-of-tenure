@@ -12,8 +12,8 @@ export function normalizePlayerName(name) {
 /** Returns an error message, or null if the (normalised) name is valid. */
 export function validatePlayerName(name) {
   const value = normalizePlayerName(name);
-  if (value.length < NAME_MIN_LENGTH) return `Der Name braucht mindestens ${NAME_MIN_LENGTH} Zeichen.`;
-  if (value.length > NAME_MAX_LENGTH) return `Der Name darf höchstens ${NAME_MAX_LENGTH} Zeichen haben.`;
-  if (!NAME_PATTERN.test(value)) return 'Erlaubt sind Buchstaben, Ziffern, Leerzeichen und . _ -';
+  if (value.length < NAME_MIN_LENGTH) return `The name needs at least ${NAME_MIN_LENGTH} characters.`;
+  if (value.length > NAME_MAX_LENGTH) return `The name may have at most ${NAME_MAX_LENGTH} characters.`;
+  if (!NAME_PATTERN.test(value)) return 'Letters, digits, spaces and . _ - are allowed.';
   return null;
 }

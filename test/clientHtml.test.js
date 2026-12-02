@@ -31,11 +31,34 @@ test('the round screen is there once, with its canvases and the repair panel ins
   assert.equal((html.match(/<section id="round-screen"/g) ?? []).length, 1);
   const round = html.slice(html.indexOf('<section id="round-screen"'));
   const stage = round.slice(round.indexOf('<div class="stage">'));
-  for (const id of ['round-flat', 'round-iso', 'repair-panel', 'round-overlay']) assert.ok(stage.includes(`id="${id}"`), `#${id} is in the stage`);
+  for (const id of ['round-flat', 'repair-panel', 'round-overlay']) assert.ok(stage.includes(`id="${id}"`), `#${id} is in the stage`);
 });
 
 test('the views only draw: no renderer writes into the state of the round', () => {
   const code = readFileSync(new URL('../client/src/roundRenderer.js', import.meta.url), 'utf8');
   assert.ok(!/state(\.\w+)+\s*=[^=]/.test(code), 'the renderer assigns to a property of the state');
   assert.ok(!/state\.__/.test(code));
+});
+
+test('there is only the flat view: no view switch and no isometric canvas in the round screen', () => {
+  const round = html.slice(html.indexOf('<section id="round-screen"'));
+  assert.ok(!round.includes('data-round-view') && !round.includes('round-iso'));
+  const code = readFileSync(new URL('../client/src/roundRenderer.js', import.meta.url), 'utf8');
+  assert.ok(!/iso/i.test(code.replace(/ISO/g, '')) || !/'iso'/.test(code), 'no isometric branch in the renderer');
+});
+
+test('every property a client class reads through `this` is defined somewhere in that class', () => {
+  // A leftover `this.canvases` after a refactoring leaves a blank page; this catches that kind of mistake without a browser.
+  for (const file of ['round.js', 'lobby.js', 'net.js', 'roundRenderer.js', 'assets.js']) {
+    const code = readFileSync(new URL(`../client/src/${file}`, import.meta.url), 'utf8');
+    const used = new Set([...code.matchAll(/\bthis\.(\w+)/g)].map((m) => m[1]));
+    const defined = new Set([
+      ...[...code.matchAll(/\bthis\.(\w+)\s*(?:\?\?)?=(?!=)/g)].map((m) => m[1]),
+      ...[...code.matchAll(/^ {2}(?:async |static |get |set )?(\w+)\s*\(/gm)].map((m) => m[1]),
+      ...[...code.matchAll(/^ {2}(\w+)\s*=/gm)].map((m) => m[1]),
+    ]);
+    // Hooks such as this.onLeaveOnline?.() are set by the module that creates the object.
+    const missing = [...used].filter((n) => !defined.has(n) && !/^on[A-Z]/.test(n));
+    assert.deepEqual(missing, [], `${file} reads this.${missing.join(', this.')} but never defines it`);
+  }
 });

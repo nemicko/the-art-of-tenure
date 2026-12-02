@@ -10,6 +10,11 @@ import { REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
 const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], singleRoom: true, ...extra });
+const at = (s, p, e) => {
+  s.player.x = p[0]; s.player.y = p[1];
+  if (e) { s.enemies[0].x = e[0]; s.enemies[0].y = e[1]; }
+  return s;
+};
 const fighting = (s) => ((s.roomTick = 999), s); // past the entry pause of the room
 const still = (extra) => ({ [PLAYER_ID]: scriptedController([{ from: 0, to: 1e9, input: extra }]) });
 
@@ -75,9 +80,8 @@ test('a shot into cover ends there and hurts nobody', () => {
 });
 
 test('a hit on an enemy reduces its health by the weapon damage and is reported', () => {
-  const s = demo({ enemies: ['slide-bot'] });
+  const s = at(demo({ enemies: ['slide-bot'] }), [11.5, 7.5], [14.5, 7.5]);
   const e = s.enemies[0];
-  s.player.x = e.x - 3; s.player.y = e.y;
   const hp = e.hp;
   run(s, still({ aimX: e.x, aimY: e.y, fire: true }), 30);
   const hit = s.events.find((ev) => ev.type === 'hit' && ev.target === e.id);
@@ -135,7 +139,7 @@ test('with both places full, E replaces the held weapon', () => {
 test('enemy contact and shots hurt the player at the stated attack interval', () => {
   const s = fighting(demo({ enemies: ['grunt'] }));
   const g = s.enemies[0];
-  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  g.x = s.player.x + 0.8; g.y = s.player.y; g.cooldown = 0; // the bodies touch
   run(s, { [g.id]: () => ({ fire: true }) }, 130);
   const hits = s.events.filter((e) => e.type === 'player-hit');
   assert.equal(hits.length, 3); // at 0, 1 and 2 seconds
@@ -146,7 +150,7 @@ test('the round is lost when the health reaches zero', () => {
   const s = fighting(demo({ enemies: ['grunt'] }));
   s.player.hp = 5;
   const g = s.enemies[0];
-  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  g.x = s.player.x + 0.8; g.y = s.player.y; g.cooldown = 0;
   step(s, { [g.id]: () => ({ fire: true }) });
   assert.equal(s.phase, 'lost');
 });
@@ -163,7 +167,7 @@ test('clearing the room opens the exit and heals', () => {
 });
 
 test('a bot can clear the lecture hall', () => {
-  const s = createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'grunt', 'grunt'], singleRoom: true });
+  const s = createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'grunt', 'grunt'], singleRoom: true, allies: 0 });
   const player = botPlayer({ keep: 4 });
   for (let i = 0; i < 60 * 60 && s.phase === 'playing'; i++) step(s, { [PLAYER_ID]: player, ...enemyControllers(s) });
   assert.equal(s.phase, 'cleared', `phase ${s.phase}, hp ${s.player.hp}, enemies ${s.enemies.length}`);
@@ -176,7 +180,7 @@ test('controllers read plain data only', () => {
   assert.equal(DT, 1 / 60);
 });
 
-test('both views map the pointer back to the same room position', () => {
+test('the view maps the pointer back to the same room position', () => {
   for (const view of Object.values(PROJECTIONS)) {
     for (const [x, y] of [[3.5, 4.5], [10.25, 7.75], [0.5, 15.5]]) {
       const { sx, sy } = view.toScreen(x, y);
@@ -198,7 +202,8 @@ test('an idle controller does nothing', () => {
 /** A test player that walks to the exit of the room by the shortest way around the cover. */
 function walkToExit(view) {
   const rows = view.room.tiles;
-  const solid = (x, y) => '#cEKS'.includes(rows[y]?.[x] ?? '#');
+  const bodyAt = (x, y) => view.allies.some((a) => Math.hypot(a.x - (x + 0.5), a.y - (y + 0.5)) < 0.9) && !(x === Math.floor(view.player.x) && y === Math.floor(view.player.y));
+  const solid = (x, y) => '#cEKST'.includes(rows[y]?.[x] ?? '#') || bodyAt(x, y);
   const from = [Math.floor(view.player.x), Math.floor(view.player.y)];
   const exits = [];
   rows.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && exits.push([x, y])));
@@ -221,7 +226,11 @@ function walkToExit(view) {
   while (prev.get(step.join()) && prev.get(step.join()).join() !== from.join()) step = prev.get(step.join());
   const tx = step[0] + 0.5;
   const ty = step[1] + 0.5;
-  return { moveX: Math.abs(tx - view.player.x) > 0.15 ? Math.sign(tx - view.player.x) : 0, moveY: Math.abs(ty - view.player.y) > 0.15 ? Math.sign(ty - view.player.y) : 0 };
+  const dx = tx - view.player.x;
+  const dy = ty - view.player.y;
+  const d = Math.hypot(dx, dy);
+  // Straight to the middle of the next tile: the bodies have a radius of 0.4 and need the room.
+  return d > 0.05 ? { moveX: dx / d, moveY: dy / d } : {};
 }
 
 test('a whole round starts in room 1 and the maps come from the seed', () => {
@@ -235,13 +244,17 @@ test('a whole round starts in room 1 and the maps come from the seed', () => {
 });
 
 test('enemies hold back for the first second of a room', () => {
-  const s = createRound({ roomsData, seed: 'grace', roomNumber: 2, enemies: ['grunt'], singleRoom: true });
+  const s = createRound({ roomsData, seed: 'grace', roomNumber: 2, enemies: ['grunt'], allies: 0 });
   const g = s.enemies[0];
-  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  g.x = s.player.x + 0.8; g.y = s.player.y; g.cooldown = 0;
   run(s, { [g.id]: () => ({ fire: true }) }, 59);
   assert.equal(s.player.hp, TUNING.playerMaxHealth);
   run(s, { [g.id]: () => ({ fire: true }) }, 5);
   assert.equal(s.player.hp, TUNING.playerMaxHealth - 5);
+  const demo2 = createRound({ roomsData, seed: 'grace', roomNumber: 2, enemies: ['grunt'], singleRoom: true, allies: 0 });
+  demo2.enemies[0].x = demo2.player.x + 0.8; demo2.enemies[0].y = demo2.player.y;
+  step(demo2, { [demo2.enemies[0].id]: () => ({ fire: true }) });
+  assert.equal(demo2.player.hp, TUNING.playerMaxHealth - 5, 'the lecture hall demo has no pause: the scene starts at once');
 });
 
 test('clearing a room opens its exit, and the exit leads on to the next room', () => {
@@ -292,7 +305,7 @@ test('the chests of rooms 2 and 3 hold the two other weapons', () => {
 // --- T14: the enemy AI of Quality Control inside the simulation ---------------
 
 test('a grunt finds its way around cover and attacks on contact at its interval', () => {
-  const s = createRound({ roomsData, seed: 'chase', roomNumber: 2, variant: 'a', enemies: ['grunt'], singleRoom: true });
+  const s = createRound({ roomsData, seed: 'chase', roomNumber: 2, variant: 'a', enemies: ['grunt'], singleRoom: true, allies: 0 });
   fighting(s);
   const hits = [];
   for (let i = 0; i < 60 * 30 && s.player.hp > 0; i++) {
@@ -361,7 +374,7 @@ test('health zero is a loss with the reason health, and the first end stays', ()
   const s = fighting(demo({ enemies: ['grunt'] }));
   s.player.hp = 3;
   const g = s.enemies[0];
-  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  g.x = s.player.x + 0.8; g.y = s.player.y; g.cooldown = 0;
   step(s, { [g.id]: () => ({ fire: true }) });
   assert.deepEqual(s.outcome, { result: 'loss', reason: 'health' });
   s.time = 1e6; // a later time limit does not change a decided round

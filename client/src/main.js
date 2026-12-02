@@ -1,7 +1,6 @@
-// Client entry point: name input -> level by seed -> isometric view.
+// Client entry point: name input -> level by seed (flat view) -> the playable round.
 
 import { api } from './api.js';
-import { IsoRenderer } from './isoRenderer.js';
 import { FlatRenderer } from './flatRenderer.js';
 import { Lobby } from './lobby.js';
 import { RoundGame } from './round.js';
@@ -9,8 +8,6 @@ import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
 
 const PLAYER_KEY = 'tenure.player';
-const VIEW_KEY = 'tenure.view';
-const VIEWS = ['iso', 'flat'];
 
 const $ = (id) => document.getElementById(id);
 const nameScreen = $('name-screen');
@@ -49,11 +46,11 @@ async function openRound(mode = 'demo') {
     showNameScreen();
   };
   if (new URLSearchParams(location.search).has('debug')) window.tenureRound = round; // for browser tests
-  round.setView(round.view);
+  round.renderer.resize();
   try {
     await round.start(mode);
   } catch (err) {
-    $('round-status').textContent = `Start fehlgeschlagen: ${err.message}`;
+    $('round-status').textContent = `Start failed: ${err.message}`;
   }
 }
 
@@ -126,34 +123,13 @@ nameForm.addEventListener('submit', async (event) => {
 
 $('change-name').addEventListener('click', showNameScreen);
 
-// --- View ---------------------------------------------------------------------
-
-function storedView() {
-  const view = localStorage.getItem(VIEW_KEY);
-  return VIEWS.includes(view) ? view : 'iso';
-}
-
-function showView(view) {
-  $('game').hidden = view !== 'iso';
-  $('game-flat').hidden = view !== 'flat';
-  for (const button of document.querySelectorAll('[data-view]')) {
-    button.setAttribute('aria-pressed', String(button.dataset.view === view));
-  }
-  localStorage.setItem(VIEW_KEY, view);
-}
-
-for (const button of document.querySelectorAll('[data-view]')) {
-  button.addEventListener('click', () => showView(button.dataset.view));
-}
-
 // --- Level --------------------------------------------------------------------
 
 function enterLevelScreen(player) {
   $('current-player').textContent = player.alias;
   playerForRounds = player;
   showScreen(levelScreen);
-  renderers ??= { iso: new IsoRenderer($('game')), flat: new FlatRenderer($('game-flat')) };
-  showView(storedView());
+  renderers ??= { flat: new FlatRenderer($('game-flat')) }; // the game is 2D only (FLAT-VIEW)
   const seedFromUrl = new URLSearchParams(location.search).get('seed');
   loadLevel(seedFromUrl ?? randomSeed());
   const params = new URLSearchParams(location.search);
@@ -181,7 +157,7 @@ async function loadLevel(seed) {
     $('download-xml').href = api.levelUrl(level.seed, 'xml');
     const ai = level.entities.filter((e) => e.faction === 'ai').length;
     $('level-info').textContent =
-      `Seed ${level.seed} · ${level.width}×${level.height} · ${level.rooms.length} Räume · ${ai} KI-Spawns · Generator v${level.generatorVersion}`;
+      `Seed ${level.seed} · ${level.width}×${level.height} · ${level.rooms.length} rooms · ${ai} AI spawns · Generator v${level.generatorVersion}`;
     const url = new URL(location.href);
     url.searchParams.set('seed', level.seed);
     history.replaceState(null, '', url);

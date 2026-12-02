@@ -40,25 +40,25 @@ export class Lobby {
       case 'leave': return this.disconnect(client);
       default:
     }
-    if (!session) return this.#error(client, 'Du bist in keiner Runde.', 'not-in-session');
+    if (!session) return this.#error(client, 'You are not in a round.', 'not-in-session');
 
     if (msg.t === 'claim') {
       const why = session.claim(client.alias, msg.actor);
-      if (why) return this.#error(client, `Diese Rolle geht nicht (${why}).`, why);
+      if (why) return this.#error(client, `This role is not possible (${why}).`, why);
     } else if (msg.t === 'release') session.release(client.alias);
     else if (msg.t === 'start') {
-      if (client.alias !== session.host) return this.#error(client, 'Nur wer die Runde erstellt hat, startet sie.', 'not-host');
+      if (client.alias !== session.host) return this.#error(client, 'Only the player who created the round starts it.', 'not-host');
       const why = session.start();
-      if (why) return this.#error(client, `Die Runde läuft schon (${why}).`, why);
+      if (why) return this.#error(client, `The round is already running (${why}).`, why);
     } else if (msg.t === 'input') return session.setInput(client.alias, msg);
     this.#announce(session);
     return undefined;
   }
 
   #create(client, msg) {
-    if (this.where.has(client.alias)) return this.#error(client, 'Du bist schon in einer Runde.', 'already-in');
-    if (this.sessions.size >= this.maxSessions) return this.#error(client, 'Es laufen zu viele Runden.', 'busy');
-    if (msg.seed != null && !isValidSeed(msg.seed)) return this.#error(client, 'Der Seed wird nicht akzeptiert.', 'seed');
+    if (this.where.has(client.alias)) return this.#error(client, 'You are already in a round.', 'already-in');
+    if (this.sessions.size >= this.maxSessions) return this.#error(client, 'Too many rounds are running.', 'busy');
+    if (msg.seed != null && !isValidSeed(msg.seed)) return this.#error(client, 'This seed is not accepted.', 'seed');
     let code = this.newCode();
     for (let i = 0; this.sessions.has(code) && i < 50; i++) code = this.newCode();
     const session = new Session({
@@ -76,11 +76,11 @@ export class Lobby {
   }
 
   #join(client, msg) {
-    if (this.where.has(client.alias)) return this.#error(client, 'Du bist schon in einer Runde.', 'already-in');
+    if (this.where.has(client.alias)) return this.#error(client, 'You are already in a round.', 'already-in');
     const session = this.sessions.get(msg.code.toUpperCase());
-    if (!session) return this.#error(client, 'Diesen Code gibt es nicht.', 'no-such-code');
+    if (!session) return this.#error(client, 'There is no such code.', 'no-such-code');
     const why = session.addMember(client);
-    if (why) return this.#error(client, why === 'full' ? `Die Runde ist voll (${MAX_MEMBERS}).` : 'Du bist schon dabei.', why);
+    if (why) return this.#error(client, why === 'full' ? `The round is full (${MAX_MEMBERS}).` : 'You are already in.', why);
     this.where.set(client.alias, session.code);
     this.#announce(session);
     return undefined;

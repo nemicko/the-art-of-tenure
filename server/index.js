@@ -18,7 +18,7 @@ const app = createApp({ db, version, testMode });
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
 
 const server = app.listen(port, () => {
-  console.log(`The Art of Tenure ${version} läuft auf http://localhost:${port} (DB: ${dbPath})`);
+  console.log(`The Art of Tenure ${version} runs at http://localhost:${port} (DB: ${dbPath})`);
 });
 
 // Online rounds: the game server runs them and stores their Results itself (ONLINE-RESULT).

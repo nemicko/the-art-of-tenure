@@ -26,10 +26,10 @@ export class Net {
         for (const fn of this.handlers.get(msg.t) ?? []) fn(msg);
         for (const fn of this.handlers.get('*') ?? []) fn(msg);
       };
-      ws.onerror = () => reject(new Error('Keine Verbindung zum Spielserver.'));
+      ws.onerror = () => reject(new Error('No connection to the game server.'));
       ws.onclose = () => {
         for (const fn of this.handlers.get('closed') ?? []) fn();
-        if (!welcomed) reject(new Error('Die Verbindung wurde geschlossen.'));
+        if (!welcomed) reject(new Error('The connection was closed.'));
       };
     });
   }

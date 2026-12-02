@@ -15,19 +15,21 @@ import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUN
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
-export const PLAYER_RADIUS = 0.35;
-export const ENEMY_RADIUS = 0.4;
-export const ALLY_RADIUS = 0.35;
+// BODY: the player, every Ally, grunt and drone has a round body of the same radius.
+export const PLAYER_RADIUS = TUNING.bodyRadiusTiles;
+export const ENEMY_RADIUS = TUNING.bodyRadiusTiles;
+export const ALLY_RADIUS = TUNING.bodyRadiusTiles;
 export const ALLY_RANGE = 9; // tiles an ally shot flies
 export const ALLY_IDS = Object.freeze(['a1', 'a2', 'a3']);
-export const SHOT_SPEED = 20; // tiles per second, player shots
-export const ENEMY_SHOT_SPEED = 9;
-export const ENEMY_SHOT_RANGE = 14;
+export const SHOT_SPEED = TUNING.playerShotSpeedTilesPerSec; // player shots (SHOT-FLIGHT); Ally shots fly the same
+// The Server ring has no speed or range in the model yet (Game Design, task list of PR #15): proposals.
+export const SERVER_SHOT_SPEED = 9;
+export const SERVER_SHOT_RANGE = 14;
 export const SERVER_ID = 'server';
-export const PICKUP_DISTANCE = 1.6;
-const SPREAD = { 'red-pen': 0, 'chalk-shotgun': 0.18, 'citation-gun': 0.03 };
-export const ENTER_GRACE_TICKS = 60; // one second
-const CONTACT_REACH = 0.3; // enemy touches the player when the bodies are this close
+export const PICKUP_DISTANCE = TUNING.pickupRangeTiles;
+export const ENTER_GRACE_TICKS = 60; // one second at the start of a room in a whole round (LEVEL-CURVE)
+// Contact (GRUNT-CHASE): the bodies touch, the distance of the centres is twice the body radius.
+const CONTACT_DISTANCE = 2 * TUNING.bodyRadiusTiles + 1e-6;
 
 export const PLAYER_ID = 'player';
 
@@ -47,8 +49,9 @@ export const EFFECTS = {};
  *   enemies    : optional list of enemy types for the first room; otherwise the threat budget is filled
  *   chestWeapon: the weapon in every chest; otherwise the chests of rooms 2 and 3 hold the other two weapons
  *   singleRoom : the round ends when this room is cleared (the lecture hall demo)
+ *   allies     : how many of the three Allies play (the lecture hall scene has none, DEMO-SCOPE)
  */
-export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false }) {
+export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false, allies = ALLY_IDS.length }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
   const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen'));
@@ -89,7 +92,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
     glitch: {}, // Ally id -> seconds left of a glitch; a tell and a false tell look the same
     sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds, manual: false }, // manual: a human Controller picks the moment (REMOTE-CONTROLLER)
-    allies: ALLY_IDS.map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
+    allies: ALLY_IDS.slice(0, allies).map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
     server: null, // the Server of the final room (SERVER-LAST)
     enemies: [],
     chests: [],
@@ -103,6 +106,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     if (!ALLY_IDS.includes(impostorId)) throw new RangeError(`Unknown Ally ${impostorId}`);
     state.impostorId = impostorId;
   }
+  if (!state.allies.some((a) => a.id === state.impostorId)) state.impostorId = state.allies[0]?.id ?? null; // fewer Allies than three
   enterRoom(state, roomNumber, { variant, mirror, enemies });
   return state;
 }
@@ -126,7 +130,7 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
   const list = types.slice(0, spawns.length).map((type, i) => {
     const { x, y } = tileCenter(spawns[i]);
     const id = `e${state.nextEnemyId++}`;
-    return { id, type, x, y, hp: ENEMIES[type].health, cooldown: ENEMIES[type].attackSeconds, aimX: x, aimY: y };
+    return { id, type, x, y, hp: ENEMIES[type].health, cooldown: 0, aim: null, aimX: x, aimY: y };
   });
 
   state.room = room;
@@ -262,7 +266,7 @@ export function step(state, controllers = {}) {
   actPlayer(state, inputs[PLAYER_ID]);
   for (const ally of state.allies) actAlly(state, ally, inputs[ally.id]);
   // Nobody fights until the player is in and the entrance has closed (LEVEL-CURVE).
-  if (state.roomTick >= ENTER_GRACE_TICKS) {
+  if (state.singleRoom || state.roomTick >= ENTER_GRACE_TICKS) {
     for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
     if (state.server) actServer(state);
   }
@@ -278,6 +282,41 @@ export function step(state, controllers = {}) {
   return state;
 }
 
+/** BODY: bodies do not enter each other. Moving apart is always allowed, so overlapping figures can separate. */
+function bodiesBlock(state, self, x, y) {
+  const touch = 2 * TUNING.bodyRadiusTiles;
+  for (const o of [state.player, ...state.allies, ...state.enemies]) {
+    if (o === self) continue;
+    const d = Math.hypot(o.x - x, o.y - y);
+    if (d < touch - 1e-9 && d < Math.hypot(o.x - self.x, o.y - self.y)) return true;
+  }
+  return false;
+}
+
+/**
+ * Moves a body, blocked by walls, cover, the chest and other bodies. A body that comes within one step of
+ * another is closed up to exactly touching it (GRUNT-CHASE: contact is the touch of the bodies).
+ */
+function moveBody(state, body, dx, dy) {
+  const wanted = { x: body.x + dx, y: body.y + dy };
+  moveCircle(state.room, body, dx, dy, TUNING.bodyRadiusTiles, state.exitOpen, (x, y) => bodiesBlock(state, body, x, y));
+  const touch = 2 * TUNING.bodyRadiusTiles;
+  const step = Math.hypot(dx, dy);
+  for (const o of [state.player, ...state.allies, ...state.enemies]) {
+    if (o === body) continue;
+    const d = Math.hypot(o.x - body.x, o.y - body.y);
+    if (Math.hypot(o.x - wanted.x, o.y - wanted.y) < touch - 1e-9 && d > touch + 1e-9 && d <= touch + step + 1e-9) {
+      const k = touch / d;
+      const nx = o.x + (body.x - o.x) * k;
+      const ny = o.y + (body.y - o.y) * k;
+      if (!circleBlocked(state.room, nx, ny, TUNING.bodyRadiusTiles, state.exitOpen) && !bodiesBlock(state, body, nx, ny)) {
+        body.x = nx;
+        body.y = ny;
+      }
+    }
+  }
+}
+
 function actPlayer(state, input) {
   const p = state.player;
   if (input.aimX !== null) {
@@ -289,7 +328,7 @@ function actPlayer(state, input) {
   const locked = p.jam && !REPAIR[p.jam.way].movementAllowed;
   if (len > 0 && !locked) {
     const speed = TUNING.moveSpeedTilesPerSec * DT;
-    moveCircle(state.room, p, (input.moveX / len) * speed, (input.moveY / len) * speed, PLAYER_RADIUS, state.exitOpen);
+    moveBody(state, p, (input.moveX / len) * speed, (input.moveY / len) * speed);
   }
   p.cooldown = Math.max(0, p.cooldown - DT);
   if (p.jam) return; // a jammed weapon cannot fire, Q switches nothing and E picks nothing up (JAM-NO-SWAP)
@@ -307,11 +346,12 @@ function actPlayer(state, input) {
     const weapon = WEAPONS[p.weapons[p.held]];
     p.cooldown = 1 / weapon.shotsPerSecond;
     const base = Math.atan2(p.aimY - p.y, p.aimX - p.x);
-    const spread = SPREAD[p.weapons[p.held]] ?? 0;
     // Shift only works once the first tell has begun (ACCUSE-UNLOCK); then the shots may hit Allies (TARGETS).
     const accuse = input.accuse && state.sabotage.started >= 1;
     for (let i = 0; i < weapon.pellets; i++) {
-      const angle = base + (weapon.pellets > 1 || spread > 0 ? (state.rng.next() * 2 - 1) * spread : 0);
+      // SHOT-FLIGHT: the pellets are spread evenly over spreadDegrees around the aimed direction.
+      const offset = weapon.pellets > 1 ? -weapon.spreadDegrees / 2 + (i * weapon.spreadDegrees) / (weapon.pellets - 1) : 0;
+      const angle = base + (offset * Math.PI) / 180;
       addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse);
     }
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
@@ -418,7 +458,7 @@ function actAlly(state, ally, input) {
   const len = Math.hypot(input.moveX, input.moveY);
   if (len > 0) {
     const speed = TUNING.moveSpeedTilesPerSec * DT;
-    moveCircle(state.room, ally, (input.moveX / len) * speed, (input.moveY / len) * speed, ALLY_RADIUS, state.exitOpen);
+    moveBody(state, ally, (input.moveX / len) * speed, (input.moveY / len) * speed);
   }
   ally.cooldown = Math.max(0, ally.cooldown - DT);
   if (input.fire && ally.cooldown <= 0) {
@@ -451,30 +491,44 @@ function actEnemy(state, enemy, input) {
   const len = Math.hypot(input.moveX, input.moveY);
   if (len > 0) {
     const speed = def.speedTilesPerSec * DT;
-    moveCircle(state.room, enemy, (input.moveX / len) * speed, (input.moveY / len) * speed, ENEMY_RADIUS, state.exitOpen);
+    moveBody(state, enemy, (input.moveX / len) * speed, (input.moveY / len) * speed);
   }
   enemy.cooldown = Math.max(0, enemy.cooldown - DT);
-  if (!input.fire || enemy.cooldown > 0) return;
-
   const p = state.player;
+
   if (def.attack === 'contact') {
-    if (Math.hypot(p.x - enemy.x, p.y - enemy.y) <= PLAYER_RADIUS + ENEMY_RADIUS + CONTACT_REACH) {
+    // The first hit comes at the first contact, then once per attackSeconds while the contact lasts.
+    if (input.fire && enemy.cooldown <= 1e-9 && Math.hypot(p.x - enemy.x, p.y - enemy.y) <= CONTACT_DISTANCE) {
       enemy.cooldown = def.attackSeconds;
       damagePlayer(state, def.damage, enemy.x, enemy.y);
     }
-  } else {
-    enemy.cooldown = def.attackSeconds;
-    const angle = Math.atan2(enemy.aimY - enemy.y, enemy.aimX - enemy.x);
-    addShot(state, enemy.id, enemy.x, enemy.y, angle, ENEMY_SHOT_SPEED, def.damage, ENEMY_SHOT_RANGE);
+    return;
   }
+
+  // DRONE-SIGHT: it aims for droneAimSeconds, then fires one shot at the centre of the player at that moment.
+  // The next shot follows attackSeconds later, again after the same aim. Losing sight cancels the aim.
+  if (!input.fire) {
+    enemy.aim = null;
+    return;
+  }
+  if (enemy.aim === null) {
+    if (enemy.cooldown > TUNING.droneAimSeconds + 1e-9) return;
+    enemy.aim = TUNING.droneAimSeconds;
+  }
+  enemy.aim -= DT;
+  if (enemy.aim > 1e-9 || enemy.cooldown > 1e-9) return;
+  enemy.cooldown = def.attackSeconds;
+  enemy.aim = null;
+  const angle = Math.atan2(p.y - enemy.y, p.x - enemy.x);
+  addShot(state, enemy.id, enemy.x, enemy.y, angle, TUNING.droneShotSpeedTilesPerSec, def.damage, TUNING.droneShotRangeTiles);
 }
 
 function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false) {
   state.shots.push({
     id: state.nextShotId++,
     owner,
-    x: x + Math.cos(angle) * 0.4,
-    y: y + Math.sin(angle) * 0.4,
+    x,
+    y,
     dx: Math.cos(angle),
     dy: Math.sin(angle),
     speed,
@@ -538,7 +592,7 @@ function hitServer(state, srv, shot) {
     const spawns = state.room.spawns.slice(0, 2);
     for (const cell of spawns) {
       const { x, y } = tileCenter(cell);
-      state.enemies.push({ id: `e${state.nextEnemyId++}`, type: 'drone', x, y, hp: ENEMIES.drone.health, cooldown: ENEMIES.drone.attackSeconds, aimX: x, aimY: y });
+      state.enemies.push({ id: `e${state.nextEnemyId++}`, type: 'drone', x, y, hp: ENEMIES.drone.health, cooldown: 0, aim: null, aimX: x, aimY: y });
     }
     state.events.push({ type: 'server-calls-drones', count: spawns.length });
   }
@@ -555,7 +609,7 @@ function actServer(state) {
   const turn = (srv.rings % 2) * (Math.PI / n); // every second ring is turned, so there is a gap to step through
   for (let i = 0; i < n; i++) {
     const angle = turn + (i * 2 * Math.PI) / n;
-    addShot(state, SERVER_ID, srv.x, srv.y, angle, ENEMY_SHOT_SPEED, TUNING.serverRingDamage, ENEMY_SHOT_RANGE);
+    addShot(state, SERVER_ID, srv.x, srv.y, angle, SERVER_SHOT_SPEED, TUNING.serverRingDamage, SERVER_SHOT_RANGE);
   }
   srv.rings += 1;
   state.events.push({ type: 'server-ring', x: srv.x, y: srv.y });
@@ -576,12 +630,12 @@ function hitAlly(state, ally, shot) {
   if (ally.hp > 0) return; // a Hit that does not destroy an Ally has no other consequence
   state.allies = state.allies.filter((a) => a.id !== ally.id);
   delete state.glitch[ally.id];
-  if (isImpostor) exposeImpostor(state);
+  if (isImpostor) exposeImpostor(state, ally);
   else {
     state.genuineAlliesDestroyed += 1;
     state.penaltySeconds += TUNING.wrongAccusationSeconds;
     damagePlayer(state, TUNING.wrongAccusationDamage, ally.x, ally.y);
-    state.events.push({ type: 'wrong-accusation', ally: ally.id, damage: TUNING.wrongAccusationDamage, seconds: TUNING.wrongAccusationSeconds });
+    state.events.push({ type: 'wrong-accusation', ally: ally.id, x: ally.x, y: ally.y, damage: TUNING.wrongAccusationDamage, seconds: TUNING.wrongAccusationSeconds });
   }
 }
 
@@ -598,7 +652,7 @@ function cancelTell(state) {
 }
 
 /** Destroying the Impostor ends its sabotages and is announced (IMPOSTOR-EXPOSE). */
-function exposeImpostor(state) {
+function exposeImpostor(state, ally) {
   const sab = state.sabotage;
   if (sab.active) {
     const entry = logEntry(state, sab.active.id);
@@ -610,7 +664,7 @@ function exposeImpostor(state) {
   }
   state.player.jam = null;
   state.impostorExposed = true;
-  state.events.push({ type: 'exposed', ally: state.impostorId });
+  state.events.push({ type: 'exposed', ally: state.impostorId, x: ally.x, y: ally.y });
 }
 
 function damagePlayer(state, damage, x, y) {

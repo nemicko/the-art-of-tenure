@@ -172,7 +172,7 @@ test('a finished round becomes a Result that passes every check', () => {
   a.player.hp = 1;
   a.roomTick = 999;
   const g = a.enemies[0];
-  g.x = a.player.x + 0.9; g.y = a.player.y; g.cooldown = 0;
+  g.x = a.player.x + 0.8; g.y = a.player.y; g.cooldown = 0;
   step(a, { [g.id]: () => ({ fire: true }) });
   const lost = resultFromRound(a, opts);
   assert.deepEqual([lost.outcome, lost.lossReason, lost.roomsCleared], ['loss', 'health', 2]);
