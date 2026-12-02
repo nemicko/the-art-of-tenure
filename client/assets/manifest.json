@@ -1,0 +1,470 @@
+{
+  "version": 1,
+  "description": "Welche Textur zu welchem Schlüssel gehört. Siehe client/assets/README.md. file = Pfad unter client/assets/textures/ oder null (dann zeichnet das Spiel den Platzhalter).",
+  "textures": {
+    "player": {
+      "file": null,
+      "kind": "figure",
+      "description": "Der Spieler (Fakultätsmitglied): warme Orange- und Cremetöne.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally": {
+      "file": null,
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "grunt": {
+      "file": null,
+      "kind": "figure",
+      "description": "Gegner Auto-Grader: kalte Cyan-Töne.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "drone": {
+      "file": null,
+      "kind": "figure",
+      "description": "Gegner Chatbot-Drohne: kalte Töne, schwebt.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "slide-bot": {
+      "file": null,
+      "kind": "figure",
+      "description": "Gegner Folien-Roboter: groß und schwer.",
+      "flat": {
+        "frame": [
+          48,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.6
+        ]
+      },
+      "iso": {
+        "frame": [
+          48,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "server": {
+      "file": null,
+      "kind": "figure",
+      "description": "Der Server im Raum 5, belegt 2 x 2 Kacheln.",
+      "flat": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          96
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "shot-player": {
+      "file": null,
+      "kind": "projectile",
+      "description": "Schuss des Spielers (warm, gelb).",
+      "flat": {
+        "frame": [
+          8,
+          8
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          8,
+          8
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "shot-enemy": {
+      "file": null,
+      "kind": "projectile",
+      "description": "Schuss eines Gegners (rot: nur für Bedrohungen).",
+      "flat": {
+        "frame": [
+          8,
+          8
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          8,
+          8
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "floor": {
+      "file": null,
+      "kind": "tile",
+      "description": "Bodenkachel, dunkles Blaugrün mit hellerem Raster. Flach 32x32, isometrisch eine 64x32-Raute.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0
+        ]
+      }
+    },
+    "wall-back": {
+      "file": null,
+      "kind": "tile",
+      "description": "Rückwand von vorn gesehen (ein Band), flache Ansicht. Eine Kachel, kachelbar nach links und rechts.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "wall-side": {
+      "file": null,
+      "kind": "tile",
+      "description": "Seiten- und Vorderwand: eine niedrige Kante.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "desk": {
+      "file": null,
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "chest": {
+      "file": null,
+      "kind": "tile",
+      "description": "Waffenkiste. Eine Kachel.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "door-exit-closed": {
+      "file": null,
+      "kind": "tile",
+      "description": "Ausgang, geschlossen (Rot nur als Warnung). Eine Kachel.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0
+        ]
+      }
+    },
+    "door-exit-open": {
+      "file": null,
+      "kind": "tile",
+      "description": "Ausgang, offen (Amber). Eine Kachel.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0
+        ]
+      }
+    },
+    "door-entrance": {
+      "file": null,
+      "kind": "tile",
+      "description": "Eingang, hinter dem Spieler geschlossen. Eine Kachel.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0
+        ]
+      }
+    }
+  }
+}

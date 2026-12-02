@@ -1,0 +1,85 @@
+// The fixed numbers of a round: one shared definition for the browser, the
+// server and the tests (tenure SHARED-RULES). They are the rows of the Records
+// Tuning, Sabotage, RepairWay, Weapon, Enemy and RoomPlan in
+// aim/tenure/gameplay/tenure.gameplay.aim. test/tuning.test.js compares every
+// value with that file, so a change in the model fails the tests until this
+// file follows.
+
+export const TUNING = Object.freeze({
+  playerMaxHealth: 100,
+  allyMaxHealth: 60,
+  serverMaxHealth: 1500,
+  wrongAccusationDamage: 40,
+  moveSpeedTilesPerSec: 5,
+  allyJamRepairSeconds: 10,
+  firstSabotageSecond: 20,
+  sabotageGapSeconds: 10,
+  maxActiveSabotages: 1,
+  minSabotagesBeforeFinal: 2,
+  timeLimitSeconds: 600,
+  wrongAccusationSeconds: 60,
+  roomClearHeal: 15,
+  allyDamage: 4,
+  allyShotsPerSecond: 2,
+  falseTellSeconds: 1,
+  falseTellIntervalSeconds: 15,
+  serverRingShots: 8,
+  serverRingDamage: 8,
+  serverRingIntervalSeconds: 3,
+});
+
+const sabotage = (o) => Object.freeze(o);
+
+export const SABOTAGE = Object.freeze({
+  'weapon-jam': sabotage({ target: 'player_weapon', endsBy: 'repair', tellSeconds: 1.0, effectSeconds: 0, cooldownSeconds: 25, firstRoom: 2, maxPerRound: 6, finalRoomOnly: false, firstPlayable: true }),
+  'ally-jam': sabotage({ target: 'ally_weapon', endsBy: 'time', tellSeconds: 1.0, effectSeconds: 10, cooldownSeconds: 20, firstRoom: 2, maxPerRound: 4, finalRoomOnly: false, firstPlayable: false }),
+  'server-repair': sabotage({ target: 'server', endsBy: 'time', tellSeconds: 1.5, effectSeconds: 5, cooldownSeconds: 30, firstRoom: 1, maxPerRound: 3, finalRoomOnly: true, firstPlayable: false }),
+  'exit-lock': sabotage({ target: 'exit_door', endsBy: 'time', tellSeconds: 1.5, effectSeconds: 8, cooldownSeconds: 40, firstRoom: 2, maxPerRound: 3, finalRoomOnly: false, firstPlayable: true }),
+  'back-shot': sabotage({ target: 'player_health', endsBy: 'instant', tellSeconds: 1.5, effectSeconds: 0, cooldownSeconds: 20, firstRoom: 3, maxPerRound: 4, finalRoomOnly: false, firstPlayable: true }),
+  blackout: sabotage({ target: 'screen', endsBy: 'time', tellSeconds: 1.0, effectSeconds: 6, cooldownSeconds: 45, firstRoom: 3, maxPerRound: 2, finalRoomOnly: false, firstPlayable: false }),
+  'enemy-call': sabotage({ target: 'enemies', endsBy: 'instant', tellSeconds: 2.0, effectSeconds: 0, cooldownSeconds: 40, firstRoom: 2, maxPerRound: 3, finalRoomOnly: false, firstPlayable: false }),
+  'scramble-controls': sabotage({ target: 'player_controls', endsBy: 'time', tellSeconds: 1.0, effectSeconds: 4, cooldownSeconds: 50, firstRoom: 4, maxPerRound: 2, finalRoomOnly: false, firstPlayable: false }),
+});
+
+/** Health points a back-shot takes; stated in the row's words, not as a field. */
+export const BACK_SHOT_DAMAGE = 15;
+
+export const REPAIR = Object.freeze({
+  minigame: Object.freeze({ movementAllowed: false, hitsRequired: 3, greenZonePercent: 25, barCrossSeconds: 0.8, missPenaltySeconds: 1.0 }),
+  wait: Object.freeze({ movementAllowed: true, waitSeconds: 12 }),
+  mash: Object.freeze({ movementAllowed: false, pressesRequired: 25, decayPressesPerSecond: 2 }),
+});
+
+export const WEAPONS = Object.freeze({
+  'red-pen': Object.freeze({ damage: 10, pellets: 1, shotsPerSecond: 4, rangeTiles: 12 }),
+  'chalk-shotgun': Object.freeze({ damage: 8, pellets: 6, shotsPerSecond: 1.2, rangeTiles: 5 }),
+  'citation-gun': Object.freeze({ damage: 5, pellets: 1, shotsPerSecond: 10, rangeTiles: 9 }),
+});
+
+export const WEAPON_LABELS = Object.freeze({
+  'red-pen': 'Rotstift',
+  'chalk-shotgun': 'Kreide-Schrotflinte',
+  'citation-gun': 'Zitier-Kanone',
+});
+
+export const ENEMIES = Object.freeze({
+  grunt: Object.freeze({ attack: 'contact', health: 20, damage: 5, attackSeconds: 1.0, speedTilesPerSec: 3, threat: 1, firstRoom: 1 }),
+  drone: Object.freeze({ attack: 'shot', health: 30, damage: 6, attackSeconds: 1.5, speedTilesPerSec: 2.5, threat: 2, firstRoom: 2 }),
+  'slide-bot': Object.freeze({ attack: 'contact', health: 100, damage: 15, attackSeconds: 1.5, speedTilesPerSec: 1.5, threat: 4, firstRoom: 3 }),
+});
+
+export const ENEMY_LABELS = Object.freeze({
+  grunt: 'Auto-Grader',
+  drone: 'Chatbot-Drohne',
+  'slide-bot': 'Folien-Roboter',
+});
+
+export const ROOM_PLAN = Object.freeze([
+  Object.freeze({ number: 1, name: 'Faculty kitchen', threatBudget: 4 }),
+  Object.freeze({ number: 2, name: 'Lecture hall', threatBudget: 7 }),
+  Object.freeze({ number: 3, name: 'Library', threatBudget: 10 }),
+  Object.freeze({ number: 4, name: "Dean's office", threatBudget: 13 }),
+  Object.freeze({ number: 5, name: 'Server room', threatBudget: 0 }),
+]);
+
+export const FINAL_ROOM = ROOM_PLAN.length;

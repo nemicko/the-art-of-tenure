@@ -109,3 +109,120 @@ canvas[hidden] { display: none; }
   opacity: 0.6;
   pointer-events: none;
 }
+
+/* --- Playable round --------------------------------------------------- */
+#round-screen:not([hidden]) { display: flex; flex-direction: column; }
+#round-screen .stage { cursor: crosshair; }
+
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.hud-block { display: flex; align-items: center; gap: 0.6rem; }
+.hud-label { color: var(--muted); font-size: 0.8rem; }
+.bar { width: 160px; height: 12px; background: #10181e; border: 1px solid var(--border); }
+.bar-fill { height: 100%; width: 100%; background: #7ad07a; }
+.weapons { display: flex; gap: 0.5rem; }
+.weapon { padding: 0.2rem 0.6rem; border: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
+.weapon.active { border-color: #ffb454; color: var(--text); background: rgba(255, 180, 84, 0.15); }
+.weapon.empty { opacity: 0.5; }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(8, 12, 16, 0.78);
+}
+.overlay[hidden] { display: none; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.key { padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-bottom-width: 3px; color: var(--text); font-size: 0.8rem; }
+.key.hot { border-color: #ffb454; background: rgba(255, 180, 84, 0.2); }
+.status { margin-left: auto; color: var(--text); }
+
+/* Look of the round: Style ServerRoom (tenure) and View GameScreen. */
+#round-screen { background: #0d1113; font-family: "Courier New", ui-monospace, monospace; }
+.game-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1.2rem;
+  background: #0d1113;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: #1a1f22;
+  border: 1px solid #3b4a4f;
+}
+.titles h1 {
+  margin: 0;
+  font-family: Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+  font-stretch: condensed;
+  font-weight: 900;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #f1f1ea;
+}
+.subtitle { margin: 0.2rem 0 0; color: #e0a64a; font-size: 0.85rem; letter-spacing: 0.04em; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 0.8rem; }
+.sound, #round-screen .view-switch button {
+  background: #161c1f;
+  border: 1px solid #3b4a4f;
+  border-radius: 0;
+  color: #cfe3e0;
+  font-family: inherit;
+  padding: 0.4rem 0.8rem;
+}
+.sound[aria-pressed="false"] { color: #6c7c80; }
+#round-screen .view-switch button[aria-pressed="true"] { border-color: #e0a64a; color: #f1f1ea; }
+#round-screen .view-switch button[aria-pressed="false"] { color: #7f9296; }
+#round-screen .hud { background: #0d1113; border-bottom: 0; padding: 0 1.2rem 0.5rem; }
+#round-screen .stage { margin: 0 1.2rem; border: 2px solid #3b4a4f; background: #0d1113; flex: 1; min-height: 0; }
+#round-screen .legend { background: #0d1113; border-top: 0; font-family: inherit; }
+#round-screen .key { border-radius: 0; background: #161c1f; border-color: #3b4a4f; font-family: inherit; }
+#round-screen .key.hot { border-color: #e0a64a; background: rgba(224, 166, 74, 0.2); }
+#round-screen .bar { border-radius: 0; border-color: #3b4a4f; }
+#round-screen .weapon { border-radius: 0; font-family: inherit; }
+#round-screen .status { color: #e0a64a; margin-right: 8rem; }
+#hud-time.late { color: #ff5c5c; }
+#hud-time { margin-left: 0.8rem; }
+.allies { display: inline-flex; gap: 0.4rem; }
+.ally-hp { display: inline-block; width: 46px; height: 10px; background: #10181e; border: 1px solid #3b4a4f; }
+.ally-hp i { display: block; height: 100%; background: #e8c24a; }
+
+.weapon.jammed { border-color: #ff5c5c; color: #ff9b9b; text-decoration: line-through; }
+.repair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: 0 1.2rem 0.4rem; padding: 0.4rem 0.8rem; border: 1px solid #ff5c5c; color: #ffb1b1; font-size: 0.85rem; }
+.repair[hidden] { display: none; }
+.way { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.5rem; border: 1px solid #3b4a4f; color: #cfe3e0; }
+.way.active { border-color: #e0a64a; background: rgba(224, 166, 74, 0.15); }
+.way b { border: 1px solid #3b4a4f; padding: 0 0.35rem; }
+.meter { display: inline-block; width: 70px; height: 8px; background: #10181e; border: 1px solid #3b4a4f; }
+.meter i { display: block; height: 100%; width: 0; background: #7ad07a; }
+.repair-bar { position: relative; width: 260px; height: 16px; background: #10181e; border: 1px solid #3b4a4f; }
+.repair-bar .zone { position: absolute; left: 37.5%; width: 25%; top: 0; bottom: 0; background: rgba(122, 208, 122, 0.45); }
+.repair-bar .marker { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #f1f1ea; }
+.repair-bar .marker.ok { background: #7ad07a; }
+.repair-bar.locked { opacity: 0.5; }

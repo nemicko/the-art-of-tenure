@@ -10,6 +10,7 @@ import { isValidSeed, normalizeSeed, randomSeed } from '../shared/rng.js';
 
 const clientDir = fileURLToPath(new URL('../client', import.meta.url));
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
+const roomsFile = fileURLToPath(new URL('../design/rooms/rooms.json', import.meta.url));
 
 export function createApp({ db, version = 'dev' }) {
   const app = express();
@@ -77,6 +78,9 @@ export function createApp({ db, version = 'dev' }) {
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unbekannter API-Pfad.' }));
 
   // --- Static client --------------------------------------------------------
+
+  // The map variants of the rooms (tenure.gameplay ROOM-MAPS), one source for the browser and the tests.
+  app.get('/rooms.json', (_req, res) => res.type('application/json').sendFile(roomsFile));
 
   app.use('/shared', express.static(sharedDir));
   app.use(express.static(clientDir));
