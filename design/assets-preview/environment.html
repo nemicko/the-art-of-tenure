@@ -51,14 +51,14 @@
         { id: 'mark-ally', title: 'Mark: Ally start (A)', record: G + 'ROOM-MAPS]', note: 'Faint warm ring in the faculty colour. The player start (P, room 1) adds a dot: mark-player.', facings: false },
         { id: 'mark-chest', title: 'Mark: chest spot (T)', record: G + 'WEAPON-CHOICE]', note: 'Faint amber corner brackets under the chest.', facings: false },
         { id: 'wall', title: 'Wall block', record: STYLE, note: 'Grey teal with a pale cyan edge on every side that faces the room, dark baseboard and panel seams. This one stands free, so all four sides face the room.', facings: false },
-        { id: 'wall-back', title: 'Back wall block', record: G + 'FLAT-VIEW]', note: 'The back wall is seen face-on as a 14 px band; only the room side gets the cyan edge. Neighbouring blocks join like masonry.' },
-        { id: 'wall-low', title: 'Low wall edge', record: G + 'FLAT-VIEW]', note: 'Side and front walls are low edges (4 voxels), so they never hide the floor. Cyan edge on the room side.' },
+        { id: 'wall-back', title: 'Back wall block', record: G + 'FLAT-VIEW]', note: 'Game tile (32 × 32 frame, anchor [0, 0]): 18 px of wall top with the cyan edge, then the 14 px face band. Tiles left and right. The full block is wall-back-block.', facings: false },
+        { id: 'wall-low', title: 'Low wall edge', record: G + 'FLAT-VIEW]', note: 'Game tile for side and front walls: a 4-voxel low edge with a cyan lip and 4 px face, fully inside the frame; the same tile in every direction.', facings: false },
         { custom: 'cutaway', title: 'Wall cutaway', record: G + 'WALL-CUTAWAY]', note: 'A block in front of a figure turns half transparent and keeps its cyan edges; the figure keeps a visible outline. Works the same for cover.' },
         { id: 'sign-lecture-hall', title: 'Back wall with room sign', record: G + 'ROOM-NAMES]', note: 'Amber pixel letters on a dark plate with a dim amber frame, flush with the back wall band.', facings: false },
         { custom: 'signs', title: 'All five room signs', record: RP, note: 'Names from Record RoomPlan in the 3 × 5 pixel font of the wall signs.' },
-        { id: 'door-locked', title: 'Door, locked', record: G + 'ROOM-LOCK]', note: 'As it stands in a side wall (E E or X X): posts with amber lights dimmed, hazard stripes along the leaves. Exit before the room is cleared, entrance once the group is in. Amber, not red: a locked door is no threat.', facings: false },
-        { id: 'door-closed', title: 'Door, closed', record: G + 'ROOM-MAPS]', note: 'Steel leaves, lights on, hazard stripes on the threshold.', anim: 'door-opening', fps: 8, facings: false },
-        { id: 'door-open', title: 'Door, open', record: G + 'ROOM-LOCK]', note: 'Leaves slid into the posts, lights at full strength with a white core.', facings: false },
+        { id: 'door-locked', title: 'Door, locked', record: G + 'ROOM-LOCK]', note: 'One game tile; two stacked make the door in the left or right wall (E E / X X). Leaf striped, light dimmed: exit before the room is cleared, entrance once the group is in. Amber, not red: a locked door is no threat.', facings: false },
+        { id: 'door-closed', title: 'Door, closed', record: G + 'ROOM-MAPS]', note: 'One game tile, stacks vertically: a gap in the low wall with an amber frame, a steel leaf in it with an amber light. Symmetric, so entrance and exit use the same texture. The 2-tile version is door-pair-closed.', anim: 'door-opening', fps: 8, facings: false },
+        { id: 'door-open', title: 'Door, open', record: G + 'ROOM-LOCK]', note: 'One game tile: the dark, amber-framed gap with the track of the lowered leaf.', facings: false },
         { id: 'door-back-closed', title: 'Door in a back wall', record: G + 'ROOM-LOCK]', note: 'Not used by the current maps (all doors are in side walls), ready if a map puts one in the back wall: lintel lights on the face.', anim: 'door-back-opening', fps: 8, facings: false }
       ]
     },
@@ -68,7 +68,7 @@
       items: [
         { id: 'kitchen-counter', title: 'Faculty kitchen: counter', record: RP + '[1]', note: 'Cabinets with a light worktop, a mug and paper cups. Room 1b uses it as a long counter (the builder joins tiles).' },
         { id: 'kitchen-table', title: 'Faculty kitchen: table', record: RP + '[1]', note: 'The table of room 1a with a checked cloth hanging down, so it reads as solid cover. A cake box on it: "Congrats on the AI grant".' },
-        { id: 'lecture-seats', title: 'Lecture hall: seat row', record: RP + '[2]', note: 'Seats on a riser facing the stage (+x), the writing tablet of the row behind, armrests every half tile, an end panel with an amber row plate. Runs join into long rows.' },
+        { id: 'lecture-seats', title: 'Lecture hall: seat row', record: RP + '[2]', note: 'One cover tile (game frame 32 × 32): a seat on its riser facing the stage (+x), writing tablet of the row behind, 2-voxel armrests, amber seat number on the front. Tiles stacked in a column read as a seat row. A joined 4-tile row: lecture-seats-row.' },
         { id: 'library-shelf', title: 'Library: shelf', record: RP + '[3]', note: 'Double-sided steel shelf, rows of spines on the face, books lying on top.' },
         { id: 'dean-desk', title: "Dean's office: desk", record: RP + '[4]', note: 'Heavy wood desk with leather top. The monitor faces the room and glows machine cyan: someone else answers the e-mails now.' },
         { id: 'filing-cabinet', title: "Dean's office: filing cabinets", record: RP + '[4]', note: 'Two steel cabinets, one drawer pulled open with files sticking out, a box of files on top.' },
@@ -79,7 +79,7 @@
       title: 'Props',
       intro: 'Chest, kitchen prop and a few pieces of satire. Decor never blocks movement or shots unless the map marks it.',
       items: [
-        { id: 'chest-closed', title: 'Weapon chest', record: G + 'WEAPON-CHOICE]', note: 'Rooms 2 and 3. Dark steel, amber hazard band and corners, the amber reticle of the mark on the lid. Opens in 3 frames: closed, half, open. Pickup colour code: weapon in a chest = amber signal frame.', anim: 'chest-open', fps: 8 },
+        { id: 'chest-closed', title: 'Weapon chest', record: G + 'WEAPON-CHOICE]', note: 'Rooms 2 and 3. One game tile, at the front of the frame. Dark steel, amber hazard band, the amber frame on the lid (pickup colour code) and the reticle of the mark. Opens in 3 frames: closed, half, open. Pickup colour code: weapon in a chest = amber signal frame.', anim: 'chest-open', fps: 8 },
         { id: 'chest-open', title: 'Weapon chest, open', record: G + 'WEAPON-CHOICE]', note: 'Lid up, the inside glows amber with the pickup sparkle.' },
         { id: 'chest-empty', title: 'Weapon chest, empty', record: G + 'WEAPON-CHOICE]', note: 'After the weapon was taken: dark inside, no glow.' },
         { id: 'coffee-machine', title: 'Coffee machine', record: G + 'KITCHEN-PROPS]', note: 'Room 1 (K). A hit makes it shake, flash its display, puff steam and jiggle the cup; an amber pip counts the hit. Cosmetic only, as KITCHEN-PROPS demands.', anim: 'coffee-hit', fps: 10 },

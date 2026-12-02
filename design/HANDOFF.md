@@ -18,36 +18,51 @@ Every task names its role, what to do, where, and when it is done. Start with th
 | A defeated person logs out (warm pixels, "<name> left the game" in amber at the bottom left), with no death pose and no blood | LOG-OUT |
 | Asset scale: a figure fills its texture frame from `client/assets/manifest.json` (32 × 32 px for player, ally, grunt and drone; 48 for slide-bot; 64 for Server; 8 for shots). The room keeps zoom-to-fit, so FLAT-VIEW is unchanged. Fixed zoom steps with a following camera stay a proposal (option D in `design/assets-preview/scale-study.html`). | this handoff |
 
-### Game Design (next rotation): finish the textures
+### Game Design (next rotation)
 
-The asset preview lives in `design/assets-preview/`; open `index.html` by double-click. The models exist, but most are drawn too small and parts are in the wrong language.
-
-1. **Resize models to their frames.** Do this in `data/characters.js`, `data/enemies.js`, `data/weapons.js`, `data/environment.js` and `data/ui.js`, following "Scale at game size" in `CONCEPT.md`:
-   - Figure bodies are about 14 × 7 × 16 voxels (at most 30 × 32 px), with features 2 voxels wide.
-   - Slide-bot fits within 46 × 48 px, Server within 62 × 64 px.
-   - Guns in hand are 8–10 voxels long and 2–3 thick.
-   - Shots fit within 8 × 8 px.
-   - The HUD is drawn at ×2.
-   - Done when `export.html` shows every strip inside its frame without clipping.
-2. **Ally props.** The characters page still has its own archetypes (postdoc, emeritus, adjunct). Change them to ALLY-LOOK: same body, lab coat, cardigan with books, laptop.
-3. **English text** on every page: `screens.html`, `ui.js` and the weapon and enemy labels.
-4. **Export** with `export.html`. Copy the PNG strips into `client/assets/textures/` and paste the entries into `client/assets/manifest.json`, including the anchors from the export. Then run `npm test` (the test `assets.test.js` checks sizes) and look at `http://localhost:8080/?demo=1`.
-5. **Rules still missing:**
+1. **Polish the delivered textures.** They come from `design/assets-preview/`; see "Textures: delivered in this pull request" below. Open `export.html` to see every strip at frame size, then re-export with `node design/assets-preview/export-textures.mjs`.
+2. **Animation strips per state and cover per room.** Tasks X5 and X7 below.
+3. **English text** on the preview pages, where some German remains in `screens.html` and `ui.js`.
+4. **Rules still missing:**
    - Server ring, back-shot and Ally shot speeds
    - slide-bot and Server body size
    - how a shortest route treats corners
-   - the repair-way keys (proposed: 1, 2 and 3)
    - the OutcomeScreen timeline of glitches and sabotages (proposed by the screens page)
+   - the repair-way keys 1, 2 and 3, which Development has already built; state them in JAM-REPAIR and CONTROLS-LEGEND.
+
+### Textures: delivered in this pull request
+
+The textures are **in the game** with this pull request. After the merge, `http://localhost:3000/?demo=1` draws floor, walls, cover, chest, doors, player, Allies, grunt and drone from PNGs instead of the placeholders.
+
+- **Files.** `client/assets/textures/*.png` holds 19 strips, one per key of `client/assets/manifest.json`. That is the 16 original keys plus `ally-1`, `ally-2` and `ally-3` (ALLY-LOOK). `file`, `flat.frames`, `flat.fps` and `flat.anchor` are filled. `fileIso` stays null, because the game is 2D only.
+- **Source.** They are generated from the voxel models in `design/assets-preview/data/*.js`. To change one: edit the model, check it on its page (for example `characters.html`), then run:
+  ```sh
+  node design/assets-preview/export-textures.mjs   # needs Chrome or Edge (or CHROME=<path>); rewrites all PNGs and the manifest entries
+  npm test                                        # test/assets.test.js checks every PNG against its frame
+  ```
+- **Renderer changes in this pull request** (Development's files, please confirm):
+  - `client/src/assets.js`: `frame()` returns the current frame of a texture as a canvas.
+  - `client/src/roundRenderer.js`: `flatActor()` and the new `texturedActor()` keep the hit flash and the glitch tell visible on textured figures. Without this, a texture would hide the tell (FALSE-TELL, HIT-FEEDBACK). They also pick `ally-1`…`ally-3` for Allies `a1`…`a3`, falling back to `ally`.
+
+### Textures: exact integration tasks (can be done by one agent after the merge)
+
+Each task names the file, the place, and the check. Line numbers are at commit time; search for the method name if they moved.
+
+| # | Role | Where | What | Done when |
+| --- | --- | --- | --- | --- |
+| X1 | Development | `client/src/roundRenderer.js` `shot(s)` (about line 547) | Before the coloured rectangle, call `assets.draw(this.ctx, s.owner === 'player' ? 'shot-player' : 'shot-enemy', 'flat', x, y, this.zoom, performance.now() / 1000)` and return if it drew. | `?demo=1` shows the ink round and the red drone bubble. |
+| X2 | Development | Server room (task T09) | Draw the Server with key `server`: 64 × 64, 4 frames, 2 × 2 tiles, anchor from the manifest. | Room 5 shows the Server texture. |
+| X3 | Development | `client/index.html`, `client/src/main.js`, `client/src/roundRenderer.js` (`view === 'iso'` branches) | Remove the view switch "Flach 2D / Isometrisch" and the iso drawing (FLAT-VIEW). | Only the 2D view exists. |
+| X4 | Development | all client text, `shared/tuning.js` WEAPON_LABELS and ENEMY_LABELS | English text (see Decisions): "Health", "Weapons (Q switches)", "Colleagues", "Red pen", "Chalk shotgun", "Citation gun", "Auto-grader", "Chatbot drone", "Slide-bot", and so on. | No German text on screen. |
+| X5 | Game Design | `design/assets-preview/export.html` KEYS, `export-textures.mjs` | Export animation strips per state as new keys: `player-walk`, `player-shoot`, `ally-N-walk`, `grunt-walk`, `drone-shoot`, `*-logout` and the Allies' `*-tell`. | The new keys are in the manifest and the PNGs exist. |
+| X6 | Development | `client/src/roundRenderer.js` `texturedActor()` | Choose the state key (`<key>-walk` while moving, `-shoot` after a shot, `-logout` at zero health) and fall back to `<key>`. | Figures walk and shoot animated. |
+| X7 | Game Design, Development | `desk` key | Each room has its own cover look (kitchen counter, seats, shelf, desk, rack). Add keys `cover-1` … `cover-5` per room number; the renderer picks `cover-<room>` and falls back to `desk`. | The library shows shelves and the server room racks. |
+| X8 | Development | LOG-OUT | Dissolve a figure at zero health and add the event line "<name> left the game" at the bottom left. Strip key `<figure>-logout` from X5. | Matches the rule LOG-OUT. |
 
 ### Development
 
-- **D1. Texture keys.** Add optional keys `ally-1`, `ally-2` and `ally-3` that fall back to `ally` (ALLY-LOOK). Take the anchors from `design/assets-preview/export.html`. Done when three different Ally textures show in `?demo=1`.
-- **D2. English labels.**
-  - `shared/tuning.js` WEAPON_LABELS and ENEMY_LABELS: use red pen, chalk shotgun, citation gun, auto-grader, chatbot drone, slide-bot.
-  - `client/index.html` and all client text become English.
-- **D3. Remove the isometric view.** Remove the view switch (Isometrisch / Flach 2D) and the iso drawing in `client/src/roundRenderer.js` and `isoRenderer.js`, and drop task T13 from `docs/tasks/README.md`. Done when only FLAT-VIEW is drawn.
+- **D1. Textures.** Work through X1 to X8 above. Done in this pull request: the keys `ally-1` to `ally-3`, and hit flash and glitch on textures. X3 removes the iso view, and X4 makes every label English.
 - **D4. New rules in `shared/sim.js`.** Apply BODY (radius 0.4), SHOT-FLIGHT (14 tiles/s, shotgun 6 pellets over 30°), PICKUP (range 1.5, chest counts as cover), ARRIVAL and DRONE-SIGHT (aim 0.5 s, shot 6 tiles/s). The values are already in `shared/tuning.js`. Done when the worked examples G1 to D4 and W1 in `design/hoersaal-demo/SCENE.md` pass as tests.
-- **D5. LOG-OUT.** Add the dissolve effect and the event-feed line.
 - **D6. Windows line endings.** `test/tuning.test.js` splits on `\n` only and fails on a Windows checkout (`core.autocrlf=true`). Split on `/\r?\n/`.
 - **D7. Proposal, not required.** Fixed zoom steps (×1, ×1.5, ×2) with a following camera when a room does not fit (option D). Agree it with Game Design first, because it changes FLAT-VIEW.
 

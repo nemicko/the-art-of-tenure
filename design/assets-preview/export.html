@@ -25,27 +25,38 @@
 
   // Keys, frame sizes and anchors of client/assets/manifest.json (PR #14, development/T06-weapon-jam),
   // flat view only. src: where the picture comes from in our data files.
+  // model / anim: the first id that exists is used (new ids first, the earlier ids as fallback).
+  function fig(key, label, frame, anchor, set, models, extra) {
+    var k = { key: key, kind: 'figure', label: label, frame: frame, anchor: anchor, set: set, model: models, anim: models.map(function (m) { return m + '-idle'; }) };
+    for (var e in (extra || {})) k[e] = extra[e];
+    return k;
+  }
+  function tile(key, label, models) { return { key: key, kind: 'tile', label: label, frame: [32, 32], anchor: [0, 0], set: 'environment', model: models }; }
   var KEYS = [
-    { key: 'player', kind: 'figure', de: 'Spieler', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'player', anim: 'player-idle' },
-    { key: 'ally', kind: 'figure', de: 'Kollege (Ally)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-postdoc', anim: 'ally-postdoc-idle' },
-    { key: 'ally-1', kind: 'figure', de: 'Kollege 1 (Vorschlag)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-postdoc', anim: 'ally-postdoc-idle', proposal: true },
-    { key: 'ally-2', kind: 'figure', de: 'Kollege 2 (Vorschlag)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-emeritus', anim: 'ally-emeritus-idle', proposal: true },
-    { key: 'ally-3', kind: 'figure', de: 'Kollege 3 (Vorschlag)', frame: [32, 32], anchor: [0.5, 0.6], set: 'characters', model: 'ally-adjunct', anim: 'ally-adjunct-idle', proposal: true },
-    { key: 'grunt', kind: 'figure', de: 'Auto-Grader', frame: [32, 32], anchor: [0.5, 0.6], set: 'enemies', model: 'grunt', anim: 'grunt-idle' },
-    { key: 'drone', kind: 'figure', de: 'Chatbot-Drohne', frame: [32, 32], anchor: [0.5, 0.6], set: 'enemies', model: 'drone', anim: 'drone-hover' },
-    { key: 'slide-bot', kind: 'figure', de: 'Folien-Roboter', frame: [48, 48], anchor: [0.5, 0.6], set: 'enemies', model: 'slide-bot', anim: 'slide-bot-idle' },
-    { key: 'server', kind: 'figure', de: 'Server', frame: [64, 64], anchor: [0.5, 0.5], set: 'enemies', model: 'server', anim: 'server-idle' },
-    { key: 'shot-player', kind: 'projectile', de: 'Schuss des Spielers', frame: [8, 8], anchor: [0.5, 0.5], sprite: 'shot-red-pen' },
-    { key: 'shot-enemy', kind: 'projectile', de: 'Schuss eines Gegners', frame: [8, 8], anchor: [0.5, 0.5], sprite: 'shot-drone' },
-    { key: 'floor', kind: 'tile', de: 'Bodenkachel', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'floor-a' },
-    { key: 'wall-back', kind: 'tile', de: 'Rückwand', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'wall-back' },
-    { key: 'wall-side', kind: 'tile', de: 'Seiten- und Vorderwand', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'wall-low' },
-    { key: 'desk', kind: 'tile', de: 'Deckung', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'lecture-seats' },
-    { key: 'chest', kind: 'tile', de: 'Waffenkiste', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'chest-closed' },
-    { key: 'door-exit-closed', kind: 'tile', de: 'Ausgang, geschlossen', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'door-closed' },
-    { key: 'door-exit-open', kind: 'tile', de: 'Ausgang, offen', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'door-open' },
-    { key: 'door-entrance', kind: 'tile', de: 'Eingang', frame: [32, 32], anchor: [0, 0], set: 'environment', model: 'door-closed' }
+    fig('player', 'Player', [32, 32], [0.5, 0.6], 'characters', ['player']),
+    fig('ally', 'Ally (same figure for all, used when the game has no Ally types)', [32, 32], [0.5, 0.6], 'characters', ['ally-1', 'ally-postdoc']),
+    fig('ally-1', 'Ally 1', [32, 32], [0.5, 0.6], 'characters', ['ally-1', 'ally-postdoc'], { proposal: true }),
+    fig('ally-2', 'Ally 2', [32, 32], [0.5, 0.6], 'characters', ['ally-2', 'ally-emeritus'], { proposal: true }),
+    fig('ally-3', 'Ally 3', [32, 32], [0.5, 0.6], 'characters', ['ally-3', 'ally-adjunct'], { proposal: true }),
+    fig('grunt', 'Grunt (auto-grader)', [32, 32], [0.5, 0.6], 'enemies', ['grunt']),
+    fig('drone', 'Drone (chatbot)', [32, 32], [0.5, 0.6], 'enemies', ['drone'], { anim: ['drone-hover', 'drone-idle'] }),
+    fig('slide-bot', 'Slide-bot (projector robot)', [48, 48], [0.5, 0.6], 'enemies', ['slide-bot']),
+    fig('server', 'Server', [64, 64], [0.5, 0.5], 'enemies', ['server']),
+    { key: 'shot-player', kind: 'projectile', label: 'Player shot', frame: [8, 8], anchor: [0.5, 0.5], sprite: ['shot-red-pen', 'shot-ally'] },
+    { key: 'shot-enemy', kind: 'projectile', label: 'Enemy shot', frame: [8, 8], anchor: [0.5, 0.5], sprite: ['shot-drone', 'shot-server'] },
+    tile('floor', 'Floor tile', ['floor-a', 'floor']),
+    tile('wall-back', 'Back wall', ['wall-back', 'wall']),
+    tile('wall-side', 'Side and front wall', ['wall-low', 'wall-side', 'wall']),
+    tile('desk', 'Cover', ['lecture-seats', 'desk', 'abandoned-desk']),
+    tile('chest', 'Weapon chest', ['chest-closed', 'chest']),
+    tile('door-exit-closed', 'Exit, closed', ['door-closed', 'door-locked']),
+    tile('door-exit-open', 'Exit, open', ['door-open']),
+    tile('door-entrance', 'Entrance', ['door-closed'])
   ];
+  function pick(map, ids) {              // first existing entry of a list of ids
+    for (var i = 0; map && i < ids.length; i++) if (map[ids[i]]) return map[ids[i]];
+    return null;
+  }
 
   function bounds(canvases) {            // union of the drawn pixels of all frames
     var b = { x0: 1e9, y0: 1e9, x1: -1, y1: -1 };
@@ -79,14 +90,14 @@
   function strip(k) {
     var fw = k.frame[0], fh = k.frame[1], frames, fps = 0, notes = [], foot = [16, 16];
     if (k.sprite) {
-      var sp = A.weapons && A.weapons.sprites && A.weapons.sprites[k.sprite];
-      if (!sp || !sp.frames) return { missing: 'weapons sprite "' + k.sprite + '"' };
+      var sp = pick(A.weapons && A.weapons.sprites, k.sprite);
+      if (!sp || !sp.frames) return { missing: 'weapons sprite "' + k.sprite.join('" or "') + '"' };
       frames = spriteFrames(sp);
       fps = frames.length > 1 ? (sp.fps || 8) : 0;
     } else {
-      var data = A[k.set] || {}, m = data.models && data.models[k.model];
-      if (!m) return { missing: k.set + ' model "' + k.model + '"' };
-      var an = k.anim && data.animations && data.animations[k.anim];
+      var data = A[k.set] || {}, m = pick(data.models, k.model);
+      if (!m) return { missing: k.set + ' model "' + k.model.join('" or "') + '"' };
+      var an = k.anim && pick(data.animations, k.anim);
       var models = an && an.frames && an.frames.length ? an.frames : [m];
       fps = models.length > 1 ? (an.fps || 8) : 0;
       // no outline for floor and wall tiles that must tile; no shadow inside a fixed frame
@@ -141,7 +152,7 @@
 
   function build() {
     var main = K.page({ title: 'Texture export', subtitle: 'Every key of client/assets/manifest.json (PR #14) as a PNG strip at exactly the manifest frame size, flat view only: frames side by side, hard pixels, transparent background. Download the files into client/assets/textures/ and paste the entries below into the manifest. The active palette set is exported; use ServerRoom.', current: '' });
-    var results = [];
+    var results = [], missing = [];
     var sAll = K.section(main, 'All files');
     var cAll = K.card(sAll, { title: 'Download and manifest' });
     cAll.el.classList.add('tk-wide');
@@ -153,12 +164,13 @@
       KEYS.filter(function (k) { return k.kind === group[0]; }).forEach(function (k) {
         var r;
         try { r = strip(k); } catch (e) { r = { missing: 'an error: ' + e.message }; }
-        var card = K.card(s, { title: k.key + (k.proposal ? ' · proposal' : ''), record: k.de + ' · ' + k.frame.join(' × ') + ' px' + (r.frames ? ' · ' + r.frames + (r.frames > 1 ? ' frames @ ' + r.fps + ' fps' : ' frame') : '') });
+        var card = K.card(s, { title: k.key + (k.proposal ? ' · proposal' : ''), record: k.label + ' · ' + k.frame.join(' × ') + ' px' + (r.frames ? ' · ' + r.frames + (r.frames > 1 ? ' frames @ ' + r.fps + ' fps' : ' frame') : '') });
         if (r.missing) {
           var p = document.createElement('p');
           p.className = 'tk-note ex-bad';
           p.textContent = 'Not exported: the data files have no ' + r.missing + '. The game keeps its placeholder.';
           card.body.appendChild(p);
+          missing.push(k.key);
           return;
         }
         var row = document.createElement('div');
@@ -209,10 +221,27 @@
     pre.className = 'ex-pre';
     pre.textContent = json;
     cAll.body.appendChild(pre);
+    return { results: results, missing: missing };
   }
 
-  build();
+  var built = build();
   K.onPaletteChange(build);
+
+  // Dump mode for export-textures.mjs: export.html?dump=1 writes every strip as a data URL into
+  // <pre id="dump"> and sets the title to DUMP READY. Always in the ServerRoom palette.
+  if (/[?&]dump=1/.test(location.search)) {
+    if (K.paletteSet !== 'serverroom') { K.paletteSet = 'serverroom'; K.palette = K.sets.serverroom; built = build(); }
+    var out = { textures: {}, missing: built.missing };
+    built.results.forEach(function (x) {
+      out.textures[x.k.key] = { png: x.r.canvas.toDataURL('image/png'), frame: x.k.frame, frames: x.r.frames, fps: x.r.fps, anchor: x.r.anchor, notes: x.r.notes.map(function (n) { return n[1]; }) };
+    });
+    var dump = document.createElement('pre');
+    dump.id = 'dump';
+    dump.style.display = 'none';
+    dump.textContent = JSON.stringify(out);
+    document.body.appendChild(dump);
+    document.title = 'DUMP READY';
+  }
 })();
 </script>
 </body>

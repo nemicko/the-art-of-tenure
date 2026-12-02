@@ -201,130 +201,104 @@
     return c;
   }
 
-  // ------------------------------------------------------------------ grunt
-  // The auto-grader: a boxy exam scanner on short legs. 10 x 10 x 16.
-  // Face = a scanner window with the scan line as its eye; exams wait in the tray on
-  // top, a graded sheet hangs out of the front slot; the right arm carries the
-  // red-ink stamp (its contact attack). Red only while it attacks (FEEDBACK [enemies] 3).
-  // pose: legL / legR [dy, dz], bob, lean (forward in y), scan (row 0..2 or -1 = off),
-  //       eye ('a' normal, 'r' attacking), stamp ('rest' | 'up' | 'slam'), flutter
-  function gruntGrid(p) {
-    p = p || {};
-    var g = new Grid(10, 10, 16);
-    var bob = p.bob || 0, ln = p.lean || 0;
-    function leg(lx, pose) {
-      var dy = pose ? pose[0] : 0, dz = pose ? pose[1] : 0;
-      g.box(lx, 4 + dy, dz + 1, lx + 1, 5 + dy, 3 + bob, 'l');
-      g.box(lx, 3 + dy, dz, lx + 1, 6 + dy, dz, 'b');
+  // ------------------------------------------------------------ death (all)
+  // Shared death for the machines: eye out and sparks, then the body sinks into a low
+  // scrap pile in steps while debris (paper, shards, slides, forms) scatters around it.
+  // opts: eye (chars that go dark), debris (char), seed, steps
+  function deathGrids(g0, opts) {
+    var frames = [], R = rng(opts.seed || 1), steps = opts.steps || 5;
+    var top = 0;
+    for (var z = 0; z < g0.h; z++) for (var i = 0; i < g0.w * g0.d; i++) if (g0.v[z * g0.w * g0.d + i] !== '.') top = z;
+    var g = g0.clone();
+    (opts.eye || []).forEach(function (c) { g.recolor(c, 'k'); });
+    var sparks = g.clone();
+    for (var k = 0; k < 3; k++) {
+      var sx = 1 + (R() * (g.w - 3) | 0), sy = R() * g.d | 0;
+      sparks.box(sx, sy, top, sx + 1, sy, top, 'a');
     }
-    leg(2, p.legL);
-    leg(6, p.legR);
-    var z0 = 4 + bob, fy = 7 + ln;
-    g.box(2, 3 + ln, z0, 7, 6 + ln, z0, 'l');                        // hip
-    g.box(1, 2 + ln, z0 + 1, 8, 7 + ln, z0 + 7, 'b');                // body
-    g.box(1, 2 + ln, z0 + 7, 8, 7 + ln, z0 + 7, 'a');                // lit top rim
-    g.box(2, 3 + ln, z0 + 7, 7, 6 + ln, z0 + 7, 'w');                // lid
-    g.box(1, 2 + ln, z0 + 1, 8, 7 + ln, z0 + 1, 'd');                // dark base band
-    // front: output slot with a graded sheet, scanner window with the scan line
-    g.box(3, fy, z0 + 2, 6, fy, z0 + 2, 'k');
-    g.box(3, fy + 1, z0 + 2, 6, fy + 1, z0 + 2, 'i');
-    g.box(2, fy, z0 + 4, 7, fy, z0 + 6, 'k');
-    if (p.scan !== -1) {
-      var sz = z0 + 4 + (p.scan === undefined ? 1 : p.scan);
-      g.box(2, fy, sz, 7, fy, sz, p.eye || 'a');
+    frames.push(sparks);
+    for (var s = 1; s < steps; s++) {
+      var f = s / (steps - 1);                          // 0..1: how far it has collapsed
+      var keep = Math.max(2, Math.round((top + 1) * (1 - 0.8 * f)));
+      var out = new Grid(g.w, g.d, g.h);
+      for (var zz = 0; zz <= top; zz++) for (var y = 0; y < g.d; y++) for (var x = 0; x < g.w; x++) {
+        var c = g.get(x, y, zz);
+        if (c === '.') continue;
+        var nz = Math.floor(zz * keep / (top + 1));
+        var nx = x;
+        if (s >= 3 && zz > top / 2) nx += x < g.w / 2 ? -1 : 1;   // the upper half splits apart
+        nx = Math.max(0, Math.min(g.w - 1, nx));
+        out.set(nx, y, nz, c);
+      }
+      var n = 4 + s * 2;
+      for (var d = 0; d < n; d++) {                     // debris, 2 voxels each, falling to the floor
+        var dx = R() * (g.w - 1) | 0, dy = R() * g.d | 0;
+        var dz = s === steps - 1 ? 0 : Math.max(0, Math.round(R() * (top + 1) * (1 - f)));
+        out.box(dx, dy, dz, dx + 1, dy, dz, d % 3 === 2 ? 'l' : (opts.debris || 'i'));
+      }
+      frames.push(out);
     }
-    g.box(1, fy + 1, z0 + 7, 8, fy + 1, z0 + 7, 'w');                // visor: a frown
-    // barcode label on the right side
-    g.box(8, 3 + ln, z0 + 3, 8, 6 + ln, z0 + 4, 'i');
-    g.box(8, 4 + ln, z0 + 3, 8, 4 + ln, z0 + 4, 'k');
-    g.box(8, 6 + ln, z0 + 3, 8, 6 + ln, z0 + 4, 'k');
-    // paper tray on top with ungraded exams
-    g.box(2, 2 + ln, z0 + 8, 7, 4 + ln, z0 + 8, 'l');
-    g.box(3, 2 + ln, z0 + 9, 6, 3 + ln, z0 + 9, 'i');
-    var fl = p.flutter ? 1 : 0;
-    g.box(3 + fl, 2 + ln, z0 + 10, 5 + fl, 2 + ln, z0 + 10, 'i');
-    // left arm
-    g.box(0, 4 + ln, z0 + 3, 0, 5 + ln, z0 + 6, 'l');
-    g.box(0, 4 + ln, z0 + 2, 0, 5 + ln, z0 + 2, 'w');
-    // right arm and the red-ink stamp
-    var st = p.stamp || 'rest';
-    if (st === 'rest') {
-      g.box(9, 4 + ln, z0 + 5, 9, 5 + ln, z0 + 6, 'l');
-      g.box(9, 6 + ln, z0 + 4, 9, 7 + ln, z0 + 4, 'l');
-      g.box(9, 8, z0 + 2, 9, 8, z0 + 3, 'l');
-      g.box(8, 8, z0, 9, 9, z0 + 1, 'w');
-      g.box(8, 8, z0 - 1, 9, 9, z0 - 1, p.pad || 'k');               // inked red only while attacking
-    } else if (st === 'up') {
-      g.box(9, 4 + ln, z0 + 5, 9, 5 + ln, z0 + 8, 'l');
-      g.box(9, 6 + ln, z0 + 8, 9, 7 + ln, z0 + 8, 'l');
-      g.box(8, 8, z0 + 10, 9, 9, z0 + 11, 'w');
-      g.box(9, 8, z0 + 9, 9, 8, z0 + 9, 'l');
-      g.box(8, 8, z0 + 9, 8, 9, z0 + 9, 'r');
-      g.set(9, 9, z0 + 9, 'r');
-    } else {
-      g.box(9, 4 + ln, z0 + 5, 9, 5 + ln, z0 + 6, 'l');
-      g.box(9, 6 + ln, z0 + 3, 9, 7 + ln, z0 + 4, 'l');
-      g.box(9, 8, 3, 9, 8, z0 + 2, 'l');
-      g.box(8, 8, 1, 9, 9, 2, 'w');
-      g.box(8, 8, 0, 9, 9, 0, 'r');
-      g.box(6, 9, 0, 7, 9, 0, 'r');                                   // red ink splash
-    }
-    return g;
+    return frames;
   }
 
-  // Death in 5 frames: sparks and eye out, the tray pops, the body breaks into the
-  // casing and the tray, both fall, a low scrap pile with graded exams stays.
-  function gruntDestroyedGrid(step) {
-    var g;
-    if (step === 0) {
-      g = gruntGrid({ scan: -1 });
-      g.box(2, 3, 13, 3, 3, 13, 'a').box(7, 7, 9, 7, 7, 10, 'a');    // sparks
-      g.shift(function (x, y, z) { return z >= 12; }, 0, 0, 1);       // tray jumps
-      return g;
+  // ------------------------------------------------------------------ grunt
+  // The auto-grader: a boxy exam scanner on short legs. 14 x 6 x 16 -> 32 x 32 px flat.
+  // Top: the paper tray with a stack of exams. Front: the output slot with a sheet and
+  // the scanner window with a 2-voxel scan bar as its eye. Right hand: the stamp, inked
+  // red only in the attack frames (FEEDBACK [enemies] 3).
+  // pose: legL / legR [dy, dz], bob, scan (0 | 1 = bar position, -1 off), eye, stamp, pad, flutter
+  function gruntGrid(p) {
+    p = p || {};
+    var g = new Grid(14, 6, 16);
+    var bob = p.bob || 0;
+    function leg(lx, pose) {
+      var dy = pose ? pose[0] : 0, dz = pose ? pose[1] : 0;
+      g.box(lx, 2 + dy, dz + 1, lx + 1, 3 + dy, 3 + bob, 'l');
+      g.box(lx - 1, 1 + dy, dz, lx + 2, 4 + dy, dz, 'b');
     }
-    g = new Grid(10, 10, 16);
-    if (step === 1) {
-      g.box(2, 4, 0, 3, 5, 2, 'l').box(6, 4, 0, 7, 5, 2, 'l');
-      g.box(2, 3, 0, 3, 6, 0, 'b').box(6, 3, 0, 7, 6, 0, 'b');
-      g.box(2, 3, 3, 7, 6, 3, 'l');
-      g.box(1, 2, 4, 8, 7, 10, 'b').box(1, 2, 4, 8, 7, 4, 'd');
-      g.box(1, 2, 10, 8, 7, 10, 'a').box(2, 3, 10, 7, 6, 10, 'w');
-      g.box(2, 7, 7, 7, 7, 9, 'k');
-      g.box(3, 7, 5, 6, 7, 5, 'k');
-      g.box(8, 8, 0, 9, 9, 1, 'w');
-      g.box(1, 1, 13, 6, 3, 13, 'l');                                 // tray flies off
-      g.box(1, 4, 15, 2, 4, 15, 'i').box(6, 0, 14, 7, 0, 14, 'i').box(8, 5, 12, 9, 5, 12, 'i');
-      return g;
+    leg(3, p.legL);
+    leg(9, p.legR);
+    var z0 = 4 + bob;
+    g.box(3, 1, z0, 10, 4, z0, 'l');                                   // hip
+    g.box(1, 0, z0 + 1, 12, 5, z0 + 8, 'b');                           // body
+    g.box(1, 0, z0 + 1, 12, 5, z0 + 1, 'd');                           // dark base band
+    g.box(1, 0, z0 + 8, 12, 5, z0 + 8, 'a');                           // lit rim
+    g.box(2, 1, z0 + 8, 11, 4, z0 + 8, 'w');                           // lid
+    // front: output slot with a graded sheet, scanner window with the scan bar
+    g.box(3, 5, z0 + 2, 10, 5, z0 + 3, 'k');
+    g.box(4, 5, z0 + 2, 9, 5, z0 + 2, 'i');
+    g.box(2, 5, z0 + 4, 11, 5, z0 + 7, 'k');
+    if (p.scan !== -1) {
+      var sz = z0 + 5 + (p.scan || 0);
+      g.box(3, 5, sz, 10, 5, sz + 1, p.eye || 'a');
     }
-    if (step === 2) {
-      g.box(2, 4, 0, 3, 5, 1, 'l').box(6, 5, 0, 7, 6, 0, 'l');
-      g.box(1, 2, 1, 8, 7, 7, 'b').box(1, 2, 1, 8, 7, 1, 'd');
-      g.box(1, 2, 7, 8, 7, 7, 'a').box(2, 3, 7, 7, 6, 7, 'w');
-      g.box(2, 7, 4, 7, 7, 6, 'k');
-      g.box(8, 8, 0, 9, 9, 1, 'w');
-      g.box(0, 0, 10, 5, 2, 10, 'l');
-      g.box(0, 5, 12, 1, 5, 12, 'i').box(7, 0, 11, 8, 0, 11, 'i').box(8, 4, 9, 9, 4, 9, 'i').box(4, 9, 8, 5, 9, 8, 'i');
-      return g;
+    // top: paper tray with ungraded exams
+    g.box(2, 0, z0 + 9, 11, 3, z0 + 9, 'l');
+    var fl = p.flutter ? 1 : 0;
+    g.box(3, 0, z0 + 10, 10, 2, z0 + 10, 'i');
+    g.box(4 + fl, 0, z0 + 11, 9 + fl, 1, z0 + 11, 'i');
+    // left arm
+    g.box(0, 2, z0 + 3, 0, 3, z0 + 7, 'l');
+    g.box(0, 2, z0 + 1, 0, 3, z0 + 2, 'w');
+    // right arm and the stamp
+    var st = p.stamp || 'rest';
+    var pad = p.pad || 'k';
+    if (st === 'rest') {
+      g.box(13, 2, z0 + 4, 13, 3, z0 + 7, 'l');
+      g.box(13, 4, z0 + 1, 13, 5, z0 + 3, 'l');
+      g.box(12, 4, z0 - 2, 13, 5, z0, 'w');
+      g.box(12, 4, z0 - 3, 13, 5, z0 - 3, pad);
+    } else if (st === 'up') {
+      g.box(13, 2, z0 + 5, 13, 3, z0 + 9, 'l');
+      g.box(12, 4, z0 + 10, 13, 5, z0 + 11, 'w');
+      g.box(12, 4, z0 + 9, 13, 5, z0 + 9, pad);
+    } else {
+      g.box(13, 2, z0 + 4, 13, 3, z0 + 7, 'l');
+      g.box(13, 4, 2, 13, 5, z0 + 3, 'l');
+      g.box(12, 4, 1, 13, 5, 1, 'w');
+      g.box(12, 4, 0, 13, 5, 0, pad);
+      g.box(10, 5, 0, 11, 5, 0, 'r');                                   // red ink splash
     }
-    if (step === 3) {
-      // the casing tips over backwards, face up; the tray lands behind it
-      g.box(1, 1, 0, 8, 6, 4, 'b').box(1, 1, 4, 8, 6, 4, 'a');
-      g.box(2, 2, 4, 7, 5, 4, 'w').box(2, 6, 1, 7, 6, 3, 'k');
-      g.box(3, 4, 4, 6, 4, 4, 'k');
-      g.box(1, 7, 0, 2, 8, 0, 'l').box(6, 8, 0, 7, 9, 0, 'l');
-      g.box(8, 8, 0, 9, 9, 1, 'w');
-      g.box(0, 0, 2, 5, 0, 3, 'l');
-      g.box(0, 5, 7, 1, 5, 7, 'i').box(7, 0, 6, 8, 0, 6, 'i').box(8, 7, 4, 9, 7, 4, 'i').box(3, 9, 3, 4, 9, 3, 'i');
-      return g;
-    }
-    // step 4: a low scrap pile with graded exams around it
-    g.box(2, 2, 0, 7, 6, 2, 'b').box(2, 2, 0, 7, 6, 0, 'd').box(2, 2, 2, 7, 6, 2, 'a');
-    g.box(3, 3, 2, 6, 5, 2, 'w').box(4, 4, 2, 5, 4, 2, 'k');
-    g.box(1, 7, 0, 2, 8, 0, 'l').box(7, 0, 0, 8, 1, 0, 'l').box(8, 7, 0, 9, 8, 0, 'w');
-    g.box(0, 1, 0, 3, 1, 0, 'l');
-    g.box(0, 4, 0, 0, 5, 0, 'i').box(1, 9, 0, 2, 9, 0, 'i').box(4, 8, 0, 5, 8, 0, 'i');
-    g.box(8, 3, 0, 9, 3, 0, 'i').box(3, 0, 0, 4, 0, 0, 'i').box(6, 8, 0, 6, 9, 0, 'i');
-    g.box(8, 9, 0, 9, 9, 0, 'w');                                      // the stamp, face down
     return g;
   }
 
@@ -334,13 +308,13 @@
       id: 'grunt',
       name: 'Grunt (auto-grader)',
       record: 'tenure.gameplay#Record:Enemy[grunt]',
-      colors: colorsOf('abwildkr')
+      colors: colorsOf('abwidlkr')
     }, g0);
     out.models.grunt = base;
     var F = function (p) { return frameOf(base, g0, gruntGrid(p)); };
     out.animations['grunt-idle'] = anim('grunt-idle', 'grunt idle', 'grunt', 2, true,
-      [F({ scan: 1 }), F({ scan: 2 })],
-      'The scan line steps through its window, looking for something to grade.');
+      [F({ scan: 0 }), F({ scan: 1 })],
+      'The scan bar steps through its window, looking for something to grade.');
     out.animations['grunt-walk'] = anim('grunt-walk', 'grunt run', 'grunt', 8, true, [
       F({ legL: [1, 1], legR: [-1, 0] }),
       F({ bob: 1, flutter: 1 }),
@@ -348,100 +322,60 @@
       F({ bob: 1, flutter: 1 })
     ], 'Contact, pass, contact, pass: short quick steps, the body bobs, the top exam flutters. 3 tiles per second.');
     out.animations['grunt-attack'] = anim('grunt-attack', 'grunt stamp', 'grunt', 12, false, [
-      F({ stamp: 'up', eye: 'r', scan: 2 }),
-      F({ stamp: 'slam', eye: 'r', scan: 1, lean: 1, bob: -1 }),
-      F({ stamp: 'rest', scan: 1, pad: 'r' })
-    ], 'Wind-up: eye red, stamp up. Slam: GRADED, in red ink. Settle. One stamp per attackSeconds (1.0 s).');
+      F({ stamp: 'up', eye: 'r', pad: 'r', scan: 1 }),
+      F({ stamp: 'slam', eye: 'r', pad: 'r', bob: -1 }),
+      F({ stamp: 'rest', pad: 'r' })
+    ], 'Wind-up: scan bar red, stamp up and inked. Slam: GRADED, in red ink. Settle. One stamp per attackSeconds (1.0 s).');
     out.animations['grunt-hit'] = anim('grunt-hit', 'grunt hit', 'grunt', 12, false,
       [flashOf(base), variant(base, [])], 'One frame in ink, then normal.');
     out.animations['grunt-destroyed'] = anim('grunt-destroyed', 'grunt destroyed', 'grunt', 10, false,
-      [0, 1, 2, 3, 4].map(function (s) { return frameOf(base, g0, gruntDestroyedGrid(s)); }),
-      'Sparks and the eye goes out, the tray pops, the casing tips over, a scrap pile with graded exams stays.');
+      deathGrids(g0, { eye: ['a'], debris: 'i', seed: 7 }).map(function (g) { return frameOf(base, g0, g); }),
+      'Scan bar out and sparks, the scanner sinks and splits, graded exams scatter, a low scrap pile stays.');
     out.animations['grunt-spawn'] = anim('grunt-spawn', 'grunt spawn', 'grunt', 12, false,
-      spawnFrames(base, g0, 7), 'Printed layer by layer from the floor up; the cyan line is the print head.');
+      spawnFrames(base, g0, 7), 'Printed layer by layer from the floor up; the bright line is the print head.');
   }
-
 
   // ------------------------------------------------------------------ drone
-  // The chatbot drone: a hovering disc with one eye and a speech bubble on a stalk.
-  // 11 x 11 x 12, lift 6. Before every shot the typing dots fill red one by one and
-  // the bubble grows (DRONE-FIRE: the player sees it aim for droneAimSeconds = 0.5 s).
-  // pose: lights (0..3 rim light step), eye ('a' | 'r' | 'k'), bubble (0 none, 1 normal,
-  //       2 bigger, 3 biggest), dots (red dots 0..3), back (recoil in y), flash, tilt
+  // The chatbot drone: an oval hover saucer (14 x 8) with one 2-voxel eye on its front
+  // and a speech bubble with three typing dots lying on its top, where the 2D view sees
+  // it. 14 x 8 x 8, lift 4 -> 32 x 32 px flat (the lift is inside the frame).
+  // Before each shot the dots fill red one by one and the bubble grows (DRONE-FIRE aim).
+  // pose: hz (bob -1..1), lights, eye, bubble (0..3), dots (red dots 0..3), flash
   function droneGrid(p) {
     p = p || {};
-    var g = new Grid(11, 11, 12);
-    var c = 5;
-    g.disc(c, c, 3, 0, 'd');                                         // underside
-    g.disc(c, c, 1, 0, 'a');                                         // thruster glow
-    g.disc(c, c, 5, 1, 'b');                                         // rim
-    g.disc(c, c, 5, 2, 'w');                                         // top plate
-    g.disc(c, c, 3, 3, 'b');                                         // dome
-    g.disc(c, c, 1, 4, 'w');
-    // rim lights run around the disc
-    var ring = [[5, 0], [9, 2], [10, 6], [8, 9], [2, 9], [0, 6], [1, 2], [5, 10]];
-    var step = p.lights || 0;
-    ring.forEach(function (q, i) { if ((i + step) % 4 === 0 && q[1] !== 10) g.set(q[0], q[1], 1, 'a'); });
-    // the eye on the front of the rim
-    g.box(4, 10, 1, 6, 10, 2, 'k');
-    g.set(5, 10, 1, p.eye || 'a').set(5, 10, 2, p.eye || 'a');
-    // speech bubble on a stalk, typing dots on its front
+    var g = new Grid(14, 8, 8);
+    var o = 1 + (p.hz || 0);
+    function oval(z, rx, ry, c) {
+      for (var y = 0; y < 8; y++) for (var x = 0; x < 14; x++) {
+        var dx = (x - 6.5) / rx, dy = (y - 3.5) / ry;
+        if (dx * dx + dy * dy <= 1.0) g.set(x, y, z, c);
+      }
+    }
+    oval(o, 4.6, 2.6, 'd');
+    g.box(6, 3, o, 7, 4, o, 'a');                                       // thruster
+    oval(o + 1, 7.2, 4.2, 'b');                                         // rim
+    oval(o + 2, 7.2, 4.2, 'b');
+    oval(o + 3, 6.4, 3.6, 'w');                                         // top plate
+    // rim lights blink in turn (2 voxels each)
+    [[1, 2], [11, 2], [1, 5], [11, 5]].forEach(function (q, i) {
+      if ((i + (p.lights || 0)) % 2 === 0) g.box(q[0], q[1], o + 1, q[0] + 1, q[1], o + 1, 'a');
+    });
+    // the eye on the front, 2 x 2 in a dark socket
+    g.box(5, 7, o + 1, 8, 7, o + 2, 'k');
+    g.box(6, 7, o + 1, 7, 7, o + 2, p.eye || 'a');
+    if (p.flash) { g.box(5, 7, o + 1, 8, 7, o + 2, 'r'); g.box(6, 7, o + 1, 7, 7, o + 2, 'i'); }
+    // the speech bubble on top, with a tail and three 2-voxel typing dots
     var b = p.bubble === undefined ? 1 : p.bubble;
-    g.box(5, 5, 5, 5, 5, 5, 'l');
     if (b > 0) {
-      var x0 = 3 - b, x1 = 7 + b, z0 = 6, z1 = 8 + b;
-      g.box(x0, 4, z0, x1, 5, z1, 'i');
-      [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].forEach(function (q) { g.box(q[0], 4, q[1], q[0], 5, q[1], '.'); });
-      g.box(3, 5, 5, 4, 5, 5, 'i');                                  // bubble tail
-      var dz = Math.round((z0 + z1) / 2);
-      var red = p.dots || 0;
-      [3, 5, 7].forEach(function (x, i) { g.box(x, 5, dz, x, 5, dz, i < red ? 'r' : 'b'); });
+      var x0 = 3 - b, x1 = 10 + b, y0 = b >= 3 ? 0 : 1, y1 = b >= 2 ? 5 : 4;
+      g.box(x0, y0, o + 4, x1, y1, o + 4, 'i');
+      [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (q) { g.set(q[0], q[1], o + 4, '.'); });
+      g.box(x0 + 1, y1 + 1, o + 4, x0 + 2, y1 + 1, o + 4, 'i');        // tail
+      var red = p.dots || 0, dy = Math.round((y0 + y1) / 2);
+      [3, 6, 9].forEach(function (x, i) {
+        g.box(x, dy, o + 4, x + 1, dy, o + 4, i < red ? 'r' : 'b');
+      });
     }
-    if (p.tilt) {                                                    // lean into the move
-      g.shift(function (x, y, z) { return z <= 4 && y >= 7; }, 0, 0, -1 + (p.tilt > 0 ? 0 : 0));
-      g.shift(function (x, y, z) { return z >= 5; }, 0, -1, 0);
-    }
-    if (p.back) g.shift(function () { return true; }, 0, -p.back, 0);
-    if (p.flash) {
-      g.box(4, 10, 1, 6, 10, 2, 'r');
-      g.set(5, 10, 1, 'i').set(5, 10, 2, 'i');
-    }
-    return g;
-  }
-
-  function droneDestroyedGrid(step) {
-    var g;
-    if (step === 0) {
-      g = droneGrid({ eye: 'k', bubble: 1 });
-      g.box(2, 3, 3, 3, 3, 3, 'a').box(8, 7, 2, 8, 7, 3, 'a');
-      return g;
-    }
-    if (step === 1) {                                                // the bubble pops
-      g = droneGrid({ eye: 'k', bubble: 0 });
-      g.box(1, 4, 9, 2, 4, 9, 'i').box(8, 4, 10, 9, 4, 10, 'i').box(4, 3, 11, 5, 3, 11, 'i').box(6, 5, 7, 7, 5, 7, 'i');
-      g.box(9, 6, 3, 9, 6, 4, 'a');
-      return g;
-    }
-    g = new Grid(11, 11, 12);
-    if (step === 2) {                                                // tilts and falls
-      g.disc(5, 5, 5, 3, 'b').disc(5, 5, 5, 4, 'w').disc(5, 5, 3, 5, 'b');
-      g.shift(function (x, y, z) { return x >= 6; }, 0, 0, -2);
-      g.shift(function (x, y, z) { return x >= 3 && x < 6; }, 0, 0, -1);
-      g.box(0, 2, 9, 1, 2, 9, 'i').box(9, 3, 8, 10, 3, 8, 'i').box(4, 1, 10, 5, 1, 10, 'i');
-      return g;
-    }
-    if (step === 3) {                                                // hits the floor
-      g.disc(5, 5, 5, 0, 'b').disc(5, 5, 5, 1, 'w').disc(5, 5, 3, 2, 'b');
-      g.shift(function (x, y, z) { return x <= 3; }, 0, 0, 1);
-      g.box(4, 10, 0, 6, 10, 0, 'k');
-      g.box(0, 1, 3, 1, 1, 3, 'i').box(9, 2, 2, 10, 2, 2, 'i').box(3, 0, 4, 4, 0, 4, 'i');
-      return g;
-    }
-    // step 4: a cracked disc with bubble shards around it
-    g.disc(5, 5, 5, 0, 'b').disc(5, 5, 4, 1, 'w').disc(5, 5, 2, 1, 'd');
-    g.box(3, 5, 1, 7, 5, 1, 'k').box(5, 3, 1, 5, 7, 1, 'k');
-    g.box(0, 0, 0, 1, 0, 0, 'i').box(9, 0, 0, 10, 0, 0, 'i').box(0, 9, 0, 0, 10, 0, 'i').box(9, 10, 0, 10, 10, 0, 'i');
-    g.box(4, 10, 0, 6, 10, 0, 'k');
     return g;
   }
 
@@ -452,162 +386,102 @@
       name: 'Drone (chatbot drone)',
       record: 'tenure.gameplay#Record:Enemy[drone]',
       colors: colorsOf('abwidlkr'),
-      lift: 6
+      lift: 4
     }, g0);
     out.models.drone = base;
-    var F = function (p, lift) { return frameOf(base, g0, droneGrid(p), lift === undefined ? null : { lift: lift }); };
+    var F = function (p) { return frameOf(base, g0, droneGrid(p)); };
     out.animations['drone-hover'] = anim('drone-hover', 'drone hover', 'drone', 6, true, [
-      F({ lights: 0 }, 6), F({ lights: 1 }, 7), F({ lights: 2 }, 6), F({ lights: 3 }, 5)
-    ], 'lift 6, 7, 6, 5; the rim lights run round, the shadow stays.');
+      F({ lights: 0, hz: 0 }), F({ lights: 1, hz: 1 }), F({ lights: 0, hz: 0 }), F({ lights: 1, hz: -1 })
+    ], 'Bobs 1 voxel up and down inside its frame (lift stays 4); the rim lights blink in turn.');
     out.animations['drone-move'] = anim('drone-move', 'drone move', 'drone', 6, true, [
-      F({ lights: 0, tilt: 1 }, 6), F({ lights: 1, tilt: 1 }, 6), F({ lights: 2, tilt: 1 }, 5), F({ lights: 3, tilt: 1 }, 5)
-    ], 'Leans into the move, the bubble trails behind. 2.5 tiles per second.');
+      F({ lights: 0, hz: 1 }), F({ lights: 1, hz: 1 }), F({ lights: 0, hz: 0 }), F({ lights: 1, hz: 0 })
+    ], 'Rises a little while it moves. 2.5 tiles per second.');
     out.animations['drone-aim'] = anim('drone-aim', 'drone aim (tell)', 'drone', 6, false, [
       F({ dots: 1, bubble: 1 }), F({ dots: 2, bubble: 2 }), F({ dots: 3, bubble: 3, eye: 'r' })
-    ], 'The tell: typing dots fill red one by one, the bubble grows, the eye turns red; 3 frames = 0.5 s = droneAimSeconds. The last frame holds until the shot.');
+    ], 'The tell: the typing dots fill red one by one, the bubble grows, the eye turns red; 3 frames = 0.5 s = droneAimSeconds. The last frame holds until the shot.');
     out.animations['drone-shoot'] = anim('drone-shoot', 'drone shoot', 'drone', 12, false, [
-      F({ dots: 3, bubble: 3, eye: 'r', back: 1, flash: 1 }), F({ bubble: 1, back: 1 }), F({ bubble: 1 })
-    ], 'Recoil 1 voxel back, muzzle flash at the eye on frame 1 only, the bubble empties, settle.');
+      F({ dots: 3, bubble: 3, flash: 1, hz: 1 }), F({ bubble: 0, hz: 1 }), F({ bubble: 1 })
+    ], 'Muzzle flash at the eye on frame 1 only, the bubble is sent and empties, settle.');
     out.animations['drone-hit'] = anim('drone-hit', 'drone hit', 'drone', 12, false,
       [flashOf(base), variant(base, [])], 'One frame in ink, then normal.');
-    out.animations['drone-destroyed'] = anim('drone-destroyed', 'drone destroyed', 'drone', 10, false, [
-      frameOf(base, g0, droneDestroyedGrid(0), { lift: 6 }),
-      frameOf(base, g0, droneDestroyedGrid(1), { lift: 5 }),
-      frameOf(base, g0, droneDestroyedGrid(2), { lift: 2 }),
-      frameOf(base, g0, droneDestroyedGrid(3), { lift: 0 }),
-      frameOf(base, g0, droneDestroyedGrid(4), { lift: 0 })
-    ], 'Eye out and sparks, the bubble pops into shards, the disc tilts and drops, a cracked disc stays on the floor.');
+    out.animations['drone-destroyed'] = anim('drone-destroyed', 'drone destroyed', 'drone', 10, false,
+      deathGrids(g0, { eye: ['a'], debris: 'i', seed: 11 }).map(function (g, i) {
+        return frameOf(base, g0, g, { lift: [4, 3, 2, 0, 0][i] });
+      }), 'Eye out and sparks, the bubble breaks into shards, the saucer drops to the floor and cracks.');
     out.animations['drone-spawn'] = anim('drone-spawn', 'drone spawn', 'drone', 12, false,
-      spawnFrames(base, g0, 6), 'Printed in the air, from the underside up.');
+      spawnFrames(base, g0, 5), 'Printed in the air, from the underside up.');
 
-    // The shot: a red bubble fragment of confident nonsense with an ink core.
-    var sg = new Grid(4, 4, 4);
-    sg.box(0, 1, 1, 2, 2, 3, 'r').box(0, 1, 1, 0, 2, 1, '.').box(2, 1, 3, 2, 2, 3, '.');
-    sg.box(1, 2, 2, 1, 2, 2, 'i').box(1, 1, 2, 1, 1, 2, 'i');
-    sg.box(0, 2, 0, 0, 2, 0, 'r');
+    // The shot: a red bubble fragment with an ink core, within 8 x 8 px.
+    var sg = new Grid(3, 2, 2);
+    sg.box(0, 0, 0, 2, 1, 1, 'r').box(1, 0, 1, 1, 1, 1, 'i');
     out.models['drone-shot'] = makeModel({
       id: 'drone-shot',
       name: 'Drone shot (confident nonsense)',
       record: 'tenure.gameplay#Requirements[DRONE-FIRE]',
       colors: colorsOf('ri'),
-      lift: 7,
-      note: 'A red bubble fragment with an ink core, 3 voxels, flies at droneShotSpeedTilesPerSec (6) up to droneShotRangeTiles (8). Damage 6.'
+      note: 'A red bubble fragment with an ink core, 8 x 8 px. Flies at droneShotSpeedTilesPerSec (6) up to droneShotRangeTiles (8). Damage 6.'
     }, sg);
   }
 
   // -------------------------------------------------------------- slide-bot
-  // The projector robot: wide and heavy, a projector head with one big lens, a slide
-  // carousel on top and slide 47 of 212 (three bullet points) on its chest. 14 x 14 x 18.
-  // pose: legL / legR [dy, dz], bob, lean (upper body in y), arms ('rest' | 'up' | 'push'),
-  //       lens ('a' | 'r' | 'k'), flash, carousel (0..1 rotation step)
+  // The projector robot: wide and heavy, 21 x 10 x 24 -> 46 x 48 px flat. Top: the slide
+  // carousel on a wide pale projector head. Front: the big lens and, on the chest, slide
+  // 47 of 212 with a title bar and three bullet points.
+  // pose: legL / legR [dy, dz], bob, arms ('rest' | 'up' | 'push'), lens, flash, carousel (0 | 1)
   function slideGrid(p) {
     p = p || {};
-    var g = new Grid(14, 14, 18);
+    var g = new Grid(21, 10, 24);
     var bob = p.bob || 0;
     function leg(lx, pose) {
       var dy = pose ? pose[0] : 0, dz = pose ? pose[1] : 0;
-      g.box(lx, 5 + dy, dz + 1, lx + 2, 8 + dy, 3 + bob, 'd');
-      g.box(lx - 1, 4 + dy, dz, lx + 3, 10 + dy, dz, 'l');
+      g.box(lx, 2 + dy, dz + 1, lx + 3, 6 + dy, 4 + bob, 'd');
+      g.box(lx - 1, 1 + dy, dz, lx + 4, 7 + dy, dz, 'l');
     }
-    leg(3, p.legL);
-    leg(8, p.legR);
-    var up = new Grid(14, 14, 18);                                 // upper body, shifted as one
-    var u = function () { return up; };
-    up.box(3, 4, 4, 10, 9, 4, 'l');                                  // pelvis
-    up.box(2, 3, 5, 11, 10, 11, 'b');                                // torso
-    up.box(1, 3, 11, 12, 10, 11, 'w');                               // shoulders
-    up.box(2, 3, 5, 11, 10, 5, 'd');
-    // the slide: a title bar and three bullet points on white
-    up.box(3, 10, 5, 10, 10, 11, 'i');
-    up.box(4, 10, 11, 9, 10, 11, 'b');
-    [10, 8, 6].forEach(function (z, i) {
-      up.set(4, 10, z, 'k');
-      up.box(6, 10, z, i === 1 ? 8 : 9, 10, z, 'l');
+    leg(4, p.legL);
+    leg(13, p.legR);
+    var z = 5 + bob;
+    g.box(4, 2, z, 16, 7, z, 'l');                                       // pelvis
+    g.box(3, 1, z + 1, 17, 8, z + 9, 'b');                               // torso
+    g.box(3, 1, z + 1, 17, 8, z + 1, 'd');
+    g.box(2, 1, z + 9, 18, 8, z + 9, 'w');                               // shoulders
+    // the slide on the chest (front panel, y = 9)
+    g.box(5, 9, z + 1, 15, 9, z + 8, 'i');
+    g.box(6, 9, z + 8, 14, 9, z + 8, 'b');                               // title bar
+    [z + 6, z + 4, z + 2].forEach(function (zz, i) {
+      g.box(6, 9, zz, 7, 9, zz, 'k');
+      g.box(9, 9, zz, [14, 12, 13][i], 9, zz, 'l');
     });
-    // neck and the wide projector head, wider than the body
-    up.box(5, 5, 12, 8, 8, 12, 'l');
-    up.box(1, 3, 13, 12, 10, 16, 'w');
-    up.box(1, 3, 13, 12, 10, 13, 'd');                               // dark chin band
-    up.box(12, 4, 14, 12, 8, 14, 'd').box(12, 4, 16, 12, 8, 16, 'd'); // vents
-    // the big lens: a dark barrel with the lit glass
-    up.box(4, 11, 13, 9, 12, 16, 'l');
-    up.box(5, 12, 14, 8, 12, 15, p.lens || 'a');
-    up.box(5, 11, 14, 8, 11, 15, 'k');
-    // slide carousel on top: a ring of slots that turns
-    up.disc(6.5, 6.5, 3.6, 17, 'b');
-    up.box(6, 6, 17, 7, 7, 17, 'l');
-    var slots = [[3, 6], [10, 7], [6, 3], [7, 10], [4, 4], [9, 9], [3, 7], [10, 6], [7, 3], [6, 10], [9, 4], [4, 9]];
-    var cs = p.carousel || 0;
-    slots.forEach(function (q, i) { if (i % 2 === cs) up.set(q[0], q[1], 17, 'i'); });
-    // arms
+    // neck and the wide projector head
+    g.box(8, 3, z + 10, 12, 6, z + 10, 'l');
+    g.box(1, 1, z + 11, 19, 8, z + 16, 'w');
+    g.box(1, 1, z + 11, 19, 8, z + 11, 'd');
+    // the big lens on the front
+    g.box(6, 9, z + 11, 14, 9, z + 16, 'l');
+    g.box(8, 9, z + 12, 12, 9, z + 15, p.lens || 'a');
+    if (p.flash) { g.box(7, 9, z + 12, 13, 9, z + 15, 'r'); g.box(9, 9, z + 13, 11, 9, z + 14, 'i'); }
+    // slide carousel on top: a ring of slide slots that turns
+    var cz = z + 17;
+    if (cz < 24) {
+      g.disc(10, 4.5, 4, cz, 'b');
+      g.box(9, 4, cz, 11, 5, cz, 'l');
+      var slots = [[6, 3], [13, 5], [9, 1], [10, 7], [7, 6], [12, 2], [7, 1], [12, 7]];
+      slots.forEach(function (q, i) { if (i % 2 === (p.carousel || 0)) g.box(q[0], q[1], cz, q[0] + 1, q[1], cz, 'i'); });
+      if (cz + 1 < 24) g.box(9, 4, cz + 1, 11, 5, cz + 1, 'w');
+    }
+    // arms, 2 voxels wide
     var ar = p.arms || 'rest';
-    [0, 13].forEach(function (ax) {
+    [0, 19].forEach(function (ax) {
       if (ar === 'rest') {
-        up.box(ax, 5, 8, ax, 8, 11, 'l');
-        up.box(ax, 5, 5, ax, 8, 7, 'w');
+        g.box(ax, 3, z + 3, ax + 1, 6, z + 9, 'l');
+        g.box(ax, 3, z, ax + 1, 6, z + 2, 'w');
       } else if (ar === 'up') {
-        up.box(ax, 5, 10, ax, 8, 13, 'l');
-        up.box(ax, 5, 14, ax, 8, 15, 'w');
+        g.box(ax, 3, z + 7, ax + 1, 6, z + 13, 'l');
+        g.box(ax, 3, z + 14, ax + 1, 6, z + 16, 'w');
       } else {
-        up.box(ax, 5, 9, ax, 10, 10, 'l');
-        up.box(ax, 11, 8, ax, 13, 10, 'w');
+        g.box(ax, 3, z + 6, ax + 1, 7, z + 8, 'l');
+        g.box(ax, 7, z + 5, ax + 1, 9, z + 8, 'w');
       }
     });
-    if (p.flash) {
-      up.box(5, 13, 13, 8, 13, 16, 'r');
-      up.box(6, 13, 14, 7, 13, 15, 'i');
-      up.box(4, 12, 14, 9, 12, 15, 'r');
-    }
-    var ln = p.lean || 0;
-    for (var z = 0; z < 18; z++) for (var y = 0; y < 14; y++) for (var x = 0; x < 14; x++) {
-      var c = up.get(x, y, z);
-      if (c !== '.') g.set(x, y + ln, z + bob, c);
-    }
-    return g;
-  }
-
-  function slideDestroyedGrid(step) {
-    var g;
-    if (step === 0) {
-      g = slideGrid({ lens: 'k' });
-      g.box(2, 9, 15, 3, 9, 15, 'a').box(12, 4, 12, 12, 4, 13, 'a').box(9, 10, 8, 10, 10, 8, 'a');
-      g.shift(function (x, y, z) { return z === 17; }, 0, 0, 0);
-      return g;
-    }
-    if (step === 1) {                                                // carousel pops, slides fly
-      g = slideGrid({ lens: 'k', bob: -1 });
-      g.box(0, 0, 0, 13, 13, 0, '.');
-      g.box(2, 4, 0, 6, 10, 0, 'l').box(7, 4, 0, 11, 10, 0, 'l');
-      g.shift(function (x, y, z) { return z === 16; }, -2, -1, 1);
-      g.box(0, 2, 17, 1, 2, 17, 'i').box(11, 1, 17, 12, 1, 17, 'i').box(12, 9, 17, 13, 9, 17, 'i').box(1, 11, 16, 2, 11, 16, 'i');
-      return g;
-    }
-    g = new Grid(14, 14, 18);
-    if (step === 2) {                                                // the head drops, the torso sags
-      g.box(2, 4, 0, 6, 10, 0, 'l').box(7, 4, 0, 11, 10, 0, 'l');
-      g.box(3, 5, 1, 10, 8, 2, 'd');
-      g.box(1, 3, 3, 12, 10, 8, 'b').box(1, 3, 8, 12, 10, 8, 'w');
-      g.box(3, 10, 4, 10, 10, 7, 'i');
-      g.box(2, 3, 9, 11, 10, 11, 'w').box(5, 11, 9, 8, 12, 11, 'l').box(6, 12, 10, 7, 12, 10, 'k');
-      g.shift(function (x, y, z) { return z >= 9 && x >= 7; }, 0, 0, -1);
-      g.box(0, 5, 3, 0, 8, 6, 'l').box(13, 6, 2, 13, 9, 4, 'w');
-      g.box(0, 1, 14, 1, 1, 14, 'i').box(12, 0, 15, 13, 0, 15, 'i').box(11, 12, 13, 12, 12, 13, 'i').box(3, 13, 12, 4, 13, 12, 'i');
-      return g;
-    }
-    if (step === 3) {                                                // falls forward, slide down
-      g.box(1, 2, 0, 12, 11, 3, 'b').box(1, 2, 3, 12, 11, 3, 'w');
-      g.box(3, 12, 0, 10, 13, 2, 'w').box(5, 13, 0, 8, 13, 1, 'l');
-      g.box(2, 0, 0, 6, 1, 0, 'l').box(8, 0, 0, 11, 1, 1, 'l');
-      g.box(4, 5, 4, 9, 8, 4, 'k');
-      g.box(0, 3, 8, 1, 3, 8, 'i').box(12, 1, 9, 13, 1, 9, 'i').box(12, 8, 6, 13, 8, 6, 'i').box(2, 12, 5, 3, 12, 5, 'i');
-      return g;
-    }
-    // step 4: a heavy scrap pile, the lens on top, slides all around
-    g.box(1, 2, 0, 12, 11, 2, 'b').box(1, 2, 2, 12, 11, 2, 'w').box(2, 3, 2, 11, 10, 2, 'd');
-    g.box(3, 12, 0, 10, 13, 1, 'w').box(5, 13, 0, 8, 13, 0, 'l');
-    g.box(5, 5, 3, 8, 8, 3, 'l').box(6, 6, 3, 7, 7, 3, 'k');
-    g.box(0, 0, 0, 1, 0, 0, 'i').box(12, 0, 0, 13, 0, 0, 'i').box(0, 12, 0, 1, 12, 0, 'i').box(12, 13, 0, 13, 13, 0, 'i');
-    g.box(13, 6, 0, 13, 7, 0, 'i').box(0, 6, 0, 0, 7, 0, 'i');
     return g;
   }
 
@@ -630,208 +504,144 @@
       F({ carousel: 1 })
     ], 'Stomp, rise, stomp, rise: the body sinks on each contact. 1.5 tiles per second.');
     out.animations['slide-bot-attack'] = anim('slide-bot-attack', 'slide-bot shove', 'slide-bot', 8, false, [
-      F({ arms: 'up', lens: 'r', lean: -1 }),
-      F({ arms: 'push', lens: 'r', lean: 1, flash: 1, bob: -1 }),
+      F({ arms: 'up', lens: 'r' }),
+      F({ arms: 'push', lens: 'r', flash: 1, bob: -1 }),
       F({ arms: 'rest' })
-    ], 'Wind-up: rears back, arms up, the lens turns red. Shove: leans in, both fists forward, the lens flashes. Settle. Every 1.5 s.');
+    ], 'Wind-up: arms up, the lens turns red. Shove: both fists forward, the lens flashes. Settle. Every 1.5 s.');
     out.animations['slide-bot-hit'] = anim('slide-bot-hit', 'slide-bot hit', 'slide-bot', 12, false,
       [flashOf(base), variant(base, [])], 'One frame in ink, then normal. Takes many: 100 health.');
     out.animations['slide-bot-destroyed'] = anim('slide-bot-destroyed', 'slide-bot destroyed', 'slide-bot', 10, false,
-      [0, 1, 2, 3, 4].map(function (s) { return frameOf(base, g0, slideDestroyedGrid(s)); }),
-      'Lens out, sparks; the carousel pops and the slides fly; the head drops, the body falls forward; a heavy pile with slides around it.');
+      deathGrids(g0, { eye: ['a'], debris: 'i', seed: 13 }).map(function (g) { return frameOf(base, g0, g); }),
+      'Lens out and sparks; the robot sinks and splits, slides fly; a heavy scrap pile with slides around it.');
     out.animations['slide-bot-spawn'] = anim('slide-bot-spawn', 'slide-bot spawn', 'slide-bot', 12, false,
       spawnFrames(base, g0, 8), 'Printed layer by layer, slower than the others.');
   }
 
   // ----------------------------------------------------------------- server
-  // The Server: a rack tower on a hazard-striped plinth, 2 x 2 tiles (30 x 30 x 32).
-  // Front: three rack rows with running LEDs and the admin-email screen (the text area
-  // the game writes the Server's comments into, see model.screen). Top: vents, two
-  // drone hatches, the beacon and eight ring-shot nozzles around the crown.
-  // pose: led (0..3 running step), red (rack rows already charged red 0..3), tips ('a'|'r'),
-  //       fire, damaged, sparks (0..1), hatches (open), beacon ('a'|'r'|'i'), screen ('on'|'off'|'crack')
+  // The Server: a rack tower on a hazard-striped plinth, 29 x 18 x 24 -> 62 x 64 px flat.
+  // Top: vents, two drone hatches, the beacon and eight ring-shot nozzles around the
+  // crown. Front: two rack rows with running LEDs and the admin-email screen, the text
+  // area the game writes the Server's comments into (model.screen).
+  // pose: led, red (rack rows charged red 0..2), tips, fire, damaged, sparks, hatches, beacon, screen, cursor
   var SERVER_NOZZLES = [
-    [14, 27, 0, 1], [14, 1, 0, -1], [1, 14, -1, 0], [27, 14, 1, 0],
-    [2, 2, -1, -1], [26, 2, 1, -1], [2, 26, -1, 1], [26, 26, 1, 1]
+    [13, 16], [13, 0], [0, 8], [27, 8], [0, 0], [27, 0], [0, 16], [27, 16]
   ];
   function serverGrid(p) {
     p = p || {};
-    var g = new Grid(30, 30, 32);
-    // plinth with amber hazard stripes on the front and the sides
-    g.box(0, 0, 0, 29, 29, 1, 'l');
-    for (var i = 0; i < 30; i++) {
+    var g = new Grid(29, 18, 24);
+    g.box(0, 0, 0, 28, 17, 1, 'l');                                      // plinth
+    for (var i = 0; i < 29; i++) {
       var c = (Math.floor(i / 2) % 2) ? 's' : 'k';
-      g.box(i, 29, 0, i, 29, 1, c);
-      g.box(29, i, 0, 29, i, 1, c);
-      g.box(0, i, 0, 0, i, 1, c);
+      g.box(i, 17, 0, i, 17, 1, c);
+      if (i < 18) { g.box(0, i, 0, 0, i, 1, c); g.box(28, i, 0, 28, i, 1, c); }
     }
-    // tower with pale corner pillars
-    g.box(3, 3, 2, 26, 26, 27, 'b');
-    [[3, 3], [25, 3], [3, 25], [25, 25]].forEach(function (q) { g.box(q[0], q[1], 2, q[0] + 1, q[1] + 1, 28, 'w'); });
-    // three rack rows on the front with running LEDs
+    g.box(2, 2, 2, 26, 15, 19, 'b');                                     // tower
+    [[2, 2], [25, 2], [2, 14], [25, 14]].forEach(function (q) { g.box(q[0], q[1], 2, q[0] + 1, q[1] + 1, 20, 'w'); });
+    // two rack rows with running LEDs (2 voxels each)
     var red = p.red || 0;
-    [5, 8, 11].forEach(function (z, row) {
-      g.box(6, 26, z, 23, 26, z + 1, 'k');
-      for (var x = 7; x <= 22; x += 3) {
-        var lit = ((x / 3 | 0) + row + (p.led || 0)) % 4 === 0;
-        if (row < red) g.box(x, 26, z, x + 1, 26, z, 'r');
-        else if (lit) g.box(x, 26, z, x + 1, 26, z, 'a');
-        else g.set(x, 26, z, 'd');
+    [3, 6].forEach(function (z, row) {
+      g.box(5, 15, z, 23, 15, z + 1, 'k');
+      for (var x = 6; x <= 21; x += 3) {
+        var lit = ((x / 3 | 0) + row + (p.led || 0)) % 3 === 0;
+        if (row < red) g.box(x, 15, z, x + 1, 15, z + 1, 'r');
+        else if (lit) g.box(x, 15, z, x + 1, 15, z + 1, 'a');
+        else g.box(x, 15, z, x + 1, 15, z, 'd');
       }
     });
-    // side rack rows (right side, x = 26)
-    [6, 10, 14, 18, 22].forEach(function (z, row) {
-      g.box(26, 7, z, 26, 22, z, 'k');
-      for (var y = 8; y <= 21; y += 4) if (((y / 4 | 0) + row + (p.led || 0)) % 3 === 0) g.set(26, y, z, row < red ? 'r' : 'a');
-    });
-    // the admin-email screen: frame, header line, text lines
-    g.box(5, 26, 15, 24, 26, 26, 'l');
+    // the admin-email screen
+    g.box(4, 15, 9, 24, 15, 18, 'l');
+    g.box(5, 15, 10, 23, 15, 17, 'k');
     var scr = p.screen || 'on';
-    g.box(6, 26, 16, 23, 26, 25, 'k');
     if (scr !== 'off') {
-      g.box(7, 26, 24, 22, 26, 24, 'i');                              // header: "Dear Colleague,"
-      [[22, 21], [20, 18], [18, 22], [16, 14]].forEach(function (q, j) {
-        g.box(7, 26, q[0], 7 + q[1] - 7 + (j === 3 ? 0 : 0), 26, q[0], 'a');
-      });
-      if (p.cursor) g.box(15, 26, 16, 16, 26, 16, 'a');
+      g.box(6, 15, 16, 20, 15, 16, 'i');                                 // "Dear Colleague,"
+      g.box(6, 15, 14, 21, 15, 14, 'a');
+      g.box(6, 15, 12, 17, 15, 12, 'a');
+      if (p.cursor) g.box(19, 15, 12, 20, 15, 12, 'a');
     }
     if (scr === 'crack') {
-      [[10, 25], [11, 24], [11, 23], [12, 22], [13, 21], [13, 20], [14, 19], [15, 18], [15, 17], [16, 16]].forEach(function (q) {
-        g.set(q[0], 26, q[1], 'w');
+      [[9, 17], [10, 16], [11, 15], [11, 14], [12, 13], [13, 12], [14, 11], [15, 10]].forEach(function (q) {
+        g.box(q[0], 15, q[1], q[0] + 1, 15, q[1], 'w');
       });
-      g.box(17, 26, 18, 22, 26, 22, 'k');
     }
-    // crown: top plate with vents, beacon, hatches
-    g.box(5, 5, 28, 24, 24, 28, 'w');
-    for (var vy = 7; vy <= 22; vy += 3) g.box(8, vy, 28, 12, vy, 28, 'd').box(17, vy, 28, 21, vy, 28, 'd');
-    g.box(13, 13, 29, 16, 16, 29, 'b');
-    g.box(14, 14, 30, 15, 15, 30, p.beacon || 'a');
+    // crown: top plate with vents, hatches and the beacon
+    g.box(4, 3, 20, 24, 14, 20, 'w');
+    for (var vy = 4; vy <= 12; vy += 2) g.box(6, vy, 20, 9, vy, 20, 'd').box(19, vy, 20, 22, vy, 20, 'd');
+    g.box(12, 7, 21, 16, 10, 21, 'b');
+    g.box(13, 8, 22, 15, 9, 22, p.beacon || 'a');
     if (p.hatches) {
-      g.box(7, 7, 28, 11, 11, 28, '.').box(18, 7, 28, 22, 11, 28, '.');
-      g.box(7, 7, 27, 11, 11, 27, 'k').box(18, 7, 27, 22, 11, 27, 'k');
-      g.box(8, 8, 27, 10, 10, 27, 'a').box(19, 8, 27, 21, 10, 27, 'a');
-      g.box(6, 7, 29, 6, 11, 30, 'w').box(12, 7, 29, 12, 11, 30, 'w');   // doors swung up
-      g.box(17, 7, 29, 17, 11, 30, 'w').box(23, 7, 29, 23, 11, 30, 'w');
-      g.box(14, 14, 31, 15, 15, 31, 'a');
+      g.box(5, 4, 20, 10, 12, 20, 'k').box(18, 4, 20, 23, 12, 20, 'k');
+      g.box(6, 6, 20, 9, 10, 20, 'a').box(19, 6, 20, 22, 10, 20, 'a');
+      g.box(5, 3, 21, 10, 3, 22, 'w').box(18, 3, 21, 23, 3, 22, 'w');    // doors swung up
+      g.box(13, 8, 23, 15, 9, 23, 'a');
     }
-    // eight ring-shot nozzles around the crown
+    // eight ring-shot nozzles, 2 x 2 voxels
     var tip = p.tips || 'a';
     SERVER_NOZZLES.forEach(function (n) {
-      g.box(n[0], n[1], 26, n[0] + 1, n[1] + 1, 27, 'l');
-      var tx = n[0] + (n[2] > 0 ? 1 : 0), ty = n[1] + (n[3] > 0 ? 1 : 0);
-      if (n[2] === 0) g.box(n[0], ty, 27, n[0] + 1, ty, 27, tip);
-      else if (n[3] === 0) g.box(tx, n[1], 27, tx, n[1] + 1, 27, tip);
-      else g.set(tx, ty, 27, tip);
-      if (p.fire) {
-        var fx = n[0] + (n[2] > 0 ? 2 : n[2] < 0 ? -1 : 0), fy = n[1] + (n[3] > 0 ? 2 : n[3] < 0 ? -1 : 0);
-        g.box(fx, fy, 26, fx + (n[2] === 0 ? 1 : 0), fy + (n[3] === 0 ? 1 : 0), 27, 'r');
-        g.set(fx, fy, 27, 'i');
-      }
+      g.box(n[0], n[1], 19, n[0] + 1, n[1] + 1, 19, 'l');
+      g.box(n[0], n[1], 20, n[0] + 1, n[1] + 1, 20, tip);
+      if (p.fire) { g.box(n[0], n[1], 21, n[0] + 1, n[1] + 1, 21, 'r'); g.set(n[0], n[1], 21, 'i'); }
     });
     if (p.damaged) {
-      // torn casing, an open rack, a dented crown corner
-      g.box(3, 17, 6, 4, 21, 10, 'k').box(20, 26, 3, 23, 26, 4, 'k').box(26, 18, 18, 26, 22, 23, 'k');
-      g.box(22, 22, 28, 24, 24, 28, '.').box(23, 23, 27, 24, 24, 27, 'k');
-      g.box(5, 26, 26, 8, 26, 26, 'k');
-      var spk = p.sparks ? [[25, 20, 24], [26, 17, 21], [21, 27, 5], [24, 25, 29]] : [[26, 23, 19], [22, 27, 4], [3, 22, 11], [23, 22, 29]];
-      spk.forEach(function (q) { g.set(q[0], q[1], q[2], 's'); g.set(q[0], q[1], q[2] + 1, 'i'); });
+      g.box(4, 15, 2, 7, 15, 4, 'k').box(20, 15, 6, 23, 15, 7, 'k');      // torn rack fronts
+      g.box(21, 11, 20, 24, 14, 21, '.').box(21, 11, 19, 24, 14, 19, 'k');// dented crown corner
+      var spk = p.sparks ? [[22, 12, 20], [6, 15, 5], [24, 15, 8]] : [[23, 13, 20], [5, 15, 3], [21, 15, 8]];
+      spk.forEach(function (q) { g.box(q[0], q[1], q[2], q[0] + 1, q[1], q[2], 's'); });
     }
     return g;
   }
 
-  // Destroyed: the tower sinks into the plinth in steps and leaves a heap with paper forms.
-  function serverDestroyedGrid(step) {
-    var g = serverGrid({ damaged: true, screen: step === 0 ? 'crack' : 'off', beacon: 'k', sparks: step % 2, tips: 'k' });
-    if (step === 0) return g;
-    var keep = [32, 30, 24, 16, 10, 7][step];
-    var out = new Grid(30, 30, 32);
-    for (var z = 0; z < 32; z++) for (var y = 0; y < 30; y++) for (var x = 0; x < 30; x++) {
-      var c = g.get(x, y, z);
-      if (c === '.') continue;
-      if (z < 2) { out.set(x, y, z, c); continue; }
-      var drop = Math.max(0, 32 - keep) * (step >= 4 ? 1 : 0.6) | 0;
-      var nz = z - drop;
-      if (nz >= 2 || z < 2 + keep / 3) out.set(x, y, Math.max(2, nz), c);
-    }
-    var R = rng(31 + step);
-    var n = step * 5;
-    for (var k = 0; k < n; k++) {                                     // debris and paper forms
-      var dx = R() * 28 | 0, dy = R() * 28 | 0;
-      var dz = step >= 4 ? 2 : 2 + (R() * (34 - keep) | 0);
-      var col = k % 3 === 0 ? 'i' : (k % 3 === 1 ? 'b' : 'l');
-      out.box(dx, dy, Math.min(31, dz), dx + 1, dy, Math.min(31, dz), col);
-    }
-    if (step >= 3) {
-      out.box(4, 4, Math.min(31, keep - 2), 6, 6, Math.min(31, keep - 1), 'w');
-      out.box(20, 8, Math.min(31, keep - 3), 23, 9, Math.min(31, keep - 3), 'l');
-    }
-    if (step >= 4) {                                                 // the crown caves in
-      var top = 0;
-      for (var zz = 31; zz >= 0 && !top; zz--) if (out.get(15, 15, zz) !== '.') top = zz;
-      [[6, 14, 4], [16, 6, 3], [18, 18, 4], [9, 20, 3]].forEach(function (h) {
-        out.box(h[0], h[1], top - 1, h[0] + h[2], h[1] + h[2] - 1, top, '.');
-        out.box(h[0], h[1], top - 2, h[0] + h[2], h[1] + h[2] - 1, top - 2, 'k');
-      });
-    }
-    if (step === 5) {                                                // smoke wisps
-      out.box(12, 12, 14, 13, 12, 15, 'g').box(17, 15, 17, 17, 16, 18, 'g');
-    }
-    return out;
-  }
-
   function buildServer(out) {
     var g0 = serverGrid({});
-    var cols = colorsOf('abwidlksr');
-    cols.g = 'muted';
     var base = makeModel({
       id: 'server',
       name: 'The Server (final room, 2 × 2 tiles)',
       record: 'tenure.gameplay#Requirements[SERVER-LAST]',
-      colors: cols,
+      colors: colorsOf('abwidlksr'),
       screen: {
-        face: 'front (+y, y = 26)', x: [6, 23], z: [16, 25],
-        flatPx: 'about 36 × 10 px of front face at flat ×1',
+        face: 'front (+y, y = 15)', x: [5, 23], z: [10, 17],
+        flatPx: 'about 38 × 8 px of front face at ×1',
         use: 'The game writes the Server comment (SATIRE) into this area; the cyan lines are placeholders.'
       }
     }, g0);
     out.models.server = base;
     var F = function (p) { return frameOf(base, g0, serverGrid(p)); };
-    out.models['server-damaged'] = frameOf(base, g0, serverGrid({ damaged: true, screen: 'crack', beacon: 'r' }));
-    out.models['server-damaged'].id = 'server-damaged';
-    out.models['server-damaged'].name = 'The Server at half health';
-    out.models['server-damaged'].note = 'From half health on: torn casing, an open rack, a cracked screen, sparks; the beacon turns to alarm red (THREAT-RED: alarms).';
+    var dmg = frameOf(base, g0, serverGrid({ damaged: true, screen: 'crack', beacon: 'r' }));
+    dmg.id = 'server-damaged';
+    dmg.name = 'The Server at half health';
+    dmg.note = 'From half health on: torn rack fronts, a dented crown, a cracked screen, sparks; the beacon turns alarm red (THREAT-RED: alarms).';
+    out.models['server-damaged'] = dmg;
     out.animations['server-idle'] = anim('server-idle', 'server idle', 'server', 4, true,
-      [F({ led: 0, cursor: 1 }), F({ led: 1 }), F({ led: 2, cursor: 1 }), F({ led: 3 })],
+      [F({ led: 0, cursor: 1 }), F({ led: 1 }), F({ led: 2, cursor: 1 }), F({ led: 1 })],
       'LEDs run along the rack rows, the cursor blinks on the admin screen.');
     out.animations['server-ring'] = anim('server-ring', 'server ring charge + fire', 'server', 8, false, [
-      F({ red: 1, led: 0 }), F({ red: 2, led: 1 }), F({ red: 3, led: 2, tips: 'r' }), F({ red: 3, tips: 'r', fire: 1 })
+      F({ red: 1, led: 0 }), F({ red: 2, led: 1 }), F({ red: 2, tips: 'r' }), F({ red: 2, tips: 'r', fire: 1 })
     ], 'The tell: the rack rows turn red from bottom to top, then the eight nozzles; frame 4 fires the ring (8 shots × 8 damage, every 3 s).');
     out.animations['server-half'] = anim('server-half', 'server half health', 'server', 6, true, [
       F({ damaged: true, screen: 'crack', beacon: 'r', led: 0, sparks: 0 }),
       F({ damaged: true, screen: 'crack', beacon: 'a', led: 1, sparks: 1 }),
       F({ damaged: true, screen: 'off', beacon: 'r', led: 2, sparks: 0 }),
-      F({ damaged: true, screen: 'crack', beacon: 'a', led: 3, sparks: 1 })
+      F({ damaged: true, screen: 'crack', beacon: 'a', led: 1, sparks: 1 })
     ], 'Damaged loop from half health: sparks jump, the screen flickers, the beacon blinks alarm red.');
     out.animations['server-call'] = anim('server-call', 'server calls two drones', 'server', 6, false, [
       F({ damaged: true, screen: 'crack', beacon: 'r' }),
       F({ damaged: true, screen: 'crack', beacon: 'i', hatches: true }),
       F({ damaged: true, screen: 'crack', beacon: 'a', hatches: true, led: 1 }),
       F({ damaged: true, screen: 'crack', beacon: 'i', hatches: true, led: 2 })
-    ], 'Once, at half health: the two hatches on top open with cyan light and the beacon pulses; the two drones then spawn on the marked spawns (ROOM-MAPS) with the spawn effect.');
+    ], 'Once, at half health: the two hatches on top open with cyan light and the beacon pulses; the two drones then appear on the marked spawns (ROOM-MAPS) with the spawn effect.');
     out.animations['server-hit'] = anim('server-hit', 'server hit', 'server', 12, false,
       [flashOf(base), variant(base, [])], 'One frame in ink, then normal. Only in the final room (SERVER-LAST).');
+    var dg = serverGrid({ damaged: true, screen: 'off', beacon: 'k', tips: 'k' });
     out.animations['server-destroyed'] = anim('server-destroyed', 'server destroyed', 'server', 8, false,
-      [0, 1, 2, 3, 4, 5].map(function (s) { return frameOf(base, g0, serverDestroyedGrid(s)); }),
-      'Screen goes dark, the tower sinks into its plinth in steps, debris and paper forms everywhere, a smoking heap stays.');
+      deathGrids(dg, { eye: [], debris: 'i', seed: 31, steps: 6 }).map(function (g) { return frameOf(base, g0, g); }),
+      'Screen dark, sparks, the tower sinks into its plinth in steps, paper forms everywhere, a scrap heap stays.');
 
     out.models['server-ring-shot'] = makeModel({
       id: 'server-ring-shot',
       name: 'Server ring shot',
       record: 'tenure.gameplay#Record:Tuning[serverRingDamage]',
       colors: colorsOf('ri'),
-      lift: 10,
-      note: 'One of the 8 shots of a ring: a red pellet with an ink core, 3 voxels, damage 8 (serverRingDamage).'
-    }, new Grid(3, 3, 3).box(0, 1, 1, 2, 1, 1, 'r').box(1, 0, 1, 1, 2, 1, 'r').box(1, 1, 0, 1, 1, 2, 'r').box(1, 1, 1, 1, 1, 2, 'i'));
+      note: 'One of the 8 shots of a ring: a red pellet with an ink core, 8 x 8 px, damage 8 (serverRingDamage).'
+    }, new Grid(3, 2, 2).box(0, 0, 0, 2, 1, 1, 'r').box(1, 0, 1, 1, 1, 1, 'i'));
 
     out.serverComments = [
       { when: 'Entering the final room', text: 'Dear Colleague,\nwelcome to the final room! This session is recorded for quality assurance.' },
@@ -846,31 +656,24 @@
   }
 
   // ------------------------------------------------------------------ spawn
-  // One spawn effect for every machine, one tile (16 x 16 x 18): a scan pad lights up
-  // on the floor, four beams rise at its corners and a scan ring sweeps up, then it all
-  // fades. The machine itself is "printed" inside it (see the per-enemy spawn animations).
+  // One spawn effect for every machine, sized like a figure frame (14 x 7 x 14 -> 32 x 32 px):
+  // a scan pad lights up, four beams rise at its corners and a scan ring sweeps up, then
+  // it fades. The machine is "printed" inside it (the per-enemy spawn animations).
   function spawnGrid(step) {
-    var g = new Grid(16, 16, 18);
-    function ring(z, inset, c, dashed) {
-      for (var i = inset; i <= 15 - inset; i++) {
-        if (dashed && i % 2) continue;
-        g.set(i, inset, z, c).set(i, 15 - inset, z, c).set(inset, i, z, c).set(15 - inset, i, z, c);
-      }
+    var g = new Grid(14, 7, 14);
+    function ring(z, c, dashed) {
+      for (var x = 0; x < 14; x++) { if (dashed && x % 2) continue; g.set(x, 0, z, c).set(x, 6, z, c); }
+      for (var y = 0; y < 7; y++) { if (dashed && y % 2) continue; g.set(0, y, z, c).set(13, y, z, c); }
     }
-    var corners = [[1, 1], [13, 1], [1, 13], [13, 13]];
-    if (step === 0) {
-      ring(0, 1, 'b', true);
-      return g;
-    }
-    ring(0, 1, step >= 5 ? 'b' : 'a', step >= 5);
-    if (step >= 1 && step <= 4) ring(0, 3, 'b', true);
+    if (step === 0) { ring(0, 'b', true); return g; }
+    ring(0, step >= 5 ? 'b' : 'a', step >= 5);
     if (step === 5) return g;
-    var beamTop = [0, 4, 10, 17, 17][step];
-    var beamBot = [0, 0, 0, 0, 9][step];
-    corners.forEach(function (q) { g.box(q[0], q[1], Math.max(1, beamBot), q[0] + 1, q[1] + 1, beamTop, step === 4 ? 'w' : 'a'); });
-    var rz = [0, 3, 8, 14, 17][step];
-    if (rz) ring(rz, 2, step === 4 ? 'w' : 'a', false);
-    if (step === 3) { ring(7, 2, 'b', true); }
+    var beamTop = [0, 3, 8, 13, 13][step], beamBot = step === 4 ? 7 : 1;
+    [[0, 0], [12, 0], [0, 5], [12, 5]].forEach(function (q) {
+      g.box(q[0], q[1], beamBot, q[0] + 1, q[1] + 1, beamTop, step === 4 ? 'w' : 'a');
+    });
+    var rz = [0, 2, 6, 11, 13][step];
+    if (rz) ring(rz, step === 4 ? 'w' : 'a', false);
     return g;
   }
 
@@ -881,7 +684,7 @@
       name: 'Spawn effect (machines appearing)',
       record: 'tenure.gameplay#Requirements[ROOM-MAPS]',
       colors: colorsOf('abw'),
-      note: 'Drawn on the marked enemy spawn, under and around the machine while it is printed. One tile; scale it 2 × for the Server if it ever spawns.'
+      note: 'Drawn on the marked enemy spawn around the machine while it is printed. 32 x 32 px like a figure frame; drawn 1.5 x for the slide-bot.'
     }, g0);
     out.models['spawn-pad'] = base;
     out.animations.spawn = anim('spawn', 'spawn effect', 'spawn-pad', 10, false,

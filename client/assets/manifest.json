@@ -3,7 +3,7 @@
   "description": "Welche Textur zu welchem Schlüssel gehört. Siehe client/assets/README.md. file = Pfad unter client/assets/textures/ oder null (dann zeichnet das Spiel den Platzhalter).",
   "textures": {
     "player": {
-      "file": null,
+      "file": "player.png",
       "kind": "figure",
       "description": "Der Spieler (Fakultätsmitglied): warme Orange- und Cremetöne.",
       "flat": {
@@ -11,11 +11,11 @@
           32,
           32
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 2,
+        "fps": 2,
         "anchor": [
           0.5,
-          0.6
+          0.75
         ]
       },
       "iso": {
@@ -32,7 +32,7 @@
       }
     },
     "ally": {
-      "file": null,
+      "file": "ally.png",
       "kind": "figure",
       "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter.",
       "flat": {
@@ -40,11 +40,11 @@
           32,
           32
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 2,
+        "fps": 2,
         "anchor": [
           0.5,
-          0.6
+          0.75
         ]
       },
       "iso": {
@@ -61,7 +61,7 @@
       }
     },
     "grunt": {
-      "file": null,
+      "file": "grunt.png",
       "kind": "figure",
       "description": "Gegner Auto-Grader: kalte Cyan-Töne.",
       "flat": {
@@ -69,11 +69,11 @@
           32,
           32
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 2,
+        "fps": 2,
         "anchor": [
           0.5,
-          0.6
+          0.72
         ]
       },
       "iso": {
@@ -90,7 +90,7 @@
       }
     },
     "drone": {
-      "file": null,
+      "file": "drone.png",
       "kind": "figure",
       "description": "Gegner Chatbot-Drohne: kalte Töne, schwebt.",
       "flat": {
@@ -98,8 +98,8 @@
           32,
           32
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 4,
+        "fps": 6,
         "anchor": [
           0.5,
           0.6
@@ -119,7 +119,7 @@
       }
     },
     "slide-bot": {
-      "file": null,
+      "file": "slide-bot.png",
       "kind": "figure",
       "description": "Gegner Folien-Roboter: groß und schwer.",
       "flat": {
@@ -127,11 +127,11 @@
           48,
           48
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 2,
+        "fps": 2,
         "anchor": [
           0.5,
-          0.6
+          0.67
         ]
       },
       "iso": {
@@ -148,7 +148,7 @@
       }
     },
     "server": {
-      "file": null,
+      "file": "server.png",
       "kind": "figure",
       "description": "Der Server im Raum 5, belegt 2 x 2 Kacheln.",
       "flat": {
@@ -156,11 +156,11 @@
           64,
           64
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 4,
+        "fps": 4,
         "anchor": [
           0.5,
-          0.5
+          0.63
         ]
       },
       "iso": {
@@ -177,7 +177,7 @@
       }
     },
     "shot-player": {
-      "file": null,
+      "file": "shot-player.png",
       "kind": "projectile",
       "description": "Schuss des Spielers (warm, gelb).",
       "flat": {
@@ -185,8 +185,8 @@
           8,
           8
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 2,
+        "fps": 12,
         "anchor": [
           0.5,
           0.5
@@ -206,7 +206,7 @@
       }
     },
     "shot-enemy": {
-      "file": null,
+      "file": "shot-enemy.png",
       "kind": "projectile",
       "description": "Schuss eines Gegners (rot: nur für Bedrohungen).",
       "flat": {
@@ -214,8 +214,8 @@
           8,
           8
         ],
-        "frames": 1,
-        "fps": 0,
+        "frames": 3,
+        "fps": 6,
         "anchor": [
           0.5,
           0.5
@@ -235,7 +235,7 @@
       }
     },
     "floor": {
-      "file": null,
+      "file": "floor.png",
       "kind": "tile",
       "description": "Bodenkachel, dunkles Blaugrün mit hellerem Raster. Flach 32x32, isometrisch eine 64x32-Raute.",
       "flat": {
@@ -264,7 +264,7 @@
       }
     },
     "wall-back": {
-      "file": null,
+      "file": "wall-back.png",
       "kind": "tile",
       "description": "Rückwand von vorn gesehen (ein Band), flache Ansicht. Eine Kachel, kachelbar nach links und rechts.",
       "flat": {
@@ -293,7 +293,7 @@
       }
     },
     "wall-side": {
-      "file": null,
+      "file": "wall-side.png",
       "kind": "tile",
       "description": "Seiten- und Vorderwand: eine niedrige Kante.",
       "flat": {
@@ -322,7 +322,7 @@
       }
     },
     "desk": {
-      "file": null,
+      "file": "desk.png",
       "kind": "tile",
       "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel.",
       "flat": {
@@ -351,7 +351,7 @@
       }
     },
     "chest": {
-      "file": null,
+      "file": "chest.png",
       "kind": "tile",
       "description": "Waffenkiste. Eine Kachel.",
       "flat": {
@@ -380,7 +380,7 @@
       }
     },
     "door-exit-closed": {
-      "file": null,
+      "file": "door-exit-closed.png",
       "kind": "tile",
       "description": "Ausgang, geschlossen (Rot nur als Warnung). Eine Kachel.",
       "flat": {
@@ -409,7 +409,7 @@
       }
     },
     "door-exit-open": {
-      "file": null,
+      "file": "door-exit-open.png",
       "kind": "tile",
       "description": "Ausgang, offen (Amber). Eine Kachel.",
       "flat": {
@@ -438,7 +438,7 @@
       }
     },
     "door-entrance": {
-      "file": null,
+      "file": "door-entrance.png",
       "kind": "tile",
       "description": "Eingang, hinter dem Spieler geschlossen. Eine Kachel.",
       "flat": {
@@ -463,6 +463,93 @@
         "anchor": [
           0.5,
           0
+        ]
+      }
+    },
+    "ally-1": {
+      "file": "ally-1.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (Typ 1, Vorschlag der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-2": {
+      "file": "ally-2.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (Typ 2, Vorschlag der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-3": {
+      "file": "ally-3.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (Typ 3, Vorschlag der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
         ]
       }
     }

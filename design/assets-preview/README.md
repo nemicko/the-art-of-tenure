@@ -16,6 +16,6 @@ An overview of the planned textures for The Art of Tenure. Open `index.html` by 
 
 The models are small voxel models (`data/*.js`) drawn by `kit.js` into 2D top-down sprites with a 2.5D look. `CONCEPT.md` is the art direction, `CONTRACT.md` the format, `FEEDBACK.md` the log of team decisions while building.
 
-**Status (2 Dec 2026):** the models exist but are mostly too small for their texture frames, the Allies do not yet have the agreed props, and some page text is German. All player-facing text is English (`design/HANDOFF.md`, Decisions). The tasks are in `design/HANDOFF.md` under "Tasks for the next sessions", Game Design.
+**Status (2 Dec 2026):** the figures fill their texture frames and the 19 textures are exported into the game (`client/assets/textures/`, `client/assets/manifest.json`). To update them, edit a model in `data/*.js` and run `node design/assets-preview/export-textures.mjs` (Chrome or Edge, or `CHROME=<path>`), then `npm test`. Open tasks (animation strips per state, cover per room, English text on some pages) are in `design/HANDOFF.md`, "Textures: exact integration tasks".
 
 The rules in `aim/tenure/gameplay/tenure.gameplay.aim` win over anything shown here.

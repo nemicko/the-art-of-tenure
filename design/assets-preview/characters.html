@@ -98,7 +98,7 @@
   }
 
   // ------------------------------------------------------------- the cast
-  var sCast = K.section(main, 'The cast at game scale', 'All four side by side on the floor, flat view ×1 and ×2, facing the viewer and facing away. Each has one head shape nobody else has: mortarboard, messy tufts, bald dome, hair bun.');
+  var sCast = K.section(main, 'The cast at game scale', 'All four side by side on the floor, flat view ×1 and ×2, facing the viewer and facing away. Figures fill the 32 × 32 px game frame (body 14 × 7 × 16 voxels). The player has the mortarboard; the Allies share one body.');
   customCard(sCast, { title: 'Player and Allies', record: REC.allies,
     note: 'Faculty colours only (warm); no cyan on a genuine person. The pale ring marks the player (Style ServerRoom: marker).' }, function (body) {
     [1, 2].forEach(function (scale) {
@@ -129,7 +129,7 @@
     customCard(sAim, { title: 'Gun turns to the aim point', record: 'tenure.gameplay#Requirements[MOVE-AIM-FIRE]',
       note: '16 aim angles at 8 fps. Body facing = the nearest of down, left, up, right; the gun sprite (gun-red-pen) is turned around its grip at the hands. When the body faces up the gun is drawn behind it.' }, function (body) {
       var r = row(body);
-      [['player', 'gun-red-pen'], ['ally-postdoc', 'gun-ally']].forEach(function (pair) {
+      [['player', 'gun-red-pen'], ['ally-1', 'gun-ally']].forEach(function (pair) {
         [3, 1].forEach(function (scale) {
           var frames = [];
           for (var i = 0; i < 16; i++) frames.push(aimFrame(pair[0], pair[1], i * Math.PI / 8, scale));
@@ -155,8 +155,9 @@
     var gun = K.renderFlat(A.models[gunId], { scale: s });
     // hand point after q clockwise quarter turns: (x, y) -> (10 - y, x)
     var hx = A.hand.x, hy = A.hand.y;
-    for (var i = 0; i < q; i++) { var t = hx; hx = 10 - hy; hy = t; }
-    var o = bodyModel.origin || [5, 5];
+    var dd = (A.size || [14, 7])[1], dw = (A.size || [14, 7])[0];
+    for (var i = 0; i < q; i++) { var t = hx; hx = dd - hy; hy = t; t = dw; dw = dd; dd = t; }
+    var o = bodyModel.origin || [dw / 2, dd / 2];
     var px = spr.tkAnchor.x + 2 * s * (hx - o[0]), py = spr.tkAnchor.y + s * (2 * (hy - o[1]) - (A.hand.z + 1));
     var pad = 10 * s, cv = document.createElement('canvas');
     cv.width = spr.width + 2 * pad; cv.height = spr.height + 2 * pad; cv.className = 'tk-px';
@@ -175,11 +176,11 @@
   }
 
   // --------------------------------------------------------------- allies
-  var sAllies = K.section(main, 'Allies', 'Three colleagues: same height and warm family, told apart by head shape and prop. Each also has the glitch tell and the jammed state.');
+  var sAllies = K.section(main, 'Allies', 'Three colleagues: same height and warm family, the same body and animations (ALLY-LOOK), told apart by coat colour and one prop. Each also has the glitch tell and the jammed state.');
   var ALLY_NOTES = {
-    'ally-postdoc': 'Ally 1, the Postdoc: cream hoodie (#f2dcb0), messy dark hair, orange lanyard and badge, a backpack with the coffee mug in its side pocket.',
-    'ally-emeritus': 'Ally 2, the Emeritus: tan cardigan (#c9a46a) with chalk dust on it, bald dome with a ring of white hair, white brows and moustache, chalk behind the ear.',
-    'ally-adjunct': 'Ally 3, the Adjunct: orange coat (#d98a4e) with a belt, auburn hair in a big bun with a pencil through it, three ID cards for three institutions, a tote bag of ungraded papers.'
+    'ally-1': 'Ally 1: lab coat in cream (#f2dcb0), flaring at the hem, two pens in the breast pocket.',
+    'ally-2': 'Ally 2: cardigan in tan (#c9a46a) and a stack of books under the left arm.',
+    'ally-3': 'Ally 3: lecturer in an orange jacket (#d98a4e) with a closed laptop under the left arm.'
   };
   A.allies.forEach(function (id) {
     var m = A.models[id];
@@ -207,7 +208,7 @@
   });
   customCard(sTell, { title: 'Impostor tell vs. false tell', record: REC.one,
     note: 'Left: Ally 1 as the Impostor starting a sabotage. Right: Ally 1 as a genuine Ally with a false tell. They are the same frames; only the sabotage warning and its sound (TELL-SOUND) differ, so the player has to compare several sabotages.' }, function (body) {
-    var r = row(body), a = A.animations['ally-postdoc-tell'];
+    var r = row(body), a = A.animations['ally-1-tell'];
     play(r, a, 3, 'Impostor tell');
     play(r, a, 3, 'false tell (genuine Ally)');
   });

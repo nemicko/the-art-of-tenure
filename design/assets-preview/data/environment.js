@@ -201,7 +201,7 @@
     g.box(0, 0, 0, 15, 15, 0, 'f');
     for (var i = 0; i < 16; i++) { g.set(15, i, 0, 'e'); g.set(i, 15, 0, 'e'); }
     var r = rng(seed || 7);
-    for (var n = 0; n < 2; n++) {      // two small specks, 2 voxels each
+    for (var n = 0; n < (worn ? 2 : 0); n++) {      // specks only on worn tiles: the floor lies under figures, keep it calm
       var px = 1 + Math.floor(r() * 12), py = 1 + Math.floor(r() * 13), k = r() < 0.5 ? 'l' : 's';
       g.set(px, py, 0, k); g.set(px + 1, py, 0, k);
     }
@@ -379,6 +379,74 @@
     return g;
   }
 
+  // --- Game tiles: one 32 x 32 px frame each -------------------------------------------
+  // The game draws every tile as one frame with anchor [0, 0]; what rises above the
+  // frame is cut. In the flat view a voxel at depth y and height z has its top at
+  // 2y - z - 1 px, so a tile keeps z <= 2y: tall parts stand at the front of the tile.
+
+  /** Removes what would rise above the frame (z > 2y) from the tile at (ox, oy); outlined tiles keep 1 voxel more room (margin 1). */
+  function fitTile(g, ox, oy, margin) {
+    for (var y = 0; y < 16; y++) for (var z = Math.max(0, 2 * y + 1 - (margin || 0)); z < g.h; z++) for (var x = 0; x < 16; x++) g.set(ox + x, oy + y, z, '');
+  }
+
+  /** Back wall tile: 18 px of wall top with the cyan edge, then a 14 px face band. Tiles left and right. */
+  function wallBackTile() {
+    var g = new Grid(16, 16, WALL_H);
+    paintWall(g, 0, 0, WALL_H, { s: true });
+    g.box(0, 0, 0, 15, 6, WALL_H - 1, '');
+    return g;
+  }
+
+  /** Low wall edge: the same tile in every direction, cyan lip at the front, 4 px face. */
+  function wallLowTile() {
+    var g = new Grid(16, 16, LOW_H);
+    paintWall(g, 0, 0, LOW_H, { s: true });
+    fitTile(g, 0, 0);
+    return g;
+  }
+
+  /**
+   * Door tile for the left and right walls; two stacked tiles make the door (E E / X X).
+   * A gap in the low wall with an amber frame on both sides; closed: a steel leaf in the
+   * gap with an amber light on top (dimmed and striped when locked); open: the dark,
+   * amber-framed gap. t (0..1) lowers the leaf into the floor for the opening frames.
+   * Symmetric in x, so it serves the entrance (left) and the exit (right).
+   */
+  function doorTile(state, t) {
+    var g = new Grid(16, 16, LOW_H);
+    g.box(0, 0, 0, 15, 15, 0, 'k');
+    g.box(0, 0, 0, 1, 15, 0, 'y'); g.box(14, 0, 0, 15, 15, 0, 'y');
+    var top = state === 'open' ? 0 : LOW_H - 1 - Math.round((t || 0) * (LOW_H - 1));
+    if (top > 0) {
+      g.box(3, 0, 1, 12, 15, top, 'd');
+      g.box(3, 0, 1, 3, 15, top, 's'); g.box(12, 0, 1, 12, 15, top, 's');
+      if (state === 'locked') for (var y = 0; y < 16; y++) for (var x = 4; x <= 11; x++) g.set(x, y, top, ((x + y) >> 1) % 2 ? 'y' : 'k');
+      g.box(6, 6, top, 9, 9, top, 'L');
+      fitTile(g, 0, 0, 1);
+    } else {
+      g.box(7, 0, 0, 8, 15, 0, 's');                    // the track the leaf runs in
+    }
+    g.box(0, 0, 0, 15, 0, LOW_H - 1, '');                // back row empty: its outline is the seam between the two door tiles
+    return g;
+  }
+
+  /** One seat of the lecture hall as one cover tile, facing the stage (+x): tablet, back, cushion, armrests. */
+  function seatTile() {
+    var g = new Grid(16, 16, 12);
+    g.box(0, 6, 0, 15, 15, 1, 'c');                      // riser
+    g.box(0, 6, 2, 3, 15, 10, 'c');                      // back shell
+    g.box(0, 6, 11, 4, 15, 11, 'w');                     // writing tablet of the row behind
+    g.box(4, 8, 5, 4, 13, 10, 'u');                      // back cushion
+    g.box(5, 8, 4, 11, 13, 5, 'u');                      // seat pan
+    [[6, 7], [14, 15]].forEach(function (a) {            // armrests, 2 voxels wide
+      g.box(4, a[0], 2, 11, a[1], 6, 'c'); g.box(4, a[0], 7, 11, a[1], 7, 'w');
+    });
+    g.box(10, 9, 2, 10, 12, 3, 'k');                     // leg under the seat
+    g.box(6, 15, 3, 8, 15, 5, 'y');                      // seat number plate
+    fitTile(g, 0, 0);
+    return g;
+  }
+
   // --- Cover -----------------------------------------------------------------------
   // Each cover fills one tile and stands 11-13 voxels tall on the floor slab.
   // Runs (several tiles in a row) are built in one piece so they join cleanly.
@@ -535,6 +603,9 @@
 
   /** Weapon chest. stage: 0 closed, 1 half open, 2 open, 3 open and empty. */
   function chestGrid(stage) {
+    return chestBase(stage).shift(0, 2, 0);
+  }
+  function chestBase(stage) {
     var g = new Grid(16, 16, 14);
     g.box(2, 4, 0, 13, 11, 4, 'b');
     for (var x = 2; x <= 13; x++) for (var z = 2; z <= 3; z++) { g.paint(x, 11, z, ((x + z) >> 1) % 2 ? 'y' : 'k'); g.paint(x, 4, z, ((x + z) >> 1) % 2 ? 'y' : 'k'); }
@@ -542,6 +613,8 @@
     [[2, 11], [13, 11], [2, 4], [13, 4]].forEach(function (p) { g.box(p[0], p[1], 0, p[0], p[1], 1, 'y'); g.set(p[0], p[1], 4, 'y'); });
     if (stage === 0) {
       g.box(2, 4, 5, 13, 11, 6, 'l');
+      for (var fx = 2; fx <= 13; fx++) { g.set(fx, 4, 6, 'y'); g.set(fx, 11, 6, 'y'); }   // amber frame: pickup colour code
+      for (var fy = 4; fy <= 11; fy++) { g.set(2, fy, 6, 'y'); g.set(13, fy, 6, 'y'); }
       g.box(5, 5, 6, 10, 10, 6, 'k');                    // the mark: amber reticle on a dark square
       g.box(7, 6, 6, 8, 9, 6, 'y'); g.box(6, 7, 6, 9, 8, 6, 'y'); g.box(7, 7, 6, 8, 8, 6, 'k');
       g.box(7, 12, 3, 8, 12, 5, 'y');                     // latch
@@ -678,8 +751,9 @@
     add(floorModel(0, false, 'player', 43, 'mark-player', 'Player start mark', G + 'ROOM-MAPS]'));
     add(floorModel(1, false, 'chest', 47, 'mark-chest', 'Chest spot mark', G + 'WEAPON-CHOICE]'));
     add(wallModel(ALL, WALL_H, 'wall', 'Wall block'));
-    add(wallModel({ s: true }, WALL_H, 'wall-back', 'Wall block, back wall', G + 'FLAT-VIEW]'));
-    add(wallModel({ e: true }, LOW_H, 'wall-low', 'Low wall edge', G + 'FLAT-VIEW]'));
+    add(toModel(wallBackTile(), 'wall-back', 'Back wall tile', G + 'FLAT-VIEW]', WALL_COLORS));
+    add(toModel(wallLowTile(), 'wall-low', 'Low wall edge tile', G + 'FLAT-VIEW]', WALL_COLORS));
+    add(wallModel({ s: true }, WALL_H, 'wall-back-block', 'Wall block, back wall (full)', G + 'FLAT-VIEW]'));
     add(wallGhostModel(WALL_H));
     add(dummyModel());
     Object.keys(ROOM_NAMES).forEach(function (n) {
@@ -692,11 +766,15 @@
     // Side doors, as they stand in the rooms: turned so the room is on +x (entrance, left wall).
     var states = { closed: 0, locked: 0, open: 1 };
     Object.keys(states).forEach(function (st) {
-      add(toModel(sideDoorGrid(st, states[st]).turn(1), 'door-' + st, 'Door, ' + st, G + (st === 'closed' ? 'ROOM-MAPS]' : 'ROOM-LOCK]'), doorColors(st)));
+      add(toModel(doorTile(st, 0), 'door-' + st, 'Door tile, ' + st, G + (st === 'closed' ? 'ROOM-MAPS]' : 'ROOM-LOCK]'), doorColors(st)));
+      add(toModel(sideDoorGrid(st, states[st]).turn(1), 'door-pair-' + st, 'Door pair, ' + st, G + 'ROOM-LOCK]', doorColors(st)));
       add(toModel(backDoorGrid(st, states[st]), 'door-back-' + st, 'Door in a back wall, ' + st, G + 'ROOM-LOCK]', cols(WALL_COLORS, doorColors(st))));
     });
     anim('door-opening', 'door-closed', 8, false, [0, 0.5, 1].map(function (t, i) {
-      return toModel(sideDoorGrid(i === 2 ? 'open' : 'closed', t).turn(1), 'door-opening-' + i, 'Door opening ' + i, G + 'ROOM-LOCK]', doorColors(i === 2 ? 'open' : 'closed'));
+      return toModel(doorTile(i === 2 ? 'open' : 'closed', t), 'door-opening-' + i, 'Door tile opening ' + i, G + 'ROOM-LOCK]', doorColors(i === 2 ? 'open' : 'closed'));
+    }));
+    anim('door-pair-opening', 'door-pair-closed', 8, false, [0, 0.5, 1].map(function (t, i) {
+      return toModel(sideDoorGrid(i === 2 ? 'open' : 'closed', t).turn(1), 'door-pair-opening-' + i, 'Door opening ' + i, G + 'ROOM-LOCK]', doorColors(i === 2 ? 'open' : 'closed'));
     }));
     anim('door-back-opening', 'door-back-closed', 8, false, [0, 0.5, 1].map(function (t, i) {
       var st = i === 2 ? 'open' : 'closed';
@@ -707,7 +785,8 @@
   function buildCover() {
     add(toModel(counterGrid(1, 3), 'kitchen-counter', 'Kitchen counter', 'tenure.gameplay#Record:RoomPlan[1]', COUNTER_COLORS));
     add(toModel(tableGrid(), 'kitchen-table', 'Kitchen table', 'tenure.gameplay#Record:RoomPlan[1]', TABLE_COLORS));
-    add(toModel(seatsGrid(1, false, true), 'lecture-seats', 'Lecture hall seat row', 'tenure.gameplay#Record:RoomPlan[2]', SEAT_COLORS));
+    add(toModel(seatTile(), 'lecture-seats', 'Lecture hall seat (one tile)', 'tenure.gameplay#Record:RoomPlan[2]', SEAT_COLORS));
+    add(toModel(seatsGrid(4, true, true), 'lecture-seats-row', 'Lecture hall seat row (4 tiles)', 'tenure.gameplay#Record:RoomPlan[2]', SEAT_COLORS));
     add(toModel(shelfGrid(1, 17), 'library-shelf', 'Library shelf', 'tenure.gameplay#Record:RoomPlan[3]', SHELF_COLORS));
     add(toModel(deskGrid(), 'dean-desk', "Dean's desk", 'tenure.gameplay#Record:RoomPlan[4]', DESK_COLORS));
     add(toModel(cabinetGrid(), 'filing-cabinet', 'Filing cabinets', 'tenure.gameplay#Record:RoomPlan[4]', CABINET_COLORS));
@@ -814,6 +893,7 @@
     // Back wall (row 0): full height, one piece, with the room sign and decor.
     var back = new Grid(16 * W, 16, WALL_H);
     for (x = 0; x < W; x++) paintWall(back, 16 * x, 0, WALL_H, mask(x, 0), 16 * x, 0);
+    back.box(0, 0, 0, 16 * W - 1, 6, WALL_H - 1, '');     // the profile of the wall-back tile: fits the 32 px row
     var plate = signPlate(room.name);
     var signX = Math.round((16 * W - plate.w) / 2);
     paintPlate(back, plate, signX, 3);
@@ -823,7 +903,7 @@
       if (16 * dec.banner + banner.w < signX - 8) paintPlate(back, banner, 16 * dec.banner + 4, 3);
     }
     if (dec.graffiti != null) paintPlate(back, graffitiPlate('I am not a bot'), 16 * dec.graffiti + 2, 2);
-    objs.push({ model: toModel(back, 'room-back-wall', 'Back wall', G + 'ROOM-NAMES]', cols(WALL_COLORS, SIGN_COLORS, BANNER_COLORS, GRAFFITI_COLORS)), vx: 0, vy: 0, vz: 0 });
+    objs.push({ model: toModel(back, 'room-back-wall', 'Back wall', G + 'ROOM-NAMES]', cols(WALL_COLORS, SIGN_COLORS, BANNER_COLORS, GRAFFITI_COLORS)), vx: 0, vy: 0, vz: 0, outline: false });
     if (dec.speaker != null) objs.push({ model: E.models.loudspeaker, vx: 16 * dec.speaker + 5, vy: 16, vz: 7, shadow: false });
     if (opts.lamps !== false) (dec.lamps || []).forEach(function (tx) {
       if (tx <= 0 || tx >= W - 1) return;
@@ -831,58 +911,20 @@
       lamps.push({ vx: 16 * tx + 8, vy: 17, vz: 10 });
     });
 
-    // Side walls and front wall: low edges (FLAT-VIEW), split around the doors.
-    function lowRun(x0, y0, len, axis) {
-      var g = axis === 'x' ? new Grid(16 * len, 16, LOW_H) : new Grid(16, 16 * len, LOW_H);
-      for (var i = 0; i < len; i++) {
-        var tx = axis === 'x' ? x0 + i : x0, ty = axis === 'x' ? y0 : y0 + i;
-        paintWall(g, axis === 'x' ? 16 * i : 0, axis === 'x' ? 0 : 16 * i, LOW_H, mask(tx, ty), 16 * tx, 16 * ty);
-      }
-      objs.push({ model: toModel(g, 'room-wall-' + x0 + '-' + y0, 'Wall', '', WALL_COLORS), vx: 16 * x0, vy: 16 * y0, vz: 0 });
-    }
-    [0, W - 1].forEach(function (x) {
-      var start = 1;
-      for (var y = 1; y <= H - 1; y++) {
-        var c = y < H - 1 ? at(x, y) : '';
-        if (c === '#') continue;
-        if (y > start) lowRun(x, start, y - start, 'y');
-        start = y + 1;
-      }
-    });
-    lowRun(0, H - 1, W, 'x');
-
-    // Doors: pairs of E / X in the side walls.
+    // Side walls, front wall, doors and cover: the single game tiles, one per map tile,
+    // exactly as the game draws them (one 32 x 32 frame each, anchor [0, 0], no outline on walls).
     var doorState = { fight: ['locked', 'locked'], cleared: ['locked', 'open'], arrival: ['open', 'locked'] }[opts.doors || 'fight'];
-    [['E', 0], ['X', 1]].forEach(function (d) {
-      for (var x = 0; x < W; x++) for (var y = 0; y < H; y++) {
-        if (at(x, y) !== d[0] || at(x, y - 1) === d[0]) continue;
-        var st = doorState[d[1]];
-        var turns = x === 0 ? 1 : x === W - 1 ? 3 : y === 0 ? 0 : 2;
-        var g = sideDoorGrid(st, st === 'open' ? 1 : 0).turn(turns);
-        objs.push({ model: toModel(g, 'room-door-' + d[0].toLowerCase(), d[0] === 'E' ? 'Entrance' : 'Exit', G + 'ROOM-LOCK]', doorColors(st)), vx: 16 * x, vy: 16 * y, vz: 0 });
-      }
-    });
-
-    // Cover runs: vertical runs of c become seat rows facing the stage (+x).
-    var done = {};
-    for (x = 0; x < W; x++) for (y = 0; y < H; y++) {
-      if (at(x, y) !== 'c' || done[x + ',' + y]) continue;
-      var len = 0;
-      while (at(x, y + len) === 'c') { done[x + ',' + (y + len)] = true; len++; }
-      if (len > 1 || at(x + 1, y) !== 'c') {
-        objs.push({ model: toModel(seatsGrid(len, true, true), 'room-seats-' + x + '-' + y, 'Seat row', 'tenure.gameplay#Record:RoomPlan[2]', SEAT_COLORS), vx: 16 * x, vy: 16 * y, vz: 1 });
-      } else {
-        var hl = 0;
-        while (at(x + hl, y) === 'c') { done[(x + hl) + ',' + y] = true; hl++; }
-        var g2 = seatsGrid(hl, true, true).turn(3);
-        objs.push({ model: toModel(g2, 'room-seats-' + x + '-' + y, 'Seat row', 'tenure.gameplay#Record:RoomPlan[2]', SEAT_COLORS), vx: 16 * x, vy: 16 * y, vz: 1 });
-      }
+    for (y = 1; y < H; y++) for (x = 0; x < W; x++) {
+      var t = at(x, y);
+      if (t === '#') objs.push({ model: E.models['wall-low'], vx: 16 * x, vy: 16 * y, vz: 0, outline: false });
+      else if (t === 'E' || t === 'X') objs.push({ model: E.models['door-' + doorState[t === 'E' ? 0 : 1]], vx: 16 * x, vy: 16 * y, vz: 0, outline: false });
+      else if (t === 'c') objs.push({ model: E.models['lecture-seats'], vx: 16 * x, vy: 16 * y, vz: 0 });
     }
 
     // Props on their marks.
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       var ch = at(x, y);
-      if (ch === 'T') objs.push({ model: E.models[opts.doors === 'cleared' ? 'chest-open' : 'chest-closed'], vx: 16 * x, vy: 16 * y, vz: 1 });
+      if (ch === 'T') objs.push({ model: E.models[opts.doors === 'cleared' ? 'chest-open' : 'chest-closed'], vx: 16 * x, vy: 16 * y, vz: 0 });
       if (ch === 'K') objs.push({ model: E.models['coffee-machine'], vx: 16 * x, vy: 16 * y, vz: 1 });
     }
 

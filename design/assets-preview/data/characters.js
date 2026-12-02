@@ -7,7 +7,7 @@
   'use strict';
   var root = window.TenureAssets = window.TenureAssets || {};
   var K = window.TenureKit;
-  var W = 10, D = 10, H = 16;
+  var W = 14, D = 7, H = 16;
 
   // ------------------------------------------------------------------ grid
   function grid() { var v = []; for (var i = 0; i < W * D * H; i++) v.push('.'); return v; }
@@ -81,90 +81,71 @@
   function colors(own) { var c = {}, k; for (k in COMMON) c[k] = COMMON[k]; for (k in own) c[k] = own[k]; return c; }
 
   // ------------------------------------------------------------- the figure
-  // pose: { stride, bob, recoil, flash, blink, lean, gunDz, arms: 'down', kind: 'crouch' | 'sit', spark: [x, y, z] }
+  // Game-frame scale (CONCEPT 0b): body 14 x 7 x 16 voxels = 30 x 32 px flat with outline.
+  // x 0-13 (prop at x0-1, gun at x12-13), y 0-6 (front y6), legs z0-3, torso z4-9, head z10-15.
+  // pose: { stride, bob, recoil, flash, blink, gunDz, noGun, spark: [x, y, z] }
   function figure(spec, pose) {
     pose = pose || {};
     var g = grid();
     if (spec.ring) ring(g);
-    var kind = pose.kind || 'stand';
-    if (kind === 'sit') {
-      box(g, 3, 5, 0, 6, 7, 0, 't');                                 // legs stretched forward
-      box(g, 3, 8, 0, 4, 8, 1, 'k'); box(g, 5, 8, 0, 6, 8, 1, 'k');  // shoes, toes up
-      blit(g, upper(spec, { arms: 'down', lean: pose.lean, blink: pose.blink }), 0, -1, -3);
-      droppedGun(g, spec);
-      return g;
-    }
-    var crouch = kind === 'crouch';
-    var oz = crouch ? -2 : -(pose.bob || 0);
-    if (crouch) {
-      box(g, 3, 4, 0, 6, 6, 0, 'k');
-      box(g, 3, 3, 1, 6, 5, 1, 't');
-    } else {
-      var st = pose.stride || 0;
-      [[3, st], [5, -st]].forEach(function (leg) {
-        var lx = leg[0], dy = leg[1], hd = Math.round(dy / 2);
-        box(g, lx, 4 + dy, 0, lx + 1, 6 + dy, 0, 'k');      // shoe
-        box(g, lx, 4 + dy, 1, lx + 1, 5 + dy, 1, 't');
-        box(g, lx, 4 + hd, 2, lx + 1, 5 + hd, 2, 't');
-        box(g, lx, 4, 3, lx + 1, 5, 3, 't');
-      });
-    }
-    blit(g, upper(spec, crouch ? { arms: 'down', lean: pose.lean } : pose), 0, 0, oz);
-    if (crouch) droppedGun(g, spec);
+    var st = pose.stride || 0, oz = -(pose.bob || 0);
+    [[4, st], [8, -st]].forEach(function (leg) {              // legs 2 x 2, shoes 2 x 3
+      var lx = leg[0], dy = leg[1];
+      box(g, lx, 2 + dy, 0, lx + 1, 4 + dy, 0, 'k');
+      box(g, lx, 2 + dy, 1, lx + 1, 3 + dy, 1, 't');
+      box(g, lx, 2 + Math.round(dy / 2), 2, lx + 1, 3 + Math.round(dy / 2), 2, 't');
+      box(g, lx, 2, 3, lx + 1, 3, 3, 't');
+    });
+    blit(g, upper(spec, pose), 0, 0, oz);
     if (pose.spark) set(g, pose.spark[0], pose.spark[1], pose.spark[2], 'a');
     return g;
   }
-
-  // Torso z4-9, arms, gun and head z10-15 in standing coordinates.
   function upper(spec, pose) {
-    var g = grid();
-    if (spec.coat) box(g, 2, 3, 2, 7, 6, 3, 'j');          // long coat hem over the legs
-    box(g, 2, 3, 4, 7, 6, 9, 'j');
-    if (spec.torso) spec.torso(g, pose);
-    var r = pose.recoil || 0, gz = 7 + (pose.gunDz || 0);
-    if (pose.arms === 'down') {
-      armDown(g, 1); armDown(g, 8);
-    } else {
-      box(g, 8, 4, 8, 8, 5, 9, 'j');                       // right shoulder
-      box(g, 8, 5, gz, 8, 6 - r, gz, 'j');                 // right forearm, forward
-      set(g, 8, 7 - r, gz, 's');                           // right hand on the grip
-      box(g, 1, 4, 8, 1, 5, 9, 'j');                       // left shoulder
-      box(g, 1, 5, gz, 1, 6, gz, 'j');                   // left forearm
-      box(g, 2, 7 - r, gz, 4, 7 - r, gz, 'j');           // across the front to the grip
-      set(g, 5, 7 - r, gz, 's');                         // left hand on the grip
-      if (!pose.noGun) gun(g, 7, 7 - r, gz, pose.flash);
-    }
+    var g = grid(), r = pose.recoil || 0, gz = 7 + (pose.gunDz || 0);
+    if (spec.coat) box(g, 2, 1, 2, 11, 4, 3, 'j');             // long coat hem over the legs
+    box(g, 2, 1, 4, 11, 4, 9, 'j');                            // torso 10 x 4 x 6
+    if (spec.torso) spec.torso(g);
+    box(g, 0, 1, 7, 1, 3, 9, 'j');                             // left shoulder and upper arm
+    box(g, 1, 4, 6, 1, 4, 7, 'j');                             // left forearm forward
+    box(g, 2, 5, 6, 10, 5, 6, 'j');                            // ... and across the front to the gun
+    box(g, 11, 5, 6, 11, 5, 7, 's');                           // left hand under the barrel
+    box(g, 12, 1, 8, 13, 3, 9, 'j');                           // right shoulder
+    box(g, 12, 3 - r, gz - 2, 13, 3 - r, gz - 1, 's');         // right hand at the grip
+    if (!pose.noGun) gun(g, 12, -r, gz, pose.flash);
+    if (spec.prop) spec.prop(g);
     head(g, spec, pose);
     return g;
   }
-
+  // Gun aimed to +y at the right side, 2 wide, 7 long (the footprint depth), 3 high at the grip.
+  function gun(g, x, dy, z, flash) {
+    box(g, x, 0 + dy, z, x + 1, 6 + dy, z, 'p');               // slide / marker body
+    box(g, x, 4 + dy, z - 1, x + 1, 6 + dy, z - 1, 'p');       // barrel underside
+    box(g, x, 1 + dy, z - 2, x + 1, 2 + dy, z - 1, 'k');       // grip
+    box(g, x, 0 + dy, z + 1, x + 1, 0 + dy, z + 1, 'k');       // rear sight
+    set(g, x + 1, 6 + dy, z, 'n');                             // muzzle tip: one voxel
+    if (flash) box(g, x, 6, z - 1, x + 1, 6, z, 'm');
+  }
   function ring(g) {
     for (var y = 0; y < D; y++) for (var x = 0; x < W; x++) {
-      var d = Math.sqrt((x - 4.5) * (x - 4.5) + (y - 4.5) * (y - 4.5));
-      if (d >= 3.6 && d <= 4.7) set(g, x, y, 0, 'r');
+      var dx = (x + 0.5 - 7) / 7, dy = (y + 0.5 - 3.5) / 3.5, d = Math.sqrt(dx * dx + dy * dy);
+      if (d >= 0.8 && d <= 1.02) set(g, x, y, 0, 'r');
     }
   }
-  function armDown(g, ax) {
-    box(g, ax, 4, 6, ax, 5, 9, 'j');
-    set(g, ax, 5, 5, 's');
-  }
-  // Compact pistol, 2 voxels wide and 3 long so it reads at x1: grip and hammer 'k', slide 'p',
-  // muzzle tip 'n' (one voxel: the only red on the player, FEEDBACK).
-  function gun(g, x, y, z, flash) {
-    box(g, x - 1, y, z - 1, x, y, z - 1, 'k');
-    set(g, x, y, z + 1, 'k');
-    box(g, x - 1, y, z, x, y + 2, z, 'p'); set(g, x, y + 2, z, 'n');
-    if (flash) { box(g, x - 1, y + 3, z, x, y + 3, z, 'm'); set(g, x, y + 3, z + 1, 'm'); }
-  }
-  function droppedGun(g) {
-    set(g, 8, 7, 0, 'k'); set(g, 9, 7, 0, 'p'); set(g, 9, 8, 0, 'p'); set(g, 9, 9, 0, 'n');
-  }
-
   function head(g, spec, pose) {
-    var dy = pose.lean || 0, y0 = 3 + dy, y1 = 7 + dy, f = y1;
-    box(g, 2, y0, 10, 7, y1, 14, 's');
-    if (!pose.blink) { set(g, 3, f, 12, 'k'); set(g, 6, f, 12, 'k'); }
-    spec.head(g, { y0: y0, y1: y1, f: f, blink: pose.blink });
+    var top = spec.board ? 14 : 15;
+    box(g, 3, 0, 10, 10, 4, top, 's');                         // head 8 x 5 x 6, front flush with the torso
+    box(g, 3, 0, 10, 10, 0, top, 'h');                         // back
+    box(g, 3, 0, 12, 3, 4, top, 'h'); box(g, 10, 0, 12, 10, 4, top, 'h');   // sides
+    box(g, 3, 0, top, 10, 4, top, 'h');                        // crown
+    box(g, 3, 4, 14, 10, 4, top, 'h');                         // fringe
+    if (!pose.blink) { box(g, 4, 4, 12, 5, 4, 12, 'k'); box(g, 8, 4, 12, 9, 4, 12, 'k'); }   // eyes, 2 wide
+    if (spec.board) {                                          // mortarboard, a flat diamond seen from above
+      for (var y = 0; y < D; y++) for (var x = 0; x < W; x++) {
+        if (Math.abs(x + 0.5 - 7) / 7 + Math.abs(y + 0.5 - 3) / 3.6 <= 1) set(g, x, y, 15, 'b');
+      }
+      box(g, 6, 2, 15, 7, 3, 15, 'c');                         // button
+      box(g, 13, 3, 12, 13, 3, 14, 'c');                       // tassel over the right edge
+    }
   }
 
   // ------------------------------------------------------ frame builders
@@ -229,28 +210,28 @@
   // Jammed (CONCEPT 2): 4 frames @ 8 fps, the gun shakes 1 voxel, an amber spark pops and falls.
   function jamFrames(spec, base) {
     return [
-      figure(spec, { gunDz: 1, spark: [7, 8, 10] }),
-      figure(spec, { spark: [8, 9, 11] }),
-      figure(spec, { gunDz: 1, spark: [8, 9, 9] }),
-      figure(spec, { spark: [8, 9, 7] })
+      figure(spec, { gunDz: 1, spark: [13, 5, 10] }),
+      figure(spec, { spark: [13, 6, 11] }),
+      figure(spec, { gunDz: 1, spark: [13, 6, 9] }),
+      figure(spec, { spark: [13, 6, 6] })
     ].map(function (fg) { return frameOf(base, fg); });
   }
 
   // The Impostor core: a teal chassis under the warm shell. Chest display: a loading bar at 50 %.
   function core(oz, dim) {
     var g = grid();
-    box(g, 3, 4, 0, 4, 5, 0, 'k'); box(g, 5, 4, 0, 6, 5, 0, 'k');
-    box(g, 3, 5, 1, 3, 5, 3 + oz, 'G'); box(g, 6, 5, 1, 6, 5, 3 + oz, 'G');
-    box(g, 3, 4, 4 + oz, 6, 5, 4 + oz, 'k');
-    box(g, 3, 3, 5 + oz, 6, 6, 9 + oz, 'G');
-    box(g, 4, 6, 6 + oz, 5, 6, 8 + oz, 'k');
-    set(g, 4, 6, 7 + oz, dim ? 'K' : 'g');
-    box(g, 2, 4, 6 + oz, 2, 5, 9 + oz, 'K'); box(g, 7, 4, 6 + oz, 7, 5, 9 + oz, 'K');
-    box(g, 4, 4, 10 + oz, 5, 5, 10 + oz, 'k');
-    box(g, 3, 3, 11 + oz, 6, 6, 14 + oz, 'k');
-    box(g, 3, 6, 12 + oz, 6, 6, 12 + oz, dim ? 'K' : 'g');      // visor
-    box(g, 3, 3, 14 + oz, 6, 6, 14 + oz, 'G');
-    set(g, 5, 4, 15 + oz, dim ? 'K' : 'g');                     // antenna light
+    box(g, 4, 2, 0, 5, 3, 0, 'k'); box(g, 8, 2, 0, 9, 3, 0, 'k');
+    box(g, 4, 2, 1, 5, 3, 3 + oz, 'G'); box(g, 8, 2, 1, 9, 3, 3 + oz, 'G');
+    box(g, 4, 2, 4 + oz, 9, 3, 4 + oz, 'k');
+    box(g, 4, 1, 5 + oz, 9, 4, 9 + oz, 'G');
+    box(g, 5, 4, 6 + oz, 8, 4, 8 + oz, 'k');
+    box(g, 5, 4, 7 + oz, 6, 4, 7 + oz, dim ? 'K' : 'g');
+    box(g, 2, 2, 6 + oz, 3, 3, 9 + oz, 'K'); box(g, 10, 2, 6 + oz, 11, 3, 9 + oz, 'K');
+    box(g, 6, 2, 10 + oz, 7, 3, 10 + oz, 'k');
+    box(g, 3, 1, 11 + oz, 10, 4, 14 + oz, 'k');
+    box(g, 3, 4, 12 + oz, 10, 4, 12 + oz, dim ? 'K' : 'g');     // visor
+    box(g, 3, 1, 14 + oz, 10, 4, 14 + oz, 'G');
+    box(g, 6, 2, 15 + oz, 7, 2, 15 + oz, dim ? 'K' : 'g');      // antenna light
     return g;
   }
   function shellOf(g) {                     // the warm outside of a figure (surface voxels only)
@@ -261,7 +242,7 @@
   function split(shell, s, dz) {            // the shell opens like a clam: halves move apart
     var out = grid();
     each(shell, function (x, y, z, c) {
-      var tilt = z >= 10 ? 1 : 0, side = x <= 4 ? -1 : 1;
+      var tilt = z >= 10 ? 1 : 0, side = x <= 6 ? -1 : 1;
       set(out, x + side * (s + (s > 1 ? tilt : 0)), y, z - dz, c);
     });
     return out;
@@ -270,7 +251,7 @@
     var out = grid();
     each(shell, function (x, y, z, c) {
       if ((y + z) % 2) return;
-      var side = x <= 4 ? -1 : 1, nx = x + side * (1 + Math.floor(z / 6)), nz = Math.floor(z / 6);
+      var side = x <= 6 ? -1 : 1, nx = x + side * (1 + Math.floor(z / 6)), nz = Math.floor(z / 6);
       nx = Math.max(0, Math.min(W - 1, nx));
       if (get(out, nx, y, nz) === '.') set(out, nx, y, nz, c);
     });
@@ -281,7 +262,7 @@
   // Exposed (IMPOSTOR-EXPOSE): flash, glitch, the warm shell opens over a machine core, the core shuts down.
   function exposeFrames(base) {
     var g = gridOf(base), sh = shellOf(g);
-    var sparks = function (seed) { var out = grid(); for (var i = 0; i < 3; i++) set(out, 1 + Math.floor(noise(i, seed, 1, 9) * 8), 1 + Math.floor(noise(i, seed, 2, 9) * 8), 9 + Math.floor(noise(i, seed, 3, 9) * 6), i ? 'g' : 'W'); return out; };
+    var sparks = function (seed) { var out = grid(); for (var i = 0; i < 3; i++) set(out, 1 + Math.floor(noise(i, seed, 1, 9) * (W - 2)), Math.floor(noise(i, seed, 2, 9) * D), 9 + Math.floor(noise(i, seed, 3, 9) * 6), i ? 'g' : 'W'); return out; };
     var down = fallen(sh);
     return [
       flashOf(g),
@@ -296,7 +277,7 @@
   function buildCharacter(spec) {
     var base = {
       id: spec.id, name: spec.name, record: spec.record,
-      size: [W, D, H], colors: colors(spec.colors), layers: layersOf(figure(spec, {})), origin: [5, 5]
+      size: [W, D, H], colors: colors(spec.colors), layers: layersOf(figure(spec, {})), origin: [W / 2, D / 2]
     };
     function f(pose) { return frameOf(base, figure(spec, pose)); }
     var id = spec.id, anims = {};
@@ -321,100 +302,65 @@
   // -------------------------------------------------------------- the cast
   // Player: a lecturer in a mortarboard (the one shape nobody else has), faculty jacket, cream shirt.
   var player = buildCharacter({
-    id: 'player', name: 'Player - the lecturer', ring: true,
+    id: 'player', name: 'Player - the lecturer', ring: true, board: true,
     record: 'tenure#Style:ServerRoom (marker); tenure.gameplay#Record:Weapon[red-pen]',
     colors: {
-      r: 'cream*0.8',              // pale marker ring under the feet
-      h: '#5b3a28', j: 'faculty', c: 'cream', b: 'ink*0.35',
-      p: 'cream', n: 'threat'      // red-pen pistol: cream marker slide, 1-voxel ink-red tip (FEEDBACK)
+      r: 'cream*0.8',                     // pale marker ring under the feet
+      h: '#5b3a28', j: 'faculty', c: 'cream', b: 'ink*0.35', t: 'ink*0.35',
+      p: 'cream', n: 'threat'             // red-pen pistol: cream marker body, 1-voxel red tip (FEEDBACK)
     },
     torso: function (g) {
-      box(g, 4, 6, 5, 5, 6, 9, 'c');                    // shirt
-      set(g, 3, 6, 9, 'c'); set(g, 6, 6, 9, 'c');       // collar
-    },
-    head: function (g, h) {
-      box(g, 2, h.y0, 10, 7, h.y0, 14, 'h');            // back of the head
-      box(g, 2, h.y0, 11, 2, h.y1 - 1, 14, 'h'); box(g, 7, h.y0, 11, 7, h.y1 - 1, 14, 'h');
-      box(g, 2, h.y0, 14, 7, h.y1, 14, 'h');            // under the board
-      box(g, 2, h.f, 13, 3, h.f, 13, 'h');              // fringe
-      for (var y = h.y0 - 2; y <= h.y1 + 2; y++) for (var x = 0; x < 10; x++) {   // mortarboard, a diamond seen from above
-        if (Math.abs(x - 4.5) + Math.abs(y - (h.y0 + h.y1) / 2) <= 4) set(g, x, y, 15, 'b');
-      }
-      box(g, 4, h.y0 + 2, 15, 5, h.y0 + 2, 15, 'c');    // button
-      set(g, 6, h.y0 + 2, 15, 'c'); set(g, 8, h.y0 + 2, 14, 'c'); set(g, 8, h.y0 + 2, 13, 'c'); set(g, 8, h.y0 + 2, 12, 'c'); // tassel over the right edge
+      box(g, 6, 4, 5, 7, 4, 9, 'c');                         // shirt
+      box(g, 5, 4, 9, 8, 4, 9, 'c');                         // collar
     }
   });
 
-  // Allies: same warm family and height, told apart by head shape and prop (CONCEPT: characters).
+  // Allies (ALLY-LOOK): the same body and animations; coat colour plus one prop each.
   var REC_ALLY = 'tenure.gameplay#Requirements[ALLIES]';
-  var postdoc = buildCharacter({
-    id: 'ally-postdoc', name: 'Ally 1 (the Postdoc)', record: REC_ALLY, ally: true,
-    colors: { h: '#3a2a26', j: 'cream', c: 'ink', l: 'faculty', q: 'faculty*0.42', p: 'ink*0.5', n: 'cream' },  // coat: cream (FEEDBACK)
+  var ALLY_COLORS = { h: '#4a3226', t: 'ink*0.5', p: 'ink*0.5', n: 'ink*0.5' };
+  function ally(n, name, coat, extra) {
+    var c = { j: coat }, k;
+    for (k in ALLY_COLORS) c[k] = ALLY_COLORS[k];
+    for (k in (extra.colors || {})) c[k] = extra.colors[k];
+    return buildCharacter({ id: 'ally-' + n, name: name, record: REC_ALLY, ally: true, coat: extra.coat,
+      colors: c, torso: extra.torso, prop: extra.prop });
+  }
+  var ally1 = ally(1, 'Ally 1 (lab coat)', 'cream', {   // #f2dcb0
+    coat: true, colors: { F: 'faculty' },
     torso: function (g) {
-      box(g, 3, 1, 5, 6, 2, 9, 'q');                    // backpack (everything they own)
-      box(g, 6, 0, 8, 7, 1, 10, 'c');                   // the coffee mug in the side pocket
-      set(g, 6, 1, 10, 'k'); set(g, 8, 1, 9, 'c');      // coffee, handle
-      box(g, 3, 6, 9, 3, 6, 9, 'l'); box(g, 6, 6, 9, 6, 6, 9, 'l'); box(g, 4, 6, 8, 5, 6, 8, 'l'); // lanyard
-      box(g, 4, 6, 5, 5, 6, 6, 'l');                    // badge
-    },
-    head: function (g, h) {
-      box(g, 2, h.y0, 10, 7, h.y0, 14, 'h');
-      box(g, 2, h.y0, 12, 2, h.y1, 14, 'h'); box(g, 7, h.y0, 12, 7, h.y1, 14, 'h');
-      box(g, 2, h.y0, 14, 7, h.y1, 14, 'h');
-      box(g, 2, h.f, 13, 4, h.f, 13, 'h'); set(g, 6, h.f, 13, 'h');
-      [[2, 0], [4, 1], [6, 0], [3, 3], [5, 4], [7, 2]].forEach(function (t) { // messy tufts
-        set(g, t[0], h.y0 + t[1], 15, 'h');
-      });
+      box(g, 1, 1, 2, 12, 5, 2, 'j');                        // the coat flares at the hem
+      box(g, 6, 4, 2, 7, 4, 9, 't');                         // open front
+      box(g, 8, 4, 7, 9, 4, 8, 'F');                         // two pens in the breast pocket
     }
   });
-  var emeritus = buildCharacter({
-    id: 'ally-emeritus', name: 'Ally 2 (the Emeritus)', record: REC_ALLY, ally: true,
-    colors: { h: 'ink', j: '#c9a46a', c: 'cream', q: 'faculty*0.42', p: 'ink*0.5', n: 'cream' },  // coat: tan (FEEDBACK)
+  var ally2 = ally(2, 'Ally 2 (cardigan, stack of books)', '#c9a46a', {
+    colors: { q: '#7a4a2c', c: 'cream' },
     torso: function (g) {
-      box(g, 4, 6, 8, 5, 6, 9, 'c');                    // shirt collar in the cardigan
-      set(g, 4, 6, 6, 'h'); set(g, 4, 6, 4, 'h');       // buttons
-      set(g, 6, 6, 5, 'h'); set(g, 7, 5, 6, 'h');       // chalk dust on the cardigan
+      box(g, 6, 4, 5, 7, 4, 8, 'q');                         // button band of the cardigan
     },
-    head: function (g, h) {
-      // bald crown, a ring of white hair, bushy brows and moustache
-      box(g, 2, h.y0, 10, 7, h.y0, 14, 'h');
-      box(g, 2, h.y0, 11, 2, h.y1 - 1, 14, 'h'); box(g, 7, h.y0, 11, 7, h.y1 - 1, 14, 'h');   // white ring, seen from above too
-      box(g, 3, h.f, 13, 3, h.f, 13, 'h'); box(g, 6, h.f, 13, 6, h.f, 13, 'h');
-      box(g, 3, h.f, 11, 6, h.f, 11, 'h');
-      box(g, 3, h.y0 + 1, 15, 6, h.y1 - 1, 15, 's');    // the dome
-      box(g, 2, h.y0 + 3, 15, 3, h.y0 + 3, 15, 'k'); box(g, 6, h.y0 + 3, 15, 7, h.y0 + 3, 15, 'k'); // reading glasses, forgotten on the dome
-      box(g, 4, h.y0 + 3, 15, 5, h.y0 + 3, 15, 'q');
-      set(g, 7, h.y0 + 2, 14, 'c'); set(g, 7, h.y0 + 3, 14, 'c'); // chalk behind the ear
+    prop: function (g) {                                     // stack of books under the left arm
+      box(g, 0, 2, 3, 1, 6, 3, 'q'); box(g, 0, 2, 4, 1, 6, 4, 'c'); box(g, 0, 3, 5, 1, 6, 6, 'q');
     }
   });
-  var adjunct = buildCharacter({
-    id: 'ally-adjunct', name: 'Ally 3 (the Adjunct)', record: REC_ALLY, ally: true, coat: true,
-    colors: { h: '#6a3020', j: '#d98a4e', c: 'cream', q: 'faculty*0.42', p: 'ink*0.5', n: 'cream' },  // coat: orange (FEEDBACK)
+  var ally3 = ally(3, 'Ally 3 (lecturer with laptop)', '#d98a4e', {
+    colors: { c: 'cream' },
     torso: function (g) {
-      box(g, 2, 6, 5, 7, 6, 5, 'q');                    // coat belt
-      set(g, 3, 6, 7, 'c'); set(g, 4, 6, 8, 'W'); set(g, 5, 6, 7, 'c'); // three ID cards
-      box(g, 0, 3, 3, 0, 5, 6, 'q');                    // tote bag at the hip
-      box(g, 0, 3, 7, 0, 5, 7, 'c'); set(g, 0, 4, 8, 'c');              // ungraded papers sticking out
+      box(g, 5, 4, 9, 8, 4, 9, 't');                         // dark shirt collar
     },
-    head: function (g, h) {
-      box(g, 2, h.y0, 10, 7, h.y0, 14, 'h');
-      box(g, 2, h.y0, 11, 2, h.y1, 14, 'h'); box(g, 7, h.y0, 11, 7, h.y1, 14, 'h');
-      box(g, 2, h.y0, 14, 7, h.y1, 14, 'h');
-      box(g, 3, h.f, 13, 6, h.f, 13, 'h');
-      box(g, 3, h.y0 - 1, 13, 6, h.y0 - 1, 15, 'h');    // big bun at the back of the head
-      box(g, 4, h.y0 - 2, 14, 5, h.y0 - 2, 15, 'h');
-      set(g, 2, h.y0 - 1, 15, 'c'); set(g, 7, h.y0 - 1, 14, 'c'); // pencil through the bun
+    prop: function (g) {                                     // closed laptop under the left arm
+      box(g, 0, 1, 3, 1, 6, 6, 'p'); box(g, 0, 5, 6, 1, 5, 6, 'c');   // with a sticker
     }
   });
 
   // ----------------------------------------------- gun as a separate sprite
-  // Pointing +x (right) so a renderer can turn it to any aim angle around the grip (FEEDBACK: facings).
+  // Pointing +x (right), 9 long, 2 wide, 3 high, turned around the grip to the aim point (FEEDBACK).
   // The weapons page owns the real gun models; these are the characters' stand-ins.
   function gunModel(id, name, slide, tip) {
     return {
-      id: id, name: name, record: 'tenure.gameplay#Record:Weapon[red-pen]', size: [4, 2, 3],
-      colors: { k: 'outline', p: slide, n: tip }, layers: [['k...', 'k...'], ['pppp', 'pppn'], ['k...', '....']], origin: [1, 1],
-      grip: [0.5, 1, 0]
+      id: id, name: name, record: 'tenure.gameplay#Record:Weapon[red-pen]', size: [9, 2, 3],
+      colors: { k: 'outline', p: slide, n: tip },
+      layers: [['.kk......', '.kk......'], ['ppppppppp', 'ppppppppn'], ['k........', 'k........']],
+      origin: [1.5, 1], grip: [1.5, 1, 0]
     };
   }
 
@@ -522,68 +468,40 @@
         '......hhh..hhh......'
       ]
     },
-    'ally-postdoc': {
-      label: 'Ally 1', colors: { h: '#3a2a26', j: 'cream', J: 'cream*0.8', c: 'ink', l: 'faculty' },
+    'ally-1': {
+      label: 'Ally 1', colors: { h: '#4a3226', j: 'cream', J: 'cream*0.8', c: 'ink*0.5', F: 'faculty' },
       rows: [
         '....................',
-        '.....h.hh.hh.h......',
+        '.......hhhhhh.......',
         '....hhhhhhhhhhhh....',
         '...hhhhhhhhhhhhhh...',
-        '...hhhhhhhhhhhhhhh..',
-        '...hhhhhhhhhhhhhhh..',
-        '...hhh.hhh..hh.hhh..',
-        '...hh..h......h.hh..',
+        '...hhhhhhhhhhhhhh...',
+        '...hhhhhhhhh.hhhh...',
+        '...hhh.......hhhh...',
+        '...hh..........hh...',
         '......hhh..hhh......',
         '....................',
         '....................',
-        '......SS....SS......',
         '....................',
         '....................',
         '....................',
         '....................',
-        '.......l....l.......',
-        '........l..l........',
-        '.........ll.........',
-        '........llll........'
+        '....................',
+        '..............FF....'
       ]
     },
-    'ally-emeritus': {
-      label: 'Ally 2', colors: { h: 'ink', L: 'skin*1.3', j: '#c9a46a', J: '#a8864f', c: 'cream', d: 'ink' },
+    'ally-2': {
+      label: 'Ally 2', colors: { h: '#4a3226', j: '#c9a46a', J: '#a8864f', c: 'cream', q: '#7a4a2c' },
       rows: [
         '....................',
-        '....................',
-        '....................',
-        '....................',
-        '........LL..........',
-        '....................',
-        '...hh..........hh...',
-        '..hhh..........hhh..',
-        '..hhhhhhh..hhhhhhh..',
-        '..hh............hhc.',
-        '..hh............hh..',
-        '....................',
-        '.....hhhhhhhhhh.....',
-        '......hh....hh......',
-        '....................',
-        '....................',
-        '....................',
-        '...d................',
-        '..............d.....',
-        '...........d........'
-      ]
-    },
-    'ally-adjunct': {
-      label: 'Ally 3', colors: { h: '#6a3020', j: '#d98a4e', J: '#b56f3c', c: 'cream', w: 'ink' },
-      rows: [
-        '........hhhh........',
-        '......chhhhhhc......',
+        '.......hhhhhh.......',
         '....hhhhhhhhhhhh....',
         '...hhhhhhhhhhhhhh...',
         '...hhhhhhhhhhhhhh...',
-        '...hhhhhh..hhhhhhh..',
-        '...hhhh......hhhhh..',
-        '...hh..........hhh..',
-        '...h..hhh..hhh..hh..',
+        '...hhhhhhhhh.hhhh...',
+        '...hhh.......hhhh...',
+        '...hh..........hh...',
+        '......hhh..hhh......',
         '....................',
         '....................',
         '....................',
@@ -591,10 +509,23 @@
         '....................',
         '....................',
         '....................',
+        '.........qq.........',
+        '.........qq.........',
+        '.........qq.........'
+      ]
+    },
+    'ally-3': {
+      label: 'Ally 3', colors: { h: '#4a3226', j: '#d98a4e', J: '#b56f3c', c: 'ink*0.5' },
+      rows: [
         '....................',
-        '............cc......',
-        '............ccwwcc..',
-        '............ccwwcc..'
+        '.......hhhhhh.......',
+        '....hhhhhhhhhhhh....',
+        '...hhhhhhhhhhhhhh...',
+        '...hhhhhhhhhhhhhh...',
+        '...hhhhhhhhh.hhhh...',
+        '...hhh.......hhhh...',
+        '...hh..........hh...',
+        '......hhh..hhh......'
       ]
     }
   };
@@ -615,7 +546,7 @@
   }
 
   // ------------------------------------------------------------ register
-  var cast = [player, postdoc, emeritus, adjunct];
+  var cast = [player, ally1, ally2, ally3];
   var models = {}, animations = {};
   cast.forEach(function (c) {
     models[c.base.id] = c.base;
@@ -627,16 +558,16 @@
   // The machine inside, alone (what every Impostor reveals).
   models['impostor-core'] = {
     id: 'impostor-core', name: 'Impostor core', record: 'tenure.gameplay#Requirements[IMPOSTOR-EXPOSE]',
-    size: [W, D, H], colors: colors({}), layers: layersOf(core(0)), origin: [5, 5]
+    size: [W, D, H], colors: colors({}), layers: layersOf(core(0)), origin: [W / 2, D / 2]
   };
 
   root.characters = {
     models: models,
     animations: animations,
     cast: cast.map(function (c) { return c.base.id; }),
-    allies: cast.filter(function (c) { return c.spec.ally; }).map(function (c) { return c.base.id; }),
-    labels: { player: 'Player', 'ally-postdoc': 'Ally 1', 'ally-emeritus': 'Ally 2', 'ally-adjunct': 'Ally 3' },
-    // Generic builders: the same tell and exposure work on any Ally model of this format.
+    allies: ['ally-1', 'ally-2', 'ally-3'],
+    labels: { player: 'Player', 'ally-1': 'Ally 1', 'ally-2': 'Ally 2', 'ally-3': 'Ally 3' },
+    // Generic builders: the same tell, log-out and exposure work on any figure model of this format.
     tell: tellFrames,
     logout: logoutFrames,
     expose: exposeFrames,
@@ -646,7 +577,8 @@
     drawPortrait: drawPortrait,
     drawTag: tagCanvas,
     textMask: textMask,
-    // Hand point of each body facing, in voxels (centre of the two hands), for placing the gun sprite.
-    hand: { x: 7, y: 7.5, z: 7 }
+    // Where the gun sprite's grip sits on the body (facing down), in voxels.
+    hand: { x: 13, y: 4, z: 6 },
+    size: [W, D, H]
   };
 })();

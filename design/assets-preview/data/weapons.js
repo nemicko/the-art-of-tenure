@@ -8,7 +8,7 @@
    colours as palette tokens or 'token*factor', see CONCEPT.md section 5). They are built from
    side profiles with the helpers below and stored in the contract format; this file needs no
    kit.js at load time.
-   - "<id>" (held): about 6 voxels long, points to +y (towards the viewer) like the hands in
+   - "<id>" (held): 9-10 voxels long, 2 thick (CONCEPT 0b), points to +y (towards the viewer) like the hands in
      CONCEPT.md; `grip` and `muzzle` give voxel positions for the characters and the renderer.
    - "<id>-world": the pickup, 14 voxels long, in the open chest ("<id>-in-chest"); the red pen
      has no chest version, the player starts with it (WEAPON-CHOICE).
@@ -168,16 +168,17 @@
     }, G);
   }
   function redPenHeld() {
-    var G = extrude([
-      'fccc..',
-      'fccccr',
-      '.Fll..',
-      '.F.l..'
-    ], 2, function (ch, x, y) { return y <= 1 && ch !== 'r' ? [0, 1] : [0, 0]; });
+    var G = extrude([          // 9 long, 2 thick (CONCEPT 0b: hand guns 8-10 voxels, bold)
+      'ffcccccf.',
+      'ffcccccfr',
+      '.llllll..',
+      '.FF.ll...',
+      '.FF......'
+    ], 2, function (ch, x, y) { return ch === 'l' && y === 3 ? [0, 0] : [0, 1]; });
     return pointToViewer(model({
       id: 'red-pen', name: 'Red pen pistol, held',
       record: 'tenure.gameplay#Record:Weapon[red-pen]', colors: COLORS,
-      grip: [1, 3, 0], muzzle: [5, 1, 0]
+      grip: [1, 4, 0], muzzle: [8, 1, 0]
     }, G));
   }
 
@@ -201,16 +202,16 @@
     }, G);
   }
   function chalkHeld() {
-    var G = extrude([
-      '..ww...',
-      'FFccbbb',
-      'F.ccFF.',
-      '...l...'
-    ], 2, function (ch) { return ch === 'c' || ch === 'w' ? [0, 1] : [0, 0]; });
+    var G = extrude([          // 10 long, 2 thick
+      '...ww.....',
+      'FFFccbbbbw',
+      'FF.ccFFF..',
+      'F...ll....'
+    ], 2, function (ch) { return ch === 'l' ? [0, 0] : [0, 1]; });
     return pointToViewer(model({
       id: 'chalk-shotgun', name: 'Chalk shotgun, held',
       record: 'tenure.gameplay#Record:Weapon[chalk-shotgun]', colors: COLORS,
-      grip: [3, 2, 0], muzzle: [6, 1, 0]
+      grip: [2, 2, 0], muzzle: [9, 1, 0]
     }, G));
   }
 
@@ -235,16 +236,17 @@
     }, G);
   }
   function citationHeld() {
-    var G = extrude([
-      '..w...',
-      'lllllf',
-      'lllllf',
-      '.F.cc.'
-    ], 2, function (ch, x, y) { return y === 1 || y === 2 ? [0, 1] : [0, 0]; });
+    var G = extrude([          // 9 long, 2 thick
+      '....ww...',
+      '.lllllff.',
+      'Flllllffl',
+      '.FF.cc...',
+      '.FF.cc...'
+    ], 2, function (ch, x, y) { return y === 0 ? [0, 0] : [0, 1]; });
     return pointToViewer(model({
       id: 'citation-gun', name: 'Citation gun, held',
       record: 'tenure.gameplay#Record:Weapon[citation-gun]', colors: COLORS,
-      grip: [1, 3, 0], muzzle: [5, 1, 1]
+      grip: [1, 4, 0], muzzle: [8, 2, 0]
     }, G));
   }
 
@@ -382,7 +384,7 @@
       ['.ww.', 'wWww', 'wwwW', '.Ww.']
     ] });
   function cite(d) {
-    var D = { 1: ['.w.', 'ww.', '.w.', '.w.', 'www'], 2: ['ww.', '..w', '.w.', 'w..', 'www'], 3: ['ww.', '..w', '.w.', '..w', 'ww.'] }[d];
+    var D = { 1: ['.w', 'ww', '.w', '.w', '.w'], 2: ['ww', '.w', 'ww', 'w.', 'ww'], 3: ['ww', '.w', 'ww', '.w', 'ww'] }[d];
     var Lb = ['ff', 'f.', 'f.', 'f.', 'ff'], Rb = ['ff', '.f', '.f', '.f', 'ff'];
     return D.map(function (row, i) { return Lb[i] + row + Rb[i]; });
   }
@@ -438,17 +440,17 @@
     ] });
 
   // Threat shots (THREAT-RED): threat red with an ink core and a dark outline.
-  function bubble(i) {
-    var d = ['p', 'p', 'p']; d[i] = 'w';
-    return ['.rrrrrrr.', 'rrrrrrrrr', 'rr' + d[0] + 'r' + d[1] + 'r' + d[2] + 'rr', 'rrrrrrrrr', '.RRRRRRR.', '..RR.....', '..R......'];
+  function bubble(i) {   // 6 x 6 + outline = 8 x 8 (manifest shot frame)
+    var d = i === 2 ? ['w', 'w'] : i ? ['p', 'w'] : ['w', 'p'];
+    return ['.rrrr.', 'rrrrrr', 'r' + d[0] + 'rr' + d[1] + 'r', 'rrrrrr', '.RRRR.', '.R....'];
   }
   sprite({ id: 'shot-drone', name: 'Drone shot: a speech bubble of confident nonsense (typing dots)',
     record: 'tenure.gameplay#Record:Enemy[drone]', fps: 6, loop: true, outline: true,
     frames: [bubble(0), bubble(1), bubble(2)] });
   sprite({ id: 'shot-server', name: 'Server ring shot: a cheerful admin email, in red', record: 'tenure.gameplay#SERVER-LAST',
     fps: 6, loop: true, outline: true, frames: [
-      ['rrrrrrr', 'rwrrrwr', 'rrwrwrr', 'rrrwrrr', 'RRRRRRR'],
-      ['ppppppp', 'pwrrrwp', 'rrwrwrr', 'rrrwrrr', 'RRRRRRR']
+      ['rrrrrr', 'rwrrwr', 'rrwwrr', 'RRRRRR'],
+      ['pppppp', 'pwrrwp', 'rrwwrr', 'RRRRRR']
     ] });
   sprite({ id: 'shot-back', name: 'Back-shot round of the Impostor', record: 'tenure.gameplay#Record:Sabotage[back-shot]',
     fps: 12, loop: true, outline: true, frames: [
@@ -497,7 +499,7 @@
     'chalk-shotgun': {
       16: [
         '....kkkkk.......',
-        '....kwcwk.......',
+        '....kwwwk.......',
         'kkkkkkkkkkkkkkkk',
         'kFFFkcbckbbbbbwk',
         'kFFFkcbcklFFFlk.',
