@@ -26,6 +26,52 @@ function storedView() {
   }
 }
 
+/** Short synthetic sounds; all of them stay silent while sound is off (SOUND-TOGGLE). */
+class Sound {
+  constructor(button) {
+    this.button = button;
+    this.ctx = null;
+    let stored = null;
+    try {
+      stored = localStorage.getItem('tenure.sound');
+    } catch {
+      // Sound defaults to on.
+    }
+    this.on = stored !== 'off';
+    button.addEventListener('click', () => this.set(!this.on));
+    this.set(this.on);
+  }
+
+  set(on) {
+    this.on = on;
+    this.button.textContent = on ? 'Sound on' : 'Sound off';
+    this.button.setAttribute('aria-pressed', String(on));
+    try {
+      localStorage.setItem('tenure.sound', on ? 'on' : 'off');
+    } catch {
+      // Not remembered.
+    }
+  }
+
+  blip(freq, seconds = 0.05, type = 'square', gain = 0.04) {
+    if (!this.on) return;
+    try {
+      this.ctx ??= new AudioContext();
+      const osc = this.ctx.createOscillator();
+      const amp = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.value = freq;
+      amp.gain.value = gain;
+      osc.connect(amp).connect(this.ctx.destination);
+      osc.start();
+      amp.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + seconds);
+      osc.stop(this.ctx.currentTime + seconds);
+    } catch {
+      // No audio available.
+    }
+  }
+}
+
 export class RoundGame {
   constructor() {
     this.canvases = { iso: $('round-iso'), flat: $('round-flat') };
@@ -41,6 +87,7 @@ export class RoundGame {
     this.last = 0;
     this.acc = 0;
     this.toast = { text: '', left: 0 };
+    this.sound = new Sound($('sound-toggle'));
     this.bind();
     for (const b of document.querySelectorAll('[data-round-view]')) {
       b.addEventListener('click', () => this.setView(b.dataset.roundView));
@@ -73,15 +120,16 @@ export class RoundGame {
     const seed = new URLSearchParams(location.search).get('seed') ?? DEMO_SCENE.seed;
     const { enemies, chestWeapon, roomNumber, variant, mirror } = DEMO_SCENE;
     this.state = createRound({ roomsData: this.roomsData, seed, roomNumber, variant, mirror, enemies: [...enemies], chestWeapon });
+    const roomName = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
     for (const r of Object.values(this.renderers)) {
       r.room = null;
-      r.setRoom(this.state.room);
+      r.setRoom(this.state.room, roomName);
     }
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.acc = 0;
     $('round-overlay').hidden = true;
     this.say('WASD bewegen · Maus zielen · Linksklick feuern');
-    $('round-room').textContent = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
+    $('round-room').textContent = roomName;
     this.renderHud();
   }
 
@@ -186,8 +234,15 @@ export class RoundGame {
   /** Turns the events of the steps into feedback (HIT-FEEDBACK). */
   consume() {
     for (const ev of this.state.events.splice(0)) {
-      if (ev.type === 'hit') this.fx.flash[ev.target] = 0.12;
-      else if (ev.type === 'player-hit') this.fx.hurt = 0.4;
+      if (ev.type === 'fire') this.sound.blip(ev.weapon === 'chalk-shotgun' ? 110 : 520, 0.05);
+      else if (ev.type === 'hit') {
+        this.fx.flash[ev.target] = 0.12;
+        this.sound.blip(300, 0.06, 'triangle');
+      }
+      else if (ev.type === 'player-hit') {
+        this.fx.hurt = 0.4;
+        this.sound.blip(90, 0.12, 'sawtooth');
+      }
       else if (ev.type === 'pickup') this.say(`${WEAPON_LABELS[ev.weapon]} aufgenommen – Q wechselt die Waffe`);
       else if (ev.type === 'switch') this.say(`Waffe: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} erledigt`);

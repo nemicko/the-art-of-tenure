@@ -61,14 +61,22 @@
 
       <!-- Screen 3: the playable round (lecture hall demo) -->
       <section id="round-screen" class="screen" hidden>
-        <header class="toolbar">
-          <strong>Hörsaal-Demo</strong>
-          <span>Raum: <strong id="round-room"></strong></span>
-          <button id="round-back" type="button" class="link">Zurück</button>
-          <span class="view-switch" role="group" aria-label="Ansicht">
-            <button type="button" data-round-view="flat" aria-pressed="true">Flach 2D</button>
-            <button type="button" data-round-view="iso" aria-pressed="false">Isometrisch</button>
-          </span>
+        <header class="game-header">
+          <div class="mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" width="36" height="36"><circle cx="16" cy="16" r="8" fill="none" stroke="#e0a64a" stroke-width="2"/><path d="M16 2v8M16 22v8M2 16h8M22 16h8" stroke="#e0a64a" stroke-width="2"/></svg>
+          </div>
+          <div class="titles">
+            <h1>The Art of Tenure</h1>
+            <p class="subtitle"><span id="round-room"></span> / Hörsaal-Demo</p>
+          </div>
+          <div class="header-right">
+            <span class="view-switch" role="group" aria-label="Ansicht">
+              <button type="button" data-round-view="flat" aria-pressed="true">Flach 2D</button>
+              <button type="button" data-round-view="iso" aria-pressed="false">Isometrisch</button>
+            </span>
+            <button id="sound-toggle" type="button" class="sound" aria-pressed="true">Sound on</button>
+            <button id="round-back" type="button" class="link">Zurück</button>
+          </div>
         </header>
         <div class="hud" aria-label="Anzeige">
           <div class="hud-block">

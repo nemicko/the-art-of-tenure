@@ -11,6 +11,47 @@ const WALL_H = 26; // raised height of a wall in the isometric view, pixels
 const COVER_H = 14;
 const MARGIN = 28;
 
+// Flat view: Style ServerRoom of the root intent, after docs/look/server-room-practice-range.jpg.
+const F = {
+  page: '#0d1113',
+  floor: '#1f2c30',
+  grid: '#2b3c41',
+  wall: '#46606a',
+  wallEdge: '#9fd4dc',
+  wallDark: '#2e424a',
+  rack: '#16262b',
+  rackLight: '#6fb7c4',
+  sign: '#1c2a2f',
+  signText: '#e0a64a',
+  deskTop: '#6f8b8a',
+  deskFace: '#42605f',
+  deskEdge: '#a6c6c3',
+  exitClosed: '#5a2f2f',
+  exitOpen: '#e0a64a',
+  entrance: '#101719',
+  ring: 'rgba(230, 240, 236, 0.75)',
+  ringEnemy: 'rgba(95, 215, 230, 0.7)',
+};
+
+const SPRITES = {
+  player: {
+    rows: ['..hhhh..', '.hhhhhh.', '.hdhhdh.', '..hhhh..', '.oooooo.', 'oooooooo', 'oo.oo.oo', '.bb..bb.'],
+    colors: { h: '#f3dcc0', d: '#3a2418', o: '#e8913a', b: '#6b4a2a' },
+  },
+  grunt: {
+    rows: ['..cccc..', '.cccccc.', 'cwdccdwc', 'cccccccc', 'cttttttc', '.cccccc.', 'cc.cc.cc', 'c..cc..c'],
+    colors: { c: '#4fb7c6', w: '#e8f6ff', d: '#0d2a30', t: '#2c7f8d' },
+  },
+  drone: {
+    rows: ['c......c', 'cc.cc.cc', '.cccccc.', 'cwdccdwc', 'cccccccc', '.cttttc.', '..c..c..', '........'],
+    colors: { c: '#9fe8f2', w: '#ffffff', d: '#0d2a30', t: '#4fb7c6' },
+  },
+  'slide-bot': {
+    rows: ['cccccccc', 'cwwwwwwc', 'cwddddwc', 'cwddddwc', 'cwwwwwwc', 'cccccccc', 'tt.tt.tt', 'tt.tt.tt'],
+    colors: { c: '#6f8fd0', w: '#dfe9ff', d: '#2a3a66', t: '#3b4f86' },
+  },
+};
+
 const C = {
   page: '#0b0f14',
   floorA: '#2a3a40',
@@ -75,8 +116,9 @@ export class RoundRenderer {
     };
   }
 
-  setRoom(room) {
+  setRoom(room, signText = '') {
     this.room = room;
+    this.signText = signText;
     this.fit();
   }
 
@@ -119,6 +161,10 @@ export class RoundRenderer {
     ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
 
     const room = state.room;
+    if (this.view === 'flat') {
+      this.drawFlatRoom(state, fx);
+      return;
+    }
     // Floor first.
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
@@ -163,6 +209,134 @@ export class RoundRenderer {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.35, fx.hurt)})`;
       ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
     }
+  }
+
+  /** The flat view: straight top-down, pixel art, back wall as a band with the room sign (FLAT-VIEW). */
+  drawFlatRoom(state, fx) {
+    const { ctx } = this;
+    const room = state.room;
+    const T = 32 * this.zoom;
+    ctx.fillStyle = F.page;
+    ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
+    const rect = (tx, ty, w, h, fill) => {
+      const [x, y] = this.pt(tx, ty);
+      ctx.fillStyle = fill;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(w * T), Math.ceil(h * T));
+    };
+
+    // Floor with a lighter tile grid.
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        const c = room.tiles[ty][tx];
+        if (c === TILE_CHARS.WALL) continue;
+        const fill =
+          c === TILE_CHARS.EXIT ? (state.exitOpen ? F.exitOpen : F.exitClosed) : c === TILE_CHARS.ENTRANCE ? F.entrance : F.floor;
+        rect(tx, ty, 1, 1, fill);
+        rect(tx, ty, 1, 0.03, F.grid);
+        rect(tx, ty, 0.03, 1, F.grid);
+      }
+    }
+
+    // Walls: the back wall is a band seen face-on, side and front walls are low edges.
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        if (room.tiles[ty][tx] !== TILE_CHARS.WALL) continue;
+        if (ty === 0) {
+          rect(tx, ty, 1, 1, F.wallDark);
+          rect(tx, ty, 1, 0.08, F.wallEdge);
+          if (tx > 5 && tx < room.width - 2) {
+            rect(tx + 0.1, ty + 0.2, 0.8, 0.6, F.rack);
+            for (let k = 0; k < 4; k++) rect(tx + 0.18, ty + 0.28 + k * 0.13, 0.64, 0.06, F.rackLight);
+          }
+        } else {
+          rect(tx, ty, 1, 1, F.wallDark);
+          if (tx === 0) rect(tx, ty, 0.45, 1, F.wall), rect(tx + 0.43, ty, 0.06, 1, F.wallEdge);
+          else if (tx === room.width - 1) rect(tx + 0.55, ty, 0.45, 1, F.wall), rect(tx + 0.51, ty, 0.06, 1, F.wallEdge);
+          else if (ty === room.height - 1) rect(tx, ty + 0.55, 1, 0.45, F.wall), rect(tx, ty + 0.51, 1, 0.06, F.wallEdge);
+        }
+      }
+    }
+    // The room sign on the back wall.
+    const [sx, sy] = this.pt(1, 0.18);
+    ctx.fillStyle = F.sign;
+    ctx.fillRect(Math.round(sx), Math.round(sy), Math.ceil(4.6 * T), Math.ceil(0.64 * T));
+    ctx.strokeStyle = F.wallEdge;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(sx) + 0.5, Math.round(sy) + 0.5, Math.ceil(4.6 * T), Math.ceil(0.64 * T));
+    ctx.fillStyle = F.signText;
+    ctx.font = `bold ${Math.max(9, Math.round(0.36 * T))}px "Courier New", monospace`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText((this.signText ?? '').toUpperCase(), Math.round(sx + 0.25 * T), Math.round(sy + 0.34 * T));
+
+    // Desks (cover): top with a short front face.
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        if (room.tiles[ty][tx] !== TILE_CHARS.COVER) continue;
+        rect(tx, ty, 1, 0.78, F.deskTop);
+        rect(tx, ty + 0.78, 1, 0.22, F.deskFace);
+        rect(tx, ty, 1, 0.05, F.deskEdge);
+      }
+    }
+
+    for (const c of state.chests.filter((x) => !x.taken)) this.chest(c);
+    const order = [...state.enemies, state.player].sort((a, b) => a.y - b.y);
+    for (const a of order) this.flatActor(a, fx);
+    for (const e of state.enemies) {
+      const [x, y] = this.pt(e.x, e.y);
+      this.healthBar(x, y - T * 0.62, ENEMIES[e.type].health, e.hp, C.hpEnemy, T * 0.8);
+    }
+    for (const s of state.shots) this.shot(s);
+    this.flatCrosshair(state);
+    if (fx.hurt > 0) {
+      ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;
+      ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
+    }
+  }
+
+  flatActor(a, fx) {
+    const { ctx } = this;
+    const T = 32 * this.zoom;
+    const isPlayer = a.id === 'player';
+    const kind = isPlayer ? 'player' : a.type;
+    const [x, y] = this.pt(a.x, a.y);
+    // A pale ring under the figure (Style ServerRoom: marker).
+    ctx.strokeStyle = isPlayer ? F.ring : F.ringEnemy;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(x, y + T * 0.2, T * (kind === 'slide-bot' ? 0.6 : 0.46), T * 0.26, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const sprite = SPRITES[kind];
+    const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
+    const px = Math.max(2, Math.round((T * size) / 8));
+    const flash = !isPlayer && (fx.flash?.[a.id] ?? 0) > 0;
+    const hurt = isPlayer && (fx.hurt ?? 0) > 0.25;
+    sprite.rows.forEach((row, ry) => {
+      [...row].forEach((ch, rx) => {
+        if (ch === '.') return;
+        ctx.fillStyle = flash || hurt ? '#ffffff' : sprite.colors[ch];
+        ctx.fillRect(Math.round(x + (rx - 4) * px), Math.round(y + (ry - 5) * px), px, px);
+      });
+    });
+    if (isPlayer) {
+      // The muzzle shows where the avatar aims.
+      const [ax, ay] = this.pt(a.aimX, a.aimY);
+      const len = Math.hypot(ax - x, ay - y) || 1;
+      ctx.fillStyle = '#ffe08a';
+      ctx.fillRect(Math.round(x + ((ax - x) / len) * T * 0.5) - px / 2, Math.round(y + ((ay - y) / len) * T * 0.5) - px / 2, px, px);
+    }
+  }
+
+  flatCrosshair(state) {
+    const { ctx } = this;
+    const [x, y] = this.pt(state.player.aimX, state.player.aimY);
+    ctx.strokeStyle = '#d9f4ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y);
+    ctx.lineTo(x + 10, y);
+    ctx.moveTo(x, y - 10);
+    ctx.lineTo(x, y + 10);
+    ctx.stroke();
   }
 
   depth(x, y) {

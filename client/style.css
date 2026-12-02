@@ -158,3 +158,52 @@ canvas[hidden] { display: none; }
 .key { padding: 0.1rem 0.45rem; border: 1px solid var(--border); border-bottom-width: 3px; color: var(--text); font-size: 0.8rem; }
 .key.hot { border-color: #ffb454; background: rgba(255, 180, 84, 0.2); }
 .status { margin-left: auto; color: var(--text); }
+
+/* Look of the round: Style ServerRoom (tenure) and View GameScreen. */
+#round-screen { background: #0d1113; font-family: "Courier New", ui-monospace, monospace; }
+.game-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 1.2rem;
+  background: #0d1113;
+}
+.mark {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  background: #1a1f22;
+  border: 1px solid #3b4a4f;
+}
+.titles h1 {
+  margin: 0;
+  font-family: Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+  font-stretch: condensed;
+  font-weight: 900;
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #f1f1ea;
+}
+.subtitle { margin: 0.2rem 0 0; color: #e0a64a; font-size: 0.85rem; letter-spacing: 0.04em; }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 0.8rem; }
+.sound, #round-screen .view-switch button {
+  background: #161c1f;
+  border: 1px solid #3b4a4f;
+  border-radius: 0;
+  color: #cfe3e0;
+  font-family: inherit;
+  padding: 0.4rem 0.8rem;
+}
+.sound[aria-pressed="false"] { color: #6c7c80; }
+#round-screen .view-switch button[aria-pressed="true"] { border-color: #e0a64a; color: #f1f1ea; }
+#round-screen .view-switch button[aria-pressed="false"] { color: #7f9296; }
+#round-screen .hud { background: #0d1113; border-bottom: 0; padding: 0 1.2rem 0.5rem; }
+#round-screen .stage { margin: 0 1.2rem; border: 2px solid #3b4a4f; background: #0d1113; flex: 1; min-height: 0; }
+#round-screen .legend { background: #0d1113; border-top: 0; font-family: inherit; }
+#round-screen .key { border-radius: 0; background: #161c1f; border-color: #3b4a4f; font-family: inherit; }
+#round-screen .key.hot { border-color: #e0a64a; background: rgba(224, 166, 74, 0.2); }
+#round-screen .bar { border-radius: 0; border-color: #3b4a4f; }
+#round-screen .weapon { border-radius: 0; font-family: inherit; }
+#round-screen .status { color: #e0a64a; margin-right: 8rem; }
