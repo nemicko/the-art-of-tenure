@@ -3,6 +3,7 @@
 import { api } from './api.js';
 import { IsoRenderer } from './isoRenderer.js';
 import { FlatRenderer } from './flatRenderer.js';
+import { Lobby } from './lobby.js';
 import { RoundGame } from './round.js';
 import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
@@ -15,6 +16,7 @@ const $ = (id) => document.getElementById(id);
 const nameScreen = $('name-screen');
 const levelScreen = $('level-screen');
 const roundScreen = $('round-screen');
+const lobbyScreen = $('lobby-screen');
 const nameForm = $('name-form');
 const nameInput = $('player-name');
 const nameError = $('name-error');
@@ -29,6 +31,7 @@ function showScreen(screen) {
   nameScreen.hidden = screen !== nameScreen;
   levelScreen.hidden = screen !== levelScreen;
   roundScreen.hidden = screen !== roundScreen;
+  lobbyScreen.hidden = screen !== lobbyScreen;
 }
 
 // --- Round (lecture hall demo) ----------------------------------------------
@@ -54,9 +57,26 @@ async function openRound(mode = 'demo') {
   }
 }
 
+// Online rounds (T20): the lobby opens the connection; the round then runs on the game server.
+let lobby = null;
+$('start-online').addEventListener('click', () => {
+  round ??= new RoundGame();
+  lobby ??= new Lobby({
+    game: round,
+    show: (id) => showScreen($(id)),
+    getPlayer: () => playerForRounds,
+    onUnknownAlias: () => {
+      localStorage.removeItem(PLAYER_KEY);
+      showNameScreen();
+    },
+  });
+  lobby.open();
+});
+
 $('start-round').addEventListener('click', () => openRound('demo'));
 $('start-run').addEventListener('click', () => openRound('run'));
 $('round-back').addEventListener('click', () => {
+  if (round?.mode === 'online' && lobby) return lobby.leave();
   round?.stop();
   showScreen(levelScreen);
 });

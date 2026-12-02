@@ -7,6 +7,7 @@ import { assets } from './assets.js';
 import { ENEMIES, TUNING } from '/shared/tuning.js';
 import { ENEMY_RADIUS, PLAYER_RADIUS, heldWeapon } from '/shared/sim.js';
 import { TILE_CHARS } from '/shared/room.js';
+import { tellLine } from '/shared/sim.js';
 
 const WALL_H = 26; // raised height of a wall in the isometric view, pixels
 const COVER_H = 14;
@@ -456,14 +457,13 @@ export class RoundRenderer {
 
   /** The red aim line of a back shot during its tell: from the Impostor to the player (threats are red). */
   backShotLine(state) {
-    const act = state.sabotage?.active;
-    if (!act || act.id !== 'back-shot' || act.phase !== 'tell') return;
-    const imp = state.allies.find((a) => a.id === state.impostorId);
-    if (!imp) return;
+    // An online view brings the line with it; a local round computes it.
+    const line = state.tellLine !== undefined ? state.tellLine : tellLine(state);
+    if (!line) return;
     const { ctx } = this;
     const lift = this.view === 'iso' ? 8 : 0;
-    const [x0, y0] = this.pt(imp.x, imp.y, lift);
-    const [x1, y1] = this.pt(state.player.x, state.player.y, lift);
+    const [x0, y0] = this.pt(line.from.x, line.from.y, lift);
+    const [x1, y1] = this.pt(line.to.x, line.to.y, lift);
     ctx.strokeStyle = Math.floor(performance.now() / 120) % 2 ? '#ff5c5c' : '#ffb1b1';
     ctx.lineWidth = 2;
     ctx.setLineDash([8, 6]);

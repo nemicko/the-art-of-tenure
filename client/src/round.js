@@ -129,6 +129,12 @@ export class RoundGame {
     for (const b of document.querySelectorAll('[data-sabotage]')) b.addEventListener('click', () => this.testSabotage(b.dataset.sabotage));
     this.submitted = false;
     this.bind();
+    $('online-panel').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || this.mode !== 'online') return;
+      if (b.dataset.claim) this.net.send({ t: 'claim', actor: b.dataset.claim });
+      if (b.dataset.onlineSabotage) this.pendingSabotage = b.dataset.onlineSabotage;
+    });
     for (const b of document.querySelectorAll('[data-round-view]')) {
       b.addEventListener('click', () => this.setView(b.dataset.roundView));
     }
@@ -162,6 +168,12 @@ export class RoundGame {
   }
 
   restart() {
+    if (this.mode === 'online') {
+      // An online round ends in the lobby, not with a new local round.
+      this.stop();
+      this.onLeaveOnline?.();
+      return;
+    }
     const fromUrl = new URLSearchParams(location.search).get('seed');
     $('test-panel').hidden = !this.testMode;
     if (this.mode === 'run' && this.testMode) {
@@ -269,6 +281,77 @@ export class RoundGame {
     this.mouse.inside = true;
   }
 
+  // --- Online rounds (T20c): the game server runs the round, the browser sends inputs and draws the state ---
+
+  /** Starts an online round: from now on `this.state` is what the server last sent. */
+  async startOnline(net, player) {
+    this.mode = 'online';
+    this.net = net;
+    this.player = player;
+    this.state = null;
+    this.pendingSabotage = null;
+    this.sendAt = 0;
+    $('round-overlay').hidden = true;
+    $('round-submit').textContent = '';
+    $('round-board').innerHTML = '';
+    $('test-panel').hidden = true;
+    this.say('Online-Runde – WASD bewegen · Maus zielen · Linksklick feuern');
+    this.running = true;
+    this.last = performance.now();
+    if (!assets.loaded) await assets.load();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  /** The view of the server becomes the state the renderer and the HUD read (VISIBLE-STATE: nothing more is known). */
+  applyView(view, events = []) {
+    if (this.mode !== 'online') return;
+    const roomChanged = this.state?.roomNumber !== view.roomNumber || !this.renderers.flat.room;
+    this.state = {
+      ...view,
+      sabotage: { started: view.sabotageStarted, active: null },
+      events,
+      genuineAlliesDestroyed: 0,
+      testMode: false,
+    };
+    if (roomChanged) this.syncRoom();
+    this.consume();
+  }
+
+  applyOutcome(msg) {
+    if (!this.state) return;
+    this.state.outcome = msg.outcome;
+    this.state.impostorId = msg.impostorId;
+    $('round-overlay').hidden = true;
+    this.showOutcome();
+  }
+
+  /** What the player of this browser controls and may do besides moving: claim a role, sabotage as the Impostor. */
+  renderOnline() {
+    const s = this.state;
+    const panel = $('online-panel');
+    panel.hidden = this.mode !== 'online' || !s;
+    if (panel.hidden) return;
+    const you = s.you;
+    const role = you.actor ? (you.actor === 'player' ? 'Spieler' : you.actor.startsWith('a') ? `Kollege ${you.actor.slice(1)}` : `Gegner ${you.actor}`) : 'Zuschauer';
+    const isImpostor = Boolean(you.actor) && s.impostorId === you.actor;
+    const claims = !you.host && !you.actor ? s.free : [];
+    const html = `<strong>${role}</strong>${isImpostor ? ' · Imposter' : ''}`
+      + (isImpostor ? ['weapon-jam', 'exit-lock', 'back-shot'].map((id) => ` <button type="button" data-online-sabotage="${id}">${id}</button>`).join('') : '')
+      + claims.map((id) => ` <button type="button" data-claim="${id}">${id.startsWith('a') ? `Kollege ${id.slice(1)}` : `Gegner ${id}`}</button>`).join('');
+    if (panel.dataset.html !== html) {
+      panel.innerHTML = html;
+      panel.dataset.html = html;
+    }
+  }
+
+  /** Sends the input of this player's Controller, about 30 times a second. */
+  sendInput(now) {
+    this.sendAt = now;
+    const input = this.humanController();
+    this.net.send({ t: 'input', ...input, ...(this.pendingSabotage ? { sabotage: this.pendingSabotage } : {}) });
+    this.pendingSabotage = null;
+  }
+
   /** TEST-MODE: starts a sabotage now, whatever the pace rules say. */
   testSabotage(id) {
     const why = startSabotage(this.state, id);
@@ -312,7 +395,7 @@ export class RoundGame {
     this.last = now;
     this.acc += dt;
     let steps = 0;
-    while (this.acc >= DT && steps < 8) {
+    while (this.mode !== 'online' && this.acc >= DT && steps < 8) {
       this.acc -= DT;
       steps += 1;
       if (this.state.phase !== 'lost' && this.state.phase !== 'won' && this.state.phase !== 'cleared') {
@@ -328,6 +411,8 @@ export class RoundGame {
     this.renderers[this.view].draw(this.state, this.fx);
     this.renderHud();
     this.renderTestLog();
+    this.renderOnline();
+    if (this.mode === 'online' && this.state && now - this.sendAt >= 33) this.sendInput(now);
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -378,10 +463,11 @@ export class RoundGame {
     };
     $('round-overlay').hidden = false;
     $('round-outcome').textContent = o.result === 'win' ? 'Geschafft' : 'Die Fakultät ist erledigt';
-    const imposter = `Kollege ${this.state.impostorId.slice(1)}`;
+    const imposter = this.state.impostorId ? `Kollege ${this.state.impostorId.slice(1)}` : 'noch unbekannt';
     $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} Der Imposter war ${imposter}. Rundenzeit ${formatTime(roundTime(this.state))} · geräumte Räume ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
     $('round-restart').focus();
-    if (this.state.testMode) $('round-submit').textContent = 'Testmodus: Das Ergebnis wird nicht gespeichert.';
+    if (this.mode === 'online') $('round-submit').textContent = 'Der Spielserver speichert das Ergebnis der Runde.';
+    else if (this.state.testMode) $('round-submit').textContent = 'Testmodus: Das Ergebnis wird nicht gespeichert.';
     else if (this.mode === 'run') this.submitResult();
     else $('round-submit').textContent = 'Die Hörsaal-Demo kommt nicht in die Rangliste.';
   }

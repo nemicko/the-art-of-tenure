@@ -756,6 +756,14 @@ function impostorStep(state) {
   }
 }
 
+/** The red aim line of a back shot during its tell, or null (a part of the tell, so every player may see it). */
+export function tellLine(state) {
+  const act = state.sabotage?.active;
+  if (!act || act.id !== 'back-shot' || act.phase !== 'tell') return null;
+  const imp = state.allies.find((a) => a.id === state.impostorId);
+  return imp ? { from: { x: imp.x, y: imp.y }, to: { x: state.player.x, y: state.player.y } } : null;
+}
+
 /** Round time is the play time plus the penalties (ROUND-TIME). */
 export const roundTime = (state) => state.time + state.penaltySeconds;
 /** Seconds left until the decision of the tenure committee. */

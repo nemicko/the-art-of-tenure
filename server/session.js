@@ -8,7 +8,7 @@ import { enemyControllers } from '../shared/enemyControllers.js';
 import { GENERATOR_VERSION } from '../shared/levelGenerator.js';
 import { MAX_MEMBERS } from '../shared/protocol.js';
 import { resultFromRound } from '../shared/resultRules.js';
-import { PLAYER_ID, createRound, requestSabotage, step } from '../shared/sim.js';
+import { PLAYER_ID, createRound, requestSabotage, step, tellLine } from '../shared/sim.js';
 
 const EDGE_FIELDS = ['pickup', 'switchWeapon', 'repairPress']; // one step only
 const HIDDEN_EVENT_FIELDS = []; // events carry no secret; the Impostor is named only in 'exposed'
@@ -169,10 +169,9 @@ export class Session {
   viewFor(member) {
     const s = this.state;
     const knowsImpostor = member.actor === s.impostorId || s.impostorExposed || Boolean(s.outcome);
-    const act = s.sabotage.active;
-    const imp = s.allies.find((a) => a.id === s.impostorId);
     return {
       you: { alias: member.alias, actor: member.actor, host: member.alias === this.host },
+      free: this.freeActors(), // Actors a player without a role could take now
       tick: s.tick,
       time: s.time,
       penaltySeconds: s.penaltySeconds,
@@ -189,7 +188,9 @@ export class Session {
       server: s.server ? { x: s.server.x, y: s.server.y, hp: s.server.hp, box: s.server.box } : null,
       glitch: { ...s.glitch }, // a tell and a false tell look the same
       // The red aim line of a back shot is part of the tell (it shows where the shot comes from).
-      tellLine: act?.id === 'back-shot' && act.phase === 'tell' && imp ? { from: { x: imp.x, y: imp.y }, to: { x: s.player.x, y: s.player.y } } : null,
+      tellLine: tellLine(s),
+      sabotageStarted: s.sabotage.started, // Shift works after the first tell
+      impostorExposed: s.impostorExposed,
       impostorId: knowsImpostor ? s.impostorId : null,
       outcome: s.outcome,
     };
