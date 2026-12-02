@@ -6,7 +6,7 @@ async function request(path, options = {}) {
     headers: { 'Content-Type': 'application/json', ...options.headers },
   });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? `Fehler ${response.status}`);
+  if (!response.ok) throw new Error(body.error ?? `Error ${response.status}`);
   return body;
 }
 

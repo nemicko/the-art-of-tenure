@@ -42,29 +42,29 @@ export function resultFromRound(state, { generatorVersion, version }) {
  */
 export function checkResult(r, { generatorVersion }) {
   const fail = (check, message) => ({ check, message });
-  if (!OUTCOMES.includes(r.outcome)) return fail('outcome', 'Der Ausgang muss win oder loss sein.');
-  if (typeof r.seed !== 'string' || !isValidSeed(r.seed)) return fail('seed', 'Der Seed wird vom Generator nicht akzeptiert.');
-  if (r.generatorVersion !== generatorVersion) return fail('generatorVersion', `Die Generatorversion muss ${generatorVersion} sein.`);
-  if (typeof r.version !== 'string' || r.version.length < 1 || r.version.length > 64) return fail('version', 'Die Version muss 1 bis 64 Zeichen haben.');
-  if (!(typeof r.roundSeconds === 'number' && Number.isFinite(r.roundSeconds) && r.roundSeconds >= 0)) return fail('roundSeconds', 'Die Rundenzeit muss eine Zahl ab 0 sein.');
-  if (!isInt(r.roomsCleared, 0, FINAL_ROOM)) return fail('roomsCleared', `Die geräumten Räume müssen zwischen 0 und ${FINAL_ROOM} liegen.`);
-  if (!isInt(r.genuineAlliesDestroyed, 0, MAX_GENUINE_ALLIES)) return fail('genuineAlliesDestroyed', `Es können höchstens ${MAX_GENUINE_ALLIES} echte Kollegen zerstört werden.`);
-  if (!IMPOSTOR_ENDS.includes(r.impostorEnd)) return fail('impostorEnd', 'Der Ausgang beim Imposter ist unbekannt.');
+  if (!OUTCOMES.includes(r.outcome)) return fail('outcome', 'The outcome must be win or loss.');
+  if (typeof r.seed !== 'string' || !isValidSeed(r.seed)) return fail('seed', 'The generator does not accept this seed.');
+  if (r.generatorVersion !== generatorVersion) return fail('generatorVersion', `The generator version must be ${generatorVersion}.`);
+  if (typeof r.version !== 'string' || r.version.length < 1 || r.version.length > 64) return fail('version', 'The version needs 1 to 64 characters.');
+  if (!(typeof r.roundSeconds === 'number' && Number.isFinite(r.roundSeconds) && r.roundSeconds >= 0)) return fail('roundSeconds', 'The round time must be a number from 0.');
+  if (!isInt(r.roomsCleared, 0, FINAL_ROOM)) return fail('roomsCleared', `The rooms cleared must be between 0 and ${FINAL_ROOM}.`);
+  if (!isInt(r.genuineAlliesDestroyed, 0, MAX_GENUINE_ALLIES)) return fail('genuineAlliesDestroyed', `At most ${MAX_GENUINE_ALLIES} genuine colleagues can be destroyed.`);
+  if (!IMPOSTOR_ENDS.includes(r.impostorEnd)) return fail('impostorEnd', 'The end of the Impostor is unknown.');
 
   const limit = TUNING.timeLimitSeconds;
   if (r.outcome === 'win') {
-    if (r.lossReason != null) return fail('winHasNoLossReason', 'Ein Sieg hat keinen Verlustgrund.');
-    if (r.roomsCleared !== FINAL_ROOM) return fail('winRooms', `Ein Sieg räumt alle ${FINAL_ROOM} Räume.`);
-    if (r.roundSeconds > limit) return fail('winTime', `Ein Sieg dauert höchstens ${limit} Sekunden.`);
+    if (r.lossReason != null) return fail('winHasNoLossReason', 'A win has no loss reason.');
+    if (r.roomsCleared !== FINAL_ROOM) return fail('winRooms', `A win clears all ${FINAL_ROOM} rooms.`);
+    if (r.roundSeconds > limit) return fail('winTime', `A win takes at most ${limit} seconds.`);
   } else {
-    if (!LOSS_REASONS.includes(r.lossReason)) return fail('lossReason', 'Eine Niederlage braucht den Grund health oder timeLimit.');
-    if (r.roomsCleared > FINAL_ROOM - 1) return fail('lossRooms', `Eine Niederlage räumt höchstens ${FINAL_ROOM - 1} Räume.`);
-    if (r.lossReason === 'timeLimit' && r.roundSeconds < limit) return fail('lossTime', `Eine Niederlage durch Zeitablauf dauert mindestens ${limit} Sekunden.`);
+    if (!LOSS_REASONS.includes(r.lossReason)) return fail('lossReason', 'A loss needs the reason health or timeLimit.');
+    if (r.roomsCleared > FINAL_ROOM - 1) return fail('lossRooms', `A loss clears at most ${FINAL_ROOM - 1} rooms.`);
+    if (r.lossReason === 'timeLimit' && r.roundSeconds < limit) return fail('lossTime', `A loss by time limit takes at least ${limit} seconds.`);
     // One accusation can carry the round time past the limit at the moment the round ends.
-    if (r.roundSeconds >= limit + TUNING.wrongAccusationSeconds) return fail('lossTimeMax', 'Die Rundenzeit liegt zu weit über dem Limit.');
+    if (r.roundSeconds >= limit + TUNING.wrongAccusationSeconds) return fail('lossTimeMax', 'The round time is too far above the limit.');
   }
-  if (r.impostorEnd === 'wronglyAccused' && r.genuineAlliesDestroyed < 1) return fail('impostorEnd', 'Falsch angeklagt setzt mindestens einen zerstörten echten Kollegen voraus.');
-  if (r.impostorEnd === 'undetected' && r.genuineAlliesDestroyed > 0) return fail('impostorEnd', 'Unentdeckt schließt zerstörte echte Kollegen aus.');
+  if (r.impostorEnd === 'wronglyAccused' && r.genuineAlliesDestroyed < 1) return fail('impostorEnd', 'Wrongly accused needs at least one destroyed genuine colleague.');
+  if (r.impostorEnd === 'undetected' && r.genuineAlliesDestroyed > 0) return fail('impostorEnd', 'Undetected excludes destroyed genuine colleagues.');
   return null;
 }
 

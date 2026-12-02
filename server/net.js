@@ -41,7 +41,7 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
       send({ t: 'error', message, check });
       ws.close();
     };
-    const login = setTimeout(() => ws.readyState === ws.OPEN && fail('Keine Anmeldung.', 'login-timeout'), 5000);
+    const login = setTimeout(() => ws.readyState === ws.OPEN && fail('No login.', 'login-timeout'), 5000);
 
     ws.on('message', (data) => {
       const now = Date.now();
@@ -51,13 +51,13 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
       try {
         msg = JSON.parse(String(data));
       } catch {
-        return send({ t: 'error', message: 'Keine gültige Nachricht.', check: 'bad-json' });
+        return send({ t: 'error', message: 'Not a valid message.', check: 'bad-json' });
       }
       if (!client) {
         // The first message logs in with the Alias and its secret key.
-        if (msg?.t !== 'hello') return fail('Zuerst anmelden.', 'login-first');
+        if (msg?.t !== 'hello') return fail('Log in first.', 'login-first');
         const row = typeof msg.alias === 'string' ? db.getAlias(normalizePlayerName(msg.alias)) : null;
-        if (!row || typeof msg.key !== 'string' || !keyMatches(msg.key, row.keyHash)) return fail('Alias oder Schlüssel stimmen nicht.', 'alias-key');
+        if (!row || typeof msg.key !== 'string' || !keyMatches(msg.key, row.keyHash)) return fail('Alias or key do not match.', 'alias-key');
         clearTimeout(login);
         // A new login of the same Alias takes over: it is the same player coming back (or a stale connection).
         const previous = online.get(row.alias);

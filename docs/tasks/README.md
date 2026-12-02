@@ -22,7 +22,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T11](T11.md) | C Finale | Testmodus für Quality Control | T08, T09 | **fertig** |
 | [T12](T12.md) | C Finale | Sound und Hinweiston der Tells | T07 | **fertig** |
 | [T13](T13.md) | C Finale | Isometrische Ansicht: alle neuen Dinge auch dort | T09 | **fertig, überholt durch T16** |
-| [T15](T15.md) | A Grundlage | Alle Texte auf Englisch (X4) | T16 (gleiche Dateien) | offen |
+| [T15](T15.md) | A Grundlage | Alle Texte auf Englisch (X4) | T16 | **fertig** |
 | [T16](T16.md) | A Grundlage | Nur 2D: isometrische Ansicht und Umschalter entfernen (X3) | – | **fertig** |
 | [T17](T17.md) | B Kollegen und Imposter | Neue Regeln in der Simulation (D4) mit den Rechenbeispielen als Tests | T16 | offen |
 | [T18](T18.md) | B Kollegen und Imposter | Texturen im Renderer: Schüsse, Server, Zustände, Deckung je Raum, Ausloggen (X1, X2, X6 bis X8) | T16, Game Design für X5 und X7 | offen |

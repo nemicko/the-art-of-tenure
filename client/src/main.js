@@ -50,7 +50,7 @@ async function openRound(mode = 'demo') {
   try {
     await round.start(mode);
   } catch (err) {
-    $('round-status').textContent = `Start fehlgeschlagen: ${err.message}`;
+    $('round-status').textContent = `Start failed: ${err.message}`;
   }
 }
 
@@ -157,7 +157,7 @@ async function loadLevel(seed) {
     $('download-xml').href = api.levelUrl(level.seed, 'xml');
     const ai = level.entities.filter((e) => e.faction === 'ai').length;
     $('level-info').textContent =
-      `Seed ${level.seed} · ${level.width}×${level.height} · ${level.rooms.length} Räume · ${ai} KI-Spawns · Generator v${level.generatorVersion}`;
+      `Seed ${level.seed} · ${level.width}×${level.height} · ${level.rooms.length} rooms · ${ai} AI spawns · Generator v${level.generatorVersion}`;
     const url = new URL(location.href);
     url.searchParams.set('seed', level.seed);
     history.replaceState(null, '', url);

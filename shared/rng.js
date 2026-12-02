@@ -7,7 +7,7 @@ const SEED_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 export function normalizeSeed(seed) {
   const value = String(seed ?? '').trim();
   if (!SEED_PATTERN.test(value)) {
-    throw new RangeError('Der Seed braucht 1–64 Zeichen: Buchstaben, Ziffern, "-" oder "_".');
+    throw new RangeError('The seed needs 1–64 characters: letters, digits, "-" or "_".');
   }
   return value;
 }

@@ -64,9 +64,9 @@ export const WEAPONS = Object.freeze({
 });
 
 export const WEAPON_LABELS = Object.freeze({
-  'red-pen': 'Rotstift',
-  'chalk-shotgun': 'Kreide-Schrotflinte',
-  'citation-gun': 'Zitier-Kanone',
+  'red-pen': 'Red pen',
+  'chalk-shotgun': 'Chalk shotgun',
+  'citation-gun': 'Citation gun',
 });
 
 export const ENEMIES = Object.freeze({
@@ -76,9 +76,9 @@ export const ENEMIES = Object.freeze({
 });
 
 export const ENEMY_LABELS = Object.freeze({
-  grunt: 'Auto-Grader',
-  drone: 'Chatbot-Drohne',
-  'slide-bot': 'Folien-Roboter',
+  grunt: 'Auto-grader',
+  drone: 'Chatbot drone',
+  'slide-bot': 'Slide-bot',
 });
 
 export const ROOM_PLAN = Object.freeze([

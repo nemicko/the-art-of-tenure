@@ -27,16 +27,16 @@ const CODE_PATTERN = /^[A-Z2-9]{4}$/;
 
 /** Returns an error message for a malformed message from a browser, or null. */
 export function checkClientMessage(msg) {
-  if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return 'Eine Nachricht braucht ein Feld t.';
-  if (!CLIENT_MESSAGES.includes(msg.t)) return `Unbekannte Nachricht ${msg.t}.`;
-  if (msg.t === 'join' && !(typeof msg.code === 'string' && CODE_PATTERN.test(msg.code.toUpperCase()))) return 'Der Code hat 4 Zeichen.';
-  if (msg.t === 'claim' && !(typeof msg.actor === 'string' && ACTOR_PATTERN.test(msg.actor))) return 'Unbekannter Akteur.';
-  if (msg.t === 'create' && msg.seed != null && typeof msg.seed !== 'string') return 'Der Seed ist ein Text.';
+  if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return 'A message needs a field t.';
+  if (!CLIENT_MESSAGES.includes(msg.t)) return `Unknown message ${msg.t}.`;
+  if (msg.t === 'join' && !(typeof msg.code === 'string' && CODE_PATTERN.test(msg.code.toUpperCase()))) return 'The code has 4 characters.';
+  if (msg.t === 'claim' && !(typeof msg.actor === 'string' && ACTOR_PATTERN.test(msg.actor))) return 'Unknown actor.';
+  if (msg.t === 'create' && msg.seed != null && typeof msg.seed !== 'string') return 'The seed is a text.';
   if (msg.t === 'input') {
     for (const k of ['moveX', 'moveY', 'aimX', 'aimY']) {
-      if (msg[k] != null && !(typeof msg[k] === 'number' && Number.isFinite(msg[k]))) return `${k} ist eine Zahl.`;
+      if (msg[k] != null && !(typeof msg[k] === 'number' && Number.isFinite(msg[k]))) return `${k} is a number.`;
     }
-    if (msg.sabotage != null && typeof msg.sabotage !== 'string') return 'sabotage ist eine Kennung.';
+    if (msg.sabotage != null && typeof msg.sabotage !== 'string') return 'sabotage is an id.';
   }
   return null;
 }
