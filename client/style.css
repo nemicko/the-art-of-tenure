@@ -1,13 +1,18 @@
+/* Retro look: PICO-8 colours, monospace type, hard edges, a CRT screen. */
+
 :root {
   color-scheme: dark;
-  --bg: #14161c;
-  --panel: #1e212a;
-  --border: #343846;
-  --text: #e6e8ee;
-  --muted: #9aa0b0;
-  --accent: #4f8cff;
-  --danger: #ff6b6b;
-  font-family: system-ui, sans-serif;
+  --bg: #0b0a1f;
+  --panel: #1d2b53;
+  --border: #83769c;
+  --text: #fff1e8;
+  --muted: #83769c;
+  --accent: #ffa300;
+  --accent-dark: #ab5236;
+  --green: #00e436;
+  --yellow: #ffec27;
+  --danger: #ff004d;
+  font-family: 'Courier New', ui-monospace, Menlo, monospace;
 }
 
 * { box-sizing: border-box; }
@@ -17,6 +22,8 @@ body {
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 
 main { height: 100vh; }
@@ -29,10 +36,27 @@ main { height: 100vh; }
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0 2px, transparent 2px 4px),
+    radial-gradient(ellipse at 50% 40%, #1d2b53 0%, var(--bg) 70%);
 }
 
-h1 { margin: 0; font-size: 2.5rem; letter-spacing: 0.02em; }
-.tagline { margin: 0 0 1.5rem; color: var(--muted); }
+h1 {
+  margin: 0;
+  font-size: 2.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  text-align: center;
+  color: var(--yellow);
+  text-shadow: 4px 4px 0 #7e2553, 8px 8px 0 #000;
+}
+.tagline {
+  margin: 0.4rem 0 1.5rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.8rem;
+}
 
 .panel {
   display: flex;
@@ -41,27 +65,48 @@ h1 { margin: 0; font-size: 2.5rem; letter-spacing: 0.02em; }
   width: min(22rem, 90vw);
   padding: 1.5rem;
   background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  border: 4px solid var(--text);
+  box-shadow: 6px 6px 0 #000;
 }
+
+.panel label { text-transform: uppercase; font-size: 0.85rem; color: var(--yellow); }
 
 input, button {
   font: inherit;
   padding: 0.5rem 0.75rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
+  border-radius: 0;
+  border: 3px solid var(--border);
+  background: #000;
+  color: var(--green);
 }
 
+input::placeholder { color: var(--muted); }
+
 input:focus-visible, button:focus-visible, a:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--yellow);
   outline-offset: 2px;
 }
 
-button { background: var(--accent); border-color: var(--accent); cursor: pointer; }
+button {
+  background: var(--accent);
+  border-color: #000;
+  color: #000;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 4px 0 var(--accent-dark);
+}
+button:hover:not(:disabled) { background: var(--yellow); }
+button:active:not(:disabled) { transform: translateY(4px); box-shadow: none; }
 button:disabled { opacity: 0.6; cursor: wait; }
-button.link { background: none; border: none; color: var(--accent); padding: 0; }
+button.link {
+  background: none;
+  border: none;
+  box-shadow: none;
+  color: var(--yellow);
+  padding: 0;
+  text-decoration: underline;
+}
+button.link:active { transform: none; }
 
 .error { min-height: 1.2em; margin: 0; color: var(--danger); font-size: 0.9rem; }
 
@@ -74,23 +119,46 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
   gap: 1rem;
   padding: 0.6rem 1rem;
   background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 4px solid var(--text);
+  font-size: 0.9rem;
 }
 
+.toolbar strong { color: var(--yellow); }
 .seed-form { display: flex; align-items: center; gap: 0.5rem; }
-.downloads a { color: var(--accent); margin-left: 0.4rem; }
+.downloads a { color: var(--green); margin-left: 0.4rem; }
 
 #level-error { padding: 0 1rem; }
 
-.stage { position: relative; flex: 1; min-height: 0; }
+.stage { position: relative; flex: 1; min-height: 0; background: #05040f; }
 
-canvas { display: block; width: 100%; height: 100%; }
+/* The canvas is small; the browser scales it up in sharp squares. */
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* A CRT screen on top of the game: scanlines and dark corners. */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.5) 100%);
+}
 
 .hint, .info {
   position: absolute;
+  z-index: 1;
   margin: 0;
-  font-size: 0.8rem;
-  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--text);
+  text-shadow: 1px 1px 0 #000, 2px 2px 0 #000;
   pointer-events: none;
 }
 .hint { left: 1rem; bottom: 0.75rem; }

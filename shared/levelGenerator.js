@@ -4,7 +4,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 
-export const GENERATOR_VERSION = 1;
+export const GENERATOR_VERSION = 2; // 2: smaller levels (36x36, up to 7 rooms)
 
 export const TILE = Object.freeze({
   WALL: '#',
@@ -26,11 +26,11 @@ export const FACTION = Object.freeze({
 // PROVISIONAL (Group 4 · Development): level layout, cover and spawn counts are
 // placeholders until Game Design (Group 5) defines them in tenure.gameplay.
 const DEFAULTS = Object.freeze({
-  width: 48,
-  height: 48,
-  maxRooms: 10,
-  roomMinSize: 6,
-  roomMaxSize: 12,
+  width: 36,
+  height: 36,
+  maxRooms: 7,
+  roomMinSize: 5,
+  roomMaxSize: 9,
   corridorWidth: 2,
   coverPerRoom: 3,
   aiSpawnsPerRoom: [1, 3],

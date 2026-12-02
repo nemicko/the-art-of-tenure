@@ -40,6 +40,17 @@ test('levels are well formed for many seeds', () => {
   }
 });
 
+test('levels are compact but never empty', () => {
+  for (let i = 0; i < 200; i++) {
+    const level = generateLevel(`size-${i}`);
+    assert.equal(level.width, 36);
+    assert.equal(level.height, 36);
+    assert.ok(level.rooms.length >= 3 && level.rooms.length <= 7, `${level.rooms.length} rooms for size-${i}`);
+    const enemies = level.entities.filter((e) => e.faction === FACTION.AI);
+    assert.ok(enemies.length >= 2, `${enemies.length} AI spawns for size-${i}`);
+  }
+});
+
 test('JSON round trip keeps the level', () => {
   const level = generateLevel('roundtrip');
   assert.deepEqual(levelFromJSON(levelToJSON(level)), level);
@@ -49,7 +60,7 @@ test('XML export contains every row and entity', () => {
   const level = generateLevel('xml-check');
   const xml = levelToXML(level);
   assert.match(xml, /^<\?xml version="1.0" encoding="UTF-8"\?>/);
-  assert.match(xml, /<level seed="xml-check" generatorVersion="\d+" width="48" height="48">/);
+  assert.match(xml, /<level seed="xml-check" generatorVersion="\d+" width="36" height="36">/);
   assert.equal((xml.match(/<row /g) ?? []).length, level.height);
   assert.equal((xml.match(/<entity /g) ?? []).length, level.entities.length);
   assert.ok(xml.trimEnd().endsWith('</level>'));

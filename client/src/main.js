@@ -1,7 +1,8 @@
-// Client entry point: name input -> level by seed -> isometric view.
+// Client entry point: name input -> level by seed -> top-down view.
 
 import { api } from './api.js';
-import { IsoRenderer } from './isoRenderer.js';
+import { Game } from './game.js';
+import { TopDownRenderer } from './renderer.js';
 import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
 
@@ -18,6 +19,8 @@ const seedInput = $('seed');
 const levelError = $('level-error');
 
 let renderer = null;
+let game = null;
+let currentPlayer = null;
 
 function showScreen(screen) {
   nameScreen.hidden = screen !== nameScreen;
@@ -35,6 +38,7 @@ function storedPlayer() {
 // --- Name input -------------------------------------------------------------
 
 function showNameScreen() {
+  game?.stop();
   nameInput.value = storedPlayer()?.name ?? '';
   nameError.textContent = '';
   showScreen(nameScreen);
@@ -71,9 +75,11 @@ $('change-name').addEventListener('click', showNameScreen);
 // --- Level --------------------------------------------------------------------
 
 function enterLevelScreen(player) {
+  currentPlayer = player;
   $('current-player').textContent = player.name;
   showScreen(levelScreen);
-  renderer ??= new IsoRenderer($('game'));
+  renderer ??= new TopDownRenderer($('game'));
+  game ??= new Game(renderer);
   const seedFromUrl = new URLSearchParams(location.search).get('seed');
   loadLevel(seedFromUrl ?? randomSeed());
 }
@@ -92,7 +98,7 @@ async function loadLevel(seed) {
   button.disabled = true;
   try {
     const level = await api.createLevel(seed);
-    renderer.setLevel(level);
+    game.start(level, currentPlayer.name);
     seedInput.value = level.seed;
     $('download-json').href = api.levelUrl(level.seed, 'json');
     $('download-xml').href = api.levelUrl(level.seed, 'xml');
