@@ -35,18 +35,20 @@ function showScreen(screen) {
 
 let round = null;
 
-async function openRound() {
+async function openRound(mode = 'demo') {
   showScreen(roundScreen);
   round ??= new RoundGame();
+  if (new URLSearchParams(location.search).has('debug')) window.tenureRound = round; // for browser tests
   round.setView(round.view);
   try {
-    await round.start();
+    await round.start(mode);
   } catch (err) {
     $('round-status').textContent = `Start fehlgeschlagen: ${err.message}`;
   }
 }
 
-$('start-round').addEventListener('click', openRound);
+$('start-round').addEventListener('click', () => openRound('demo'));
+$('start-run').addEventListener('click', () => openRound('run'));
 $('round-back').addEventListener('click', () => {
   round?.stop();
   showScreen(levelScreen);
@@ -125,7 +127,9 @@ function enterLevelScreen(player) {
   showView(storedView());
   const seedFromUrl = new URLSearchParams(location.search).get('seed');
   loadLevel(seedFromUrl ?? randomSeed());
-  if (new URLSearchParams(location.search).has('demo')) openRound();
+  const params = new URLSearchParams(location.search);
+  if (params.has('run')) openRound('run');
+  else if (params.has('demo')) openRound('demo');
 }
 
 async function loadLevel(seed) {

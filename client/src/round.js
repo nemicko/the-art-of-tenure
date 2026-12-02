@@ -6,7 +6,8 @@
 import { placeholderEnemies } from '/shared/controllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
 import { DT, PLAYER_ID, createRound, step } from '/shared/sim.js';
-import { ENEMY_LABELS, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
+import { randomSeed } from '/shared/rng.js';
+import { ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
 import { assets } from './assets.js';
 import { RoundRenderer } from './roundRenderer.js';
 
@@ -102,7 +103,9 @@ export class RoundGame {
     if (!assets.loaded) await assets.load();
   }
 
-  async start() {
+  /** @param mode 'demo' (the lecture hall alone) or 'run' (rooms 1 to 5) */
+  async start(mode = this.mode ?? 'demo') {
+    this.mode = mode;
     await this.load();
     this.restart();
     if (!this.running) {
@@ -119,20 +122,30 @@ export class RoundGame {
   }
 
   restart() {
-    const seed = new URLSearchParams(location.search).get('seed') ?? DEMO_SCENE.seed;
-    const { enemies, chestWeapon, roomNumber, variant, mirror } = DEMO_SCENE;
-    this.state = createRound({ roomsData: this.roomsData, seed, roomNumber, variant, mirror, enemies: [...enemies], chestWeapon });
-    const roomName = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
-    for (const r of Object.values(this.renderers)) {
-      r.room = null;
-      r.setRoom(this.state.room, roomName);
+    const fromUrl = new URLSearchParams(location.search).get('seed');
+    if (this.mode === 'run') {
+      // A whole round: a fresh seed each time unless the URL fixes one (FRESH-ROUNDS).
+      this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? randomSeed() });
+    } else {
+      const { enemies, chestWeapon, roomNumber, variant, mirror } = DEMO_SCENE;
+      this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? DEMO_SCENE.seed, roomNumber, variant, mirror, enemies: [...enemies], chestWeapon, singleRoom: true });
     }
+    this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.acc = 0;
     $('round-overlay').hidden = true;
     this.say('WASD bewegen · Maus zielen · Linksklick feuern');
-    $('round-room').textContent = roomName;
     this.renderHud();
+  }
+
+  /** Hands the current room to both views and names it in the subtitle and on the sign. */
+  syncRoom() {
+    const name = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
+    for (const r of Object.values(this.renderers)) {
+      r.room = null;
+      r.setRoom(this.state.room, name);
+    }
+    $('round-room').textContent = name;
   }
 
   setView(view) {
@@ -220,7 +233,7 @@ export class RoundGame {
     while (this.acc >= DT && steps < 8) {
       this.acc -= DT;
       steps += 1;
-      if (this.state.phase !== 'lost') {
+      if (this.state.phase !== 'lost' && this.state.phase !== 'won' && this.state.phase !== 'cleared') {
         step(this.state, { [PLAYER_ID]: this.humanController, ...placeholderEnemies(this.state) });
         this.consume();
       }
@@ -249,9 +262,13 @@ export class RoundGame {
       else if (ev.type === 'switch') this.say(`Waffe: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} erledigt`);
       else if (ev.type === 'cleared') this.say(`Raum gesäubert · +${ev.heal} Gesundheit · der Ausgang ist offen`);
+      else if (ev.type === 'room-entered') {
+        this.syncRoom();
+        if (ev.room > 1 || this.state.tick > 0) this.say(`Raum ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – der Eingang schließt sich`);
+      }
     }
     if (this.state.phase === 'lost') this.showOutcome(false);
-    else if (this.state.phase === 'cleared' && $('round-overlay').hidden) this.showOutcome(true);
+    else if ((this.state.phase === 'cleared' || this.state.phase === 'won') && $('round-overlay').hidden) this.showOutcome(true);
   }
 
   say(text) {
@@ -261,7 +278,8 @@ export class RoundGame {
 
   showOutcome(won) {
     $('round-overlay').hidden = false;
-    $('round-outcome').textContent = won ? 'Raum gesäubert' : 'Die Fakultät ist erledigt';
+    const finalRoom = this.state.roomNumber === FINAL_ROOM;
+    $('round-outcome').textContent = won ? (finalRoom ? 'Server-Raum erreicht' : 'Raum gesäubert') : 'Die Fakultät ist erledigt';
     $('round-detail').textContent = won
       ? `Zeit ${this.state.time.toFixed(1)} s · Gesundheit ${this.state.player.hp}`
       : `Die Gesundheit ist bei 0. Zeit ${this.state.time.toFixed(1)} s`;
@@ -282,7 +300,7 @@ export class RoundGame {
       el.classList.toggle('active', i === s.player.held && Boolean(w));
       el.classList.toggle('empty', !w);
     });
-    $('hud-enemies').textContent = `Gegner: ${s.enemies.length}`;
+    $('hud-enemies').textContent = `Raum ${s.roomNumber}/${FINAL_ROOM} · Gegner: ${s.enemies.length}`;
     $('hud-time').textContent = `${s.time.toFixed(1)} s`;
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);

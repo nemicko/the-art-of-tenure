@@ -10,8 +10,8 @@
 // observe(state). See docs/work-packages/hoersaal-demo/controller-contract.md.
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
-import { circleBlocked, isSolidAt, loadRoom, moveCircle, tileCenter } from './room.js';
-import { ENEMIES, ROOM_PLAN, TUNING, WEAPONS } from './tuning.js';
+import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
+import { ENEMIES, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -22,70 +22,99 @@ export const ENEMY_SHOT_SPEED = 9;
 export const ENEMY_SHOT_RANGE = 14;
 export const PICKUP_DISTANCE = 1.6;
 const SPREAD = { 'red-pen': 0, 'chalk-shotgun': 0.18, 'citation-gun': 0.03 };
+export const ENTER_GRACE_TICKS = 60; // one second
 const CONTACT_REACH = 0.3; // enemy touches the player when the bodies are this close
 
 export const PLAYER_ID = 'player';
 
 /**
- * Starts a round in one room.
- *   roomsData : the parsed design/rooms/rooms.json
- *   seed      : string, every random choice comes from it
- *   roomNumber, variant, mirror : the map; mirror flips it top to bottom
- *   enemies   : optional list of enemy types; otherwise the room's threat budget is filled
- *   chestWeapon : the weapon the chest holds, if the map has a chest
+ * Starts a round.
+ *   roomsData  : the parsed design/rooms/rooms.json
+ *   seed       : string, every random choice comes from it
+ *   roomNumber : the room to start in (1 for a whole round)
+ *   variant, mirror : fix the map of the first room; otherwise both are drawn from the seed
+ *   enemies    : optional list of enemy types for the first room; otherwise the threat budget is filled
+ *   chestWeapon: the weapon in every chest; otherwise the chests of rooms 2 and 3 hold the other two weapons
+ *   singleRoom : the round ends when this room is cleared (the lecture hall demo)
  */
-export function createRound({ roomsData, seed, roomNumber = 2, variant = 'a', mirror = false, enemies, chestWeapon }) {
+export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
-  let room = loadRoom(roomsData, roomNumber, variant);
-  if (mirror) room = mirrorRoom(room);
-
-  const entrance = room.entrances[0] ?? room.playerStarts[0];
-  const startCell = room.playerStarts[0] ?? { x: entrance.x + 1, y: entrance.y };
-  const start = tileCenter(startCell);
-
-  const types = enemies ?? fillBudget(rng, roomNumber);
-  const free = room.spawns.filter((s) => distanceToCells(s, room.entrances.length ? room.entrances : [startCell]) >= 6);
-  const spawns = shuffle(rng, free.length >= types.length ? free : room.spawns);
-  const list = types.slice(0, spawns.length).map((type, i) => {
-    const { x, y } = tileCenter(spawns[i]);
-    return { id: `e${i + 1}`, type, x, y, hp: ENEMIES[type].health, cooldown: ENEMIES[type].attackSeconds, aimX: x, aimY: y };
-  });
-
-  const chests = room.chests.map((cell, i) => ({
-    id: `c${i + 1}`,
-    ...tileCenter(cell),
-    weapon: chestWeapon ?? 'chalk-shotgun',
-    taken: false,
-  }));
-
-  return {
+  const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen'));
+  const state = {
     seed: normalized,
     rng,
+    roomsData,
+    singleRoom,
     tick: 0,
     time: 0,
+    roomTick: 0,
     roomNumber,
-    room,
+    room: null,
     exitOpen: false,
-    phase: 'playing', // playing | cleared | lost
+    cleared: false,
+    roomsCleared: 0,
+    phase: 'playing', // playing | cleared (single room) | won | lost
     player: {
       id: PLAYER_ID,
-      x: start.x,
-      y: start.y,
-      aimX: start.x + 1,
-      aimY: start.y,
+      x: 0,
+      y: 0,
+      aimX: 0,
+      aimY: 0,
       hp: TUNING.playerMaxHealth,
       weapons: ['red-pen', null],
       held: 0,
       cooldown: 0,
     },
-    enemies: list,
-    chests,
+    chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    enemies: [],
+    chests: [],
     shots: [],
     nextShotId: 1,
+    nextEnemyId: 1,
     events: [],
-    cleared: false,
   };
+  enterRoom(state, roomNumber, { variant, mirror, enemies });
+  return state;
+}
+
+/** Enters a room: draws its map (unless given), places the player, the enemies and the chest. */
+export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
+  const { rng, roomsData } = state;
+  const variants = [...new Set(roomsData.rooms.filter((r) => r.room === number).map((r) => r.variant))];
+  const chosen = variant ?? rng.pick(variants);
+  const flip = mirror ?? rng.chance(0.5);
+  let room = loadRoom(roomsData, number, chosen);
+  if (flip) room = mirrorRoom(room);
+
+  const entrance = room.entrances[0];
+  const startCell = room.playerStarts[0] ?? { x: entrance.x + 1, y: entrance.y };
+  const start = tileCenter(startCell);
+
+  const types = enemies ?? fillBudget(rng, number);
+  const free = room.spawns.filter((c) => distanceToCells(c, room.entrances.length ? room.entrances : [startCell]) >= 6);
+  const spawns = shuffle(rng, free.length >= types.length ? free : room.spawns);
+  const list = types.slice(0, spawns.length).map((type, i) => {
+    const { x, y } = tileCenter(spawns[i]);
+    const id = `e${state.nextEnemyId++}`;
+    return { id, type, x, y, hp: ENEMIES[type].health, cooldown: ENEMIES[type].attackSeconds, aimX: x, aimY: y };
+  });
+
+  state.room = room;
+  state.roomNumber = number;
+  state.roomTick = 0;
+  state.exitOpen = false;
+  state.cleared = false;
+  state.enemies = list;
+  state.shots = [];
+  state.chests = room.chests.map((cell, i) => ({
+    id: `c${number}-${i + 1}`,
+    ...tileCenter(cell),
+    weapon: state.chestWeapons[number] ?? 'chalk-shotgun',
+    taken: false,
+  }));
+  Object.assign(state.player, { x: start.x, y: start.y, aimX: start.x + 1, aimY: start.y });
+  state.events.push({ type: 'room-entered', room: number, variant: chosen, mirror: flip });
 }
 
 function mirrorRoom(room) {
@@ -125,6 +154,7 @@ export function observe(state) {
     tick: state.tick,
     time: state.time,
     phase: state.phase,
+    roomNumber: state.roomNumber,
     exitOpen: state.exitOpen,
     room: { number: state.room.number, width: state.room.width, height: state.room.height, tiles: state.room.tiles },
     player: { ...state.player, weapons: [...state.player.weapons] },
@@ -136,8 +166,8 @@ export function observe(state) {
 
 /** The state without the random generator and the event queue, to compare two runs. */
 export function snapshot(state) {
-  const { rng, events, room, ...rest } = state; // eslint-disable-line no-unused-vars
-  return JSON.parse(JSON.stringify({ ...rest, room: { number: room.number, variant: room.variant } }));
+  const { rng, events, room, roomsData, ...rest } = state; // eslint-disable-line no-unused-vars
+  return JSON.parse(JSON.stringify({ ...rest, room: { number: room.number, variant: room.variant, tiles: room.tiles } }));
 }
 
 export function heldWeapon(state) {
@@ -163,7 +193,7 @@ function clamp(v, lo, hi) {
  * ('player', 'e1', ...) to its controller; an actor without one stands still.
  */
 export function step(state, controllers = {}) {
-  if (state.phase === 'lost') return state;
+  if (state.phase === 'lost' || state.phase === 'won') return state;
   const view = observe(state);
   const inputs = {};
   for (const id of [PLAYER_ID, ...state.enemies.map((e) => e.id)]) {
@@ -171,10 +201,13 @@ export function step(state, controllers = {}) {
   }
 
   actPlayer(state, inputs[PLAYER_ID]);
-  for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
+  // Nobody fights until the player is in and the entrance has closed (LEVEL-CURVE).
+  if (state.roomTick >= ENTER_GRACE_TICKS) for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
   moveShots(state);
   settle(state);
+  passExit(state);
 
+  state.roomTick += 1;
   state.tick += 1;
   state.time = state.tick * DT;
   return state;
@@ -323,16 +356,33 @@ function settle(state) {
   for (const e of state.enemies.filter((x) => x.hp <= 0)) state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
-  if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared) {
+  // The final room is cleared by destroying the Server (docs/tasks/T09), not by its enemies.
+  if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared && state.roomNumber !== FINAL_ROOM) {
     state.cleared = true;
     state.exitOpen = true;
-    state.phase = 'cleared';
+    state.roomsCleared += 1;
+    if (state.singleRoom) state.phase = 'cleared';
     p.hp = Math.min(TUNING.playerMaxHealth, p.hp + TUNING.roomClearHeal);
-    state.events.push({ type: 'cleared', heal: TUNING.roomClearHeal });
+    state.events.push({ type: 'cleared', heal: TUNING.roomClearHeal, room: state.roomNumber });
   }
   if (p.hp <= 0 && state.phase !== 'lost') {
     state.phase = 'lost';
     state.events.push({ type: 'lost' });
+  }
+}
+
+/** The group goes through the open exit into the next room (ROOM-MAPS). */
+function passExit(state) {
+  if (!state.exitOpen || state.singleRoom || state.phase !== 'playing') return;
+  const p = state.player;
+  if (tileAt(state.room, Math.floor(p.x), Math.floor(p.y)) !== TILE_CHARS.EXIT) return;
+  const next = state.roomNumber + 1;
+  state.events.push({ type: 'room-left', room: state.roomNumber });
+  enterRoom(state, next);
+  // TODO(T09): the Server and its destruction decide the final room; until then reaching it ends the round.
+  if (next === FINAL_ROOM) {
+    state.phase = 'won';
+    state.events.push({ type: 'won', room: next });
   }
 }
 

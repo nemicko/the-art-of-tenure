@@ -7,7 +7,8 @@ import { DT, PLAYER_ID, createRound, observe, run, snapshot, step } from '../sha
 import { TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
-const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], ...extra });
+const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], singleRoom: true, ...extra });
+const fighting = (s) => ((s.roomTick = 999), s); // past the entry pause of the room
 const still = (extra) => ({ [PLAYER_ID]: scriptedController([{ from: 0, to: 1e9, input: extra }]) });
 
 test('same seed and inputs give the same state in two headless runs', () => {
@@ -23,13 +24,13 @@ test('same seed and inputs give the same state in two headless runs', () => {
 });
 
 test('a different seed places the enemies differently', () => {
-  const a = createRound({ roomsData, seed: 'one', enemies: ['grunt', 'grunt', 'grunt'] });
-  const b = createRound({ roomsData, seed: 'two', enemies: ['grunt', 'grunt', 'grunt'] });
+  const a = createRound({ roomsData, seed: 'one', roomNumber: 2, enemies: ['grunt', 'grunt', 'grunt'] });
+  const b = createRound({ roomsData, seed: 'two', roomNumber: 2, enemies: ['grunt', 'grunt', 'grunt'] });
   assert.notDeepEqual(a.enemies.map((e) => [e.x, e.y]), b.enemies.map((e) => [e.x, e.y]));
 });
 
 test('enemies start at marked spawns, at least six tiles from the entrance', () => {
-  const s = createRound({ roomsData, seed: 'x', enemies: ['grunt', 'grunt', 'drone', 'drone'] });
+  const s = createRound({ roomsData, seed: 'x', roomNumber: 2, enemies: ['grunt', 'grunt', 'drone', 'drone'] });
   for (const e of s.enemies) {
     assert.equal(s.room.tiles[Math.floor(e.y)][Math.floor(e.x)], 'g');
     const d = Math.min(...s.room.entrances.map((c) => Math.hypot(c.x + 0.5 - e.x, c.y + 0.5 - e.y)));
@@ -130,7 +131,7 @@ test('with both places full, E replaces the held weapon', () => {
 });
 
 test('enemy contact and shots hurt the player at the stated attack interval', () => {
-  const s = demo({ enemies: ['grunt'] });
+  const s = fighting(demo({ enemies: ['grunt'] }));
   const g = s.enemies[0];
   g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
   run(s, { [g.id]: () => ({ fire: true }) }, 130);
@@ -140,7 +141,7 @@ test('enemy contact and shots hurt the player at the stated attack interval', ()
 });
 
 test('the round is lost when the health reaches zero', () => {
-  const s = demo({ enemies: ['grunt'] });
+  const s = fighting(demo({ enemies: ['grunt'] }));
   s.player.hp = 5;
   const g = s.enemies[0];
   g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
@@ -160,7 +161,7 @@ test('clearing the room opens the exit and heals', () => {
 });
 
 test('a bot with placeholder grunts can clear the lecture hall', () => {
-  const s = createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'grunt', 'grunt'] });
+  const s = createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'grunt', 'grunt'], singleRoom: true });
   const player = botPlayer({ keep: 4 });
   for (let i = 0; i < 60 * 60 && s.phase === 'playing'; i++) step(s, { [PLAYER_ID]: player, ...placeholderEnemies(s) });
   assert.equal(s.phase, 'cleared', `phase ${s.phase}, hp ${s.player.hp}, enemies ${s.enemies.length}`);
@@ -188,4 +189,98 @@ test('an idle controller does nothing', () => {
   const p = { ...s.player };
   run(s, { [PLAYER_ID]: idleController }, 10);
   assert.equal(s.player.x, p.x);
+});
+
+// --- T02: a round goes through the rooms --------------------------------------
+
+/** A test player that walks to the exit of the room by the shortest way around the cover. */
+function walkToExit(view) {
+  const rows = view.room.tiles;
+  const solid = (x, y) => '#cEKS'.includes(rows[y]?.[x] ?? '#');
+  const from = [Math.floor(view.player.x), Math.floor(view.player.y)];
+  const exits = [];
+  rows.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && exits.push([x, y])));
+  const prev = new Map([[from.join(), null]]);
+  const queue = [from];
+  let goal = null;
+  while (queue.length && !goal) {
+    const [x, y] = queue.shift();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const n = [x + dx, y + dy];
+      const key = n.join();
+      if (prev.has(key) || solid(n[0], n[1])) continue;
+      prev.set(key, [x, y]);
+      if (rows[n[1]][n[0]] === 'X') goal = n;
+      queue.push(n);
+    }
+  }
+  if (!goal) return {};
+  let step = goal;
+  while (prev.get(step.join()) && prev.get(step.join()).join() !== from.join()) step = prev.get(step.join());
+  const tx = step[0] + 0.5;
+  const ty = step[1] + 0.5;
+  return { moveX: Math.abs(tx - view.player.x) > 0.15 ? Math.sign(tx - view.player.x) : 0, moveY: Math.abs(ty - view.player.y) > 0.15 ? Math.sign(ty - view.player.y) : 0 };
+}
+
+test('a whole round starts in room 1 and the maps come from the seed', () => {
+  const a = createRound({ roomsData, seed: 'run-a' });
+  const b = createRound({ roomsData, seed: 'run-a' });
+  assert.equal(a.roomNumber, 1);
+  assert.equal(a.room.number, 1);
+  assert.deepEqual(snapshot(a), snapshot(b));
+  const variants = new Set(['s1', 's2', 's3', 's4', 's5', 's6'].map((x) => createRound({ roomsData, seed: x }).room.variant));
+  assert.ok(variants.size >= 2, 'different seeds draw different map variants');
+});
+
+test('enemies hold back for the first second of a room', () => {
+  const s = createRound({ roomsData, seed: 'grace', roomNumber: 2, enemies: ['grunt'], singleRoom: true });
+  const g = s.enemies[0];
+  g.x = s.player.x + 0.9; g.y = s.player.y; g.cooldown = 0;
+  run(s, { [g.id]: () => ({ fire: true }) }, 59);
+  assert.equal(s.player.hp, TUNING.playerMaxHealth);
+  run(s, { [g.id]: () => ({ fire: true }) }, 5);
+  assert.equal(s.player.hp, TUNING.playerMaxHealth - 5);
+});
+
+test('clearing a room opens its exit, and the exit leads on to the next room', () => {
+  const s = createRound({ roomsData, seed: 'walk' });
+  s.player.hp = 60;
+  s.player.weapons = ['red-pen', 'citation-gun'];
+  s.player.held = 1;
+  s.enemies = [];
+  step(s, {});
+  assert.equal(s.exitOpen, true);
+  assert.equal(s.player.hp, 60 + TUNING.roomClearHeal);
+  assert.equal(s.roomsCleared, 1);
+  assert.equal(s.phase, 'playing', 'a cleared room does not end a whole round');
+  for (let i = 0; i < 1200 && s.roomNumber === 1; i++) step(s, { [PLAYER_ID]: walkToExit });
+  assert.equal(s.roomNumber, 2);
+  assert.equal(s.exitOpen, false, 'the next room starts closed');
+  assert.equal(s.player.hp, 75, 'health goes with the player');
+  assert.deepEqual(s.player.weapons, ['red-pen', 'citation-gun']);
+  assert.ok(s.enemies.length > 0, 'the next room has its enemies');
+});
+
+test('the exit stays closed while enemies are alive', () => {
+  const s = createRound({ roomsData, seed: 'closed' });
+  for (let i = 0; i < 600; i++) step(s, { [PLAYER_ID]: walkToExit });
+  assert.equal(s.roomNumber, 1);
+});
+
+test('the rooms follow the room plan up to the server room', () => {
+  const s = createRound({ roomsData, seed: 'all-rooms' });
+  const seen = [s.roomNumber];
+  for (let guard = 0; guard < 20 && s.phase === 'playing'; guard++) {
+    s.enemies = [];
+    for (let i = 0; i < 1500 && s.phase === 'playing' && s.roomNumber === seen.at(-1); i++) step(s, { [PLAYER_ID]: walkToExit });
+    if (s.roomNumber !== seen.at(-1)) seen.push(s.roomNumber);
+  }
+  assert.deepEqual(seen, [1, 2, 3, 4, 5]);
+  assert.equal(s.phase, 'won'); // until the server of T09 decides the final room
+});
+
+test('the chests of rooms 2 and 3 hold the two other weapons', () => {
+  const s = createRound({ roomsData, seed: 'chests' });
+  assert.notEqual(s.chestWeapons[2], s.chestWeapons[3]);
+  assert.ok(!Object.values(s.chestWeapons).includes('red-pen'));
 });

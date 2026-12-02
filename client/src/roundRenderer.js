@@ -253,6 +253,11 @@ export class RoundRenderer {
             rect(tx + 0.1, ty + 0.2, 0.8, 0.6, F.rack);
             for (let k = 0; k < 4; k++) rect(tx + 0.18, ty + 0.28 + k * 0.13, 0.64, 0.06, F.rackLight);
           }
+        } else if (tx > 0 && tx < room.width - 1 && ty < room.height - 1) {
+          // A wall inside the room (a shelf): a block with a lit top edge and a short front face.
+          rect(tx, ty, 1, 0.78, F.wall);
+          rect(tx, ty + 0.78, 1, 0.22, F.wallDark);
+          rect(tx, ty, 1, 0.06, F.wallEdge);
         } else {
           rect(tx, ty, 1, 1, F.wallDark);
           if (tx === 0) rect(tx, ty, 0.45, 1, F.wall), rect(tx + 0.43, ty, 0.06, 1, F.wallEdge);
