@@ -2,7 +2,7 @@
 
 ## Next round
 
-The [Hörsaal demo work packages](docs/work-packages/hoersaal-demo/README.md) define the tasks for each role and the shared acceptance checks. Quality Control owns the enemy AI implementation.
+The [Hörsaal demo intent](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim) defines the next round and its acceptance in AIM v7. The [role index](docs/work-packages/hoersaal-demo/README.md) links to each work package.
 
 ## Running the scaffold
 

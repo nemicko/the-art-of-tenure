@@ -1,0 +1,43 @@
+---
+aim: tenure.hoersaal_demo.deployment
+kind: intent
+parent: tenure.hoersaal_demo
+nature: project
+owner: "Deployment"
+---
+
+# Arbeitspaket Deployment
+
+## Summary
+
+Deployment stellt den integrierten Stand für die Hörsaal-Demo versioniert bereit.
+
+## Requirements
+
+- **IMAGE** — Deployment führt Build und vorhandene Smoke-Checks aus und stellt QA den geprüften Build als eindeutig identifiziertes Container-Image bereit. Maßgeblich sind `tenure.release#Requirements[RELEASE-ID]`, `tenure.release#Requirements[TESTED-BUILD]` und `tenure.release#Requirements[SAME-BUILD]`.
+- **TEST-START** — Deployment übergibt die Test-URL oder den vollständigen Container-Startbefehl, dazu Seed und Einstieg in die Hörsaal-Szene. Beim Einsatz des AIM-Testmodus entspricht die öffentliche Spielumgebung der regulären Konfiguration. — from [tenure#Requirements[TEST-MODE]]
+
+## Organisation: Deployment
+
+### Summary
+
+Die Gruppe, die in dieser Runde die Rolle Deployment übernimmt.
+
+### Access
+
+- Verantwortet die Übergabe dieses Arbeitspakets — [produces](aim:tenure.hoersaal_demo.deployment#Output:TestBuild)
+
+## Output: TestBuild
+
+### Summary
+
+Das Container-Image und die Angaben zum reproduzierbaren Start für Quality Control.
+
+### Format
+
+- file — OCI-Container-Image
+
+### Ensures
+
+- Commit, Versionskennung und Image-Digest identifizieren denselben Build. Automatisierte Tests und Smoke-Checks gemäß `tenure.verification#Record:QualityGate[image-contract]` sind beim Build verlinkt. — [satisfies](aim:tenure.hoersaal_demo.deployment#Requirements[IMAGE])
+- Eine andere Rolle kann die Szene mit den übergebenen Schritten und dem festgehaltenen Seed starten. Spielbildschirm und /version.json zeigen die Build-Version gemäß `tenure.verification#Requirements[VERSION-CASE]`. — [satisfies](aim:tenure.hoersaal_demo.deployment#Requirements[TEST-START])

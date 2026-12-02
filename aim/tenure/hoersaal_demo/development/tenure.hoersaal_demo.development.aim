@@ -1,0 +1,45 @@
+---
+aim: tenure.hoersaal_demo.development
+kind: intent
+parent: tenure.hoersaal_demo
+nature: project
+owner: "Development"
+---
+
+# Arbeitspaket Development
+
+## Summary
+
+Development liefert die spielbare Browser-Szene und integriert die Gegner-Controller von Quality Control.
+
+## Requirements
+
+- **PLAYER-CONTROLS** — Development setzt die Tastatur- und Maussteuerung, Schussauflösung und Trefferanzeige gemäß `tenure.gameplay#Requirements[MOVE-AIM-FIRE]`, `tenure.gameplay#Requirements[TARGETS]`, `tenure.gameplay#Requirements[HIT-RULE]` und `tenure.gameplay#Requirements[HIT-FEEDBACK]` um.
+- **WEAPON-SWITCH** — Development setzt Auswahl, Aufnahme und Wechsel gemäß `tenure.gameplay#Requirements[WEAPON-CHOICE]` um. Das HUD zeigt die aktive Waffe gemäß `tenure.gameplay#Requirements[HUD]`.
+- **INTEGRATION** — Development nutzt zunächst einen Test-Controller und bindet anschließend die Controller aus Quality Control an. Beide Ansichten laufen auf demselben Zustand gemäß `tenure.gameplay#Requirements[VIEW-SWITCH]`. — from [tenure#Requirements[SHARED-RULES]]
+
+## Organisation: Developer
+
+### Summary
+
+Die Gruppe, die in dieser Runde die Rolle Development übernimmt.
+
+### Access
+
+- Verantwortet die Übergabe dieses Arbeitspakets — [produces](aim:tenure.hoersaal_demo.development#Output:PlayablePrototype)
+
+## Output: PlayablePrototype
+
+### Summary
+
+Die startbare Hörsaal-Szene mit integrierter Steuerung, Waffen und Gegnern.
+
+### Format
+
+- file — Git-Stand der startbaren Browser-Szene
+
+### Ensures
+
+- Die Tastatur bewegt den Avatar, der Mauszeiger bestimmt den Zielpunkt und Linksklick feuert. Der Schuss endet an der ersten gültigen Kollision. Ein Treffer löst sichtbares Feedback und die passende Änderung der Gesundheitsanzeige aus. — [satisfies](aim:tenure.hoersaal_demo.development#Requirements[PLAYER-CONTROLS])
+- Die Szene startet mit dem Rotstift. E nimmt die zweite Waffe an der Kiste auf. Q wechselt zwischen beiden. Anzeige und Schüsse entsprechen der jeweils aktiven Waffe. — [reads](aim:tenure.gameplay#Record:Weapon), [satisfies](aim:tenure.hoersaal_demo.development#Requirements[WEAPON-SWITCH])
+- Beim Wechsel der Projektion bleiben Position, Gesundheit und Waffenstand erhalten. Die Gegner-Controller verwenden denselben Simulationsvertrag wie der Avatar. — [satisfies](aim:tenure.hoersaal_demo.development#Requirements[INTEGRATION])

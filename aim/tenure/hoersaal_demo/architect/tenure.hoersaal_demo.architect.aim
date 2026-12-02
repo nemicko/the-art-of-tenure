@@ -1,0 +1,43 @@
+---
+aim: tenure.hoersaal_demo.architect
+kind: intent
+parent: tenure.hoersaal_demo
+nature: project
+owner: "Architect"
+---
+
+# Arbeitspaket Architect
+
+## Summary
+
+Architect vereinbart mit Development und Quality Control die gemeinsame Schnittstelle für Controller, Simulation und Darstellung.
+
+## Requirements
+
+- **CONTROLLER** — Der Vertrag nennt lesbaren Simulationszustand und Controller-Eingaben pro Schritt sowie die Behandlung von Treffer, Zeit und Zufall gemäß `tenure#Requirements[SHARED-RULES]` und `tenure#Requirements[ACTOR-CONTROL]`.
+- **REPEAT** — Der Vertrag bestimmt den reproduzierbaren Einstieg mit Seed und Startzustand gemäß `tenure#Requirements[RANDOM-FROM-SEED]`. Beim Einsatz des AIM-Testmodus gilt dessen Startkonfiguration. — from [tenure#Requirements[TEST-MODE]]
+
+## Organisation: Architect
+
+### Summary
+
+Die Gruppe, die in dieser Runde die Rolle Architect übernimmt.
+
+### Access
+
+- Verantwortet die Übergabe dieses Arbeitspakets — [produces](aim:tenure.hoersaal_demo.architect#Output:ControllerContract)
+
+## Output: ControllerContract
+
+### Summary
+
+Der gemeinsame Controller-Vertrag mit einem konkreten Beispielschritt.
+
+### Format
+
+- document
+
+### Ensures
+
+- Ein Beispiel zeigt, wie ein einfacher Test-Controller und ein Gegner-Controller dieselbe Schnittstelle verwenden. Es nennt den gelesenen Zustand und die abgegebenen Eingaben. — [satisfies](aim:tenure.hoersaal_demo.architect#Requirements[CONTROLLER])
+- Zwei bildschirmlose Läufe mit demselben Build, Seed, Startzustand und denselben Eingaben liefern nach festen Simulationsschritten denselben prüfbaren Zustand. Ein Beispielzielpunkt zeigt die Abbildung beider Ansichten auf dieselbe Raumposition gemäß `tenure.gameplay#Requirements[VIEW-SWITCH]`. — [satisfies](aim:tenure.hoersaal_demo.architect#Requirements[REPEAT])

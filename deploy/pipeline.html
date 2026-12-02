@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Release pipeline · The Art of Tenure</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 936px; width: 100%; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 1.5rem;
+    }
+    .diagram-container { overflow-x: auto; }
+    svg { width: 100%; min-width: 936px; display: block; }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Deployment · tenure.release</p>
+    <h1>Release pipeline</h1>
+    <div class="diagram-container">
+    <svg viewBox="0 0 936 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="pipeline-title pipeline-desc">
+      <title id="pipeline-title">Release pipeline of The Art of Tenure</title>
+      <desc id="pipeline-desc">A merge to main is tested, built and published to the image registry; Quality Control checks that image, and the Deploy release workflow starts exactly that image on the server next to the game data, checks the live URL and records the release or rolls back to the previous version.</desc>
+      <defs>
+        <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+          <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+        </pattern>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+      </defs>
+
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+      <rect width="100%" height="100%" fill="url(#dots)" opacity="0.55"/>
+
+      <!-- Lanes: 104 high, from y 64 to 480 -->
+      <line x1="32" y1="64" x2="912" y2="64" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <line x1="32" y1="168" x2="912" y2="168" stroke="rgba(45,49,66,0.10)" stroke-width="1"/>
+      <line x1="32" y1="272" x2="912" y2="272" stroke="rgba(45,49,66,0.10)" stroke-width="1"/>
+      <line x1="32" y1="376" x2="912" y2="376" stroke="rgba(45,49,66,0.10)" stroke-width="1"/>
+      <line x1="32" y1="480" x2="912" y2="480" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <line x1="144" y1="64" x2="144" y2="480" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+
+      <!-- Header -->
+      <text x="32" y="40" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">WHO</text>
+      <text x="160" y="40" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">FROM A MERGE TO THE SHARED URL  →</text>
+
+      <!-- Lane labels -->
+      <text x="32" y="108" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">BUILD IMAGE</text>
+      <text x="32" y="122" fill="#5a6580" font-size="9" font-family="'Geist Mono', monospace">build.yml · CI</text>
+      <text x="32" y="214" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">QUALITY</text>
+      <text x="32" y="228" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">CONTROL</text>
+      <text x="32" y="312" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">DEPLOY</text>
+      <text x="32" y="326" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">RELEASE</text>
+      <text x="32" y="340" fill="#5a6580" font-size="9" font-family="'Geist Mono', monospace">deploy.yml · CI</text>
+      <text x="32" y="420" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">SERVER</text>
+      <text x="32" y="434" fill="#5a6580" font-size="9" font-family="'Geist Mono', monospace">deploy.sh</text>
+
+      <!-- Arrows (drawn before the shapes) -->
+      <!-- Start (merge to main) → Test and build -->
+      <line x1="170" y1="116" x2="198" y2="116" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- Test and build → registry -->
+      <line x1="352" y1="116" x2="382" y2="116" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- registry → QC -->
+      <line x1="460" y1="144" x2="460" y2="190" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- QC → Start by hand: the release gate -->
+      <line x1="460" y1="248" x2="460" y2="294" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+      <!-- Start by hand → Start by digest -->
+      <line x1="460" y1="352" x2="460" y2="398" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- Start by digest — game data volume (mounted, no direction) -->
+      <line x1="352" y1="428" x2="384" y2="428" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="2,3"/>
+      <!-- Start by digest → Check live URL -->
+      <path d="M 536,420 H 636 Q 644,420 644,412 V 354" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- Start by digest → Roll back (unhealthy) -->
+      <line x1="536" y1="436" x2="758" y2="436" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+      <!-- Check live URL → Release record -->
+      <line x1="720" y1="316" x2="758" y2="316" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- Check live URL → Roll back (failed) -->
+      <path d="M 720,332 H 732 Q 740,332 740,340 V 412 Q 740,420 748,420 H 758" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+      <!-- Arrow labels -->
+      <rect x="470" y="162" width="80" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="510" y="171" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">IMAGE DIGEST</text>
+      <rect x="470" y="266" width="84" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="512" y="275" fill="#bf4520" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">EVIDENCE LINK</text>
+      <rect x="470" y="370" width="32" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="486" y="379" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">SSH</text>
+      <rect x="652" y="380" width="56" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="680" y="389" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">HEALTHY</text>
+      <rect x="608" y="444" width="68" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="642" y="453" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">UNHEALTHY</text>
+      <rect x="728" y="296" width="22" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="739" y="305" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">OK</text>
+      <rect x="750" y="370" width="48" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="774" y="379" fill="#4f5d75" font-size="8.5" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">FAILED</text>
+
+      <!-- Start: merge to main -->
+      <circle cx="164" cy="116" r="6" fill="#2d3142"/>
+
+      <!-- Test and build (Docker) -->
+      <rect x="200" y="88" width="152" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <svg x="212" y="106" width="20" height="20" viewBox="0 0 24 24" color="#4f5d75" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12.54c-1.804 -.345 -2.701 -1.08 -3.523 -2.94c-.487 .696 -1.102 1.568 -.92 2.4c.028 .238 -.32 1 -.557 1h-14c0 5.208 3.164 7 6.196 7c4.124 .022 7.828 -1.376 9.854 -5c1.146 -.101 2.296 -1.505 2.95 -2.46" /> <path d="M5 10h3v3h-3l0 -3" /> <path d="M8 10h3v3h-3l0 -3" /> <path d="M11 10h3v3h-3l0 -3" /> <path d="M8 7h3v3h-3l0 -3" /> <path d="M11 7h3v3h-3l0 -3" /> <path d="M11 4h3v3h-3l0 -3" /> <path d="M4.571 18c1.5 0 2.047 -.074 2.958 -.78" /> <path d="M10 16l0 .01" /></svg>
+      <text x="240" y="113" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif">Test and build</text>
+      <text x="240" y="128" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">tests · smoke test</text>
+
+      <!-- Image registry (store) -->
+      <path d="M 384,96 A 76,8 0 0 1 536,96 V 136 A 76,8 0 0 1 384,136 Z" fill="#f5f5f5"/>
+      <path d="M 384,96 A 76,8 0 0 1 536,96 V 136 A 76,8 0 0 1 384,136 Z" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <path d="M 384,96 A 76,8 0 0 0 536,96" fill="none" stroke="#4f5d75" stroke-width="1"/>
+      <text x="460" y="122" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Image registry</text>
+      <text x="460" y="136" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">ghcr.io · tag = SHA</text>
+
+      <!-- Quality Control -->
+      <rect x="384" y="192" width="152" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <svg x="396" y="210" width="20" height="20" viewBox="0 0 24 24" color="#4f5d75" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 8.04l-12.122 12.124a2.857 2.857 0 1 1 -4.041 -4.04l12.122 -12.124" /> <path d="M7 13h8" /> <path d="M19 15l1.5 1.6a2 2 0 1 1 -3 0l1.5 -1.6" /> <path d="M15 3l6 6" /></svg>
+      <text x="424" y="217" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif">Check the image</text>
+      <text x="424" y="232" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">quality gates</text>
+
+      <!-- Start by hand -->
+      <rect x="384" y="296" width="152" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <svg x="396" y="314" width="20" height="20" viewBox="0 0 24 24" color="#4f5d75" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0" /> <path d="M6 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" /></svg>
+      <text x="424" y="321" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif">Start by hand</text>
+      <text x="424" y="336" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">version + QC link</text>
+
+      <!-- Start by digest (server) -->
+      <rect x="384" y="400" width="152" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <svg x="396" y="418" width="20" height="20" viewBox="0 0 24 24" color="#4f5d75" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3" /> <path d="M3 15a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v2a3 3 0 0 1 -3 3h-12a3 3 0 0 1 -3 -3l0 -2" /> <path d="M7 8l0 .01" /> <path d="M7 16l0 .01" /></svg>
+      <text x="424" y="425" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif">Start by digest</text>
+      <text x="424" y="440" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">health check</text>
+
+      <!-- Game data (store) -->
+      <path d="M 200,408 A 76,8 0 0 1 352,408 V 448 A 76,8 0 0 1 200,448 Z" fill="#f5f5f5"/>
+      <path d="M 200,408 A 76,8 0 0 1 352,408 V 448 A 76,8 0 0 1 200,448 Z" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <path d="M 200,408 A 76,8 0 0 0 352,408" fill="none" stroke="#4f5d75" stroke-width="1"/>
+      <text x="276" y="434" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Game data</text>
+      <text x="276" y="448" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">SQLite · kept</text>
+
+      <!-- Check live URL (browser window) -->
+      <rect x="568" y="296" width="152" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <line x1="568" y1="310" x2="720" y2="310" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+      <circle cx="578" cy="303" r="2" fill="#bfc0c0"/>
+      <circle cx="586" cy="303" r="2" fill="#bfc0c0"/>
+      <circle cx="594" cy="303" r="2" fill="#bfc0c0"/>
+      <text x="644" y="329" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Check live URL</text>
+      <text x="644" y="343" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">/version.json</text>
+
+      <!-- Release record (document, focal) -->
+      <path d="M 766,296 H 900 L 912,308 V 346 Q 912,352 906,352 H 766 Q 760,352 760,346 V 302 Q 760,296 766,296 Z" fill="#f5f5f5"/>
+      <path d="M 766,296 H 900 L 912,308 V 346 Q 912,352 906,352 H 766 Q 760,352 760,346 V 302 Q 760,296 766,296 Z" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <path d="M 900,296 V 308 H 912" fill="none" stroke="#bf4520" stroke-width="1"/>
+      <svg x="772" y="314" width="20" height="20" viewBox="0 0 24 24" color="#2d3142" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4.3 1.4 -4.3 -2.5 -6 -3m12 5v-3.5c0 -1 .1 -1.4 -.5 -2c2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2a4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.5 1.3a12.3 12.3 0 0 0 -6.2 0c-2.4 -1.6 -3.5 -1.3 -3.5 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6c-.6 .6 -.6 1.2 -.5 2v3.5" /></svg>
+      <text x="800" y="321" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif">Release record</text>
+      <text x="800" y="336" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">GitHub Release</text>
+
+      <!-- Roll back (failure outcome) -->
+      <rect x="760" y="400" width="152" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="836" y="425" fill="#2d3142" font-size="11.5" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Roll back</text>
+      <text x="836" y="440" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">previous version</text>
+
+      <!-- Callout -->
+      <text x="568" y="208" fill="#2d3142" font-size="15" font-style="italic" font-family="'Instrument Serif', serif">Only an image Quality Control passed goes live:</text>
+      <text x="568" y="228" fill="#2d3142" font-size="15" font-style="italic" font-family="'Instrument Serif', serif">the same digest, never a rebuild.</text>
+
+      <!-- Legend -->
+      <line x1="32" y1="508" x2="912" y2="508" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <text x="32" y="528" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+
+      <circle cx="37" cy="553" r="5" fill="#2d3142"/>
+      <text x="48" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Merge to main</text>
+
+      <rect x="132" y="548" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <text x="152" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Step</text>
+
+      <path d="M 196,549 A 7,2 0 0 1 210,549 V 557 A 7,2 0 0 1 196,557 Z" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <path d="M 196,549 A 7,2 0 0 0 210,549" fill="none" stroke="#4f5d75" stroke-width="1"/>
+      <text x="216" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Data store</text>
+
+      <rect x="284" y="548" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <text x="304" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Delivered</text>
+
+      <rect x="368" y="548" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1" stroke-dasharray="4,3"/>
+      <text x="388" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Failure outcome</text>
+
+      <line x1="480" y1="553" x2="508" y2="553" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="516" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Next step</text>
+
+      <line x1="580" y1="553" x2="608" y2="553" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+      <text x="616" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">On failure</text>
+
+      <line x1="680" y1="553" x2="708" y2="553" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+      <text x="716" y="556" fill="#4f5d75" font-size="9.5" font-family="'Geist', sans-serif">Release gate (CHECKED-ONLY)</text>
+    </svg>
+    </div>
+  </div>
+</body>
+</html>
