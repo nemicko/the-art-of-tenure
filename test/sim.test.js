@@ -5,8 +5,8 @@ import { botPlayer, idleController, scriptedController } from '../shared/control
 import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
-import { DT, PLAYER_ID, createRound, eligibleSabotages, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
-import { SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
+import { DT, PLAYER_ID, createRound, eligibleSabotages, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
+import { REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
 const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], singleRoom: true, ...extra });
@@ -559,4 +559,123 @@ test('nothing is eligible while a sabotage is active', () => {
   assert.ok(eligibleSabotages(s).length > 0);
   s.sabotage.active = { id: 'exit-lock', phase: 'tell', left: 1 };
   assert.deepEqual(eligibleSabotages(s), []);
+});
+
+// --- T06: the weapon jam and its repair ------------------------------------------------
+
+/** A quiet round in which the Impostor can only jam the weapon; steps until the jam begins. */
+function jammed(seed = 'jam') {
+  const s = quiet({ seed });
+  for (const id of ['exit-lock', 'back-shot']) s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  for (let i = 0; i < 60 * 60 && !s.player.jam; i++) step(s, {});
+  assert.ok(s.player.jam, 'the weapon is jammed after the tell');
+  return s;
+}
+const hold = (extra) => ({ [PLAYER_ID]: () => extra });
+
+test('after the tell the weapon is jammed: no shot, no switch, no pick-up', () => {
+  const s = jammed();
+  s.player.weapons = ['red-pen', 'citation-gun'];
+  s.chests = [{ id: 'c', x: s.player.x, y: s.player.y, weapon: 'chalk-shotgun', taken: false }];
+  s.events.length = 0;
+  step(s, hold({ fire: true, aimX: s.player.x + 5, aimY: s.player.y, switchWeapon: true, pickup: true }));
+  assert.equal(s.shots.length, 0);
+  assert.equal(s.player.held, 0);
+  assert.equal(s.chests[0].taken, false);
+  assert.ok(s.player.jam);
+});
+
+test('waiting repairs the jam after the stated seconds and the sabotage ends', () => {
+  const s = jammed();
+  run(s, hold({}), Math.round(REPAIR.wait.waitSeconds * 60) - 2);
+  assert.ok(s.player.jam);
+  run(s, hold({}), 4);
+  assert.equal(s.player.jam, null);
+  assert.equal(s.sabotage.active, null);
+  step(s, hold({ fire: true, aimX: s.player.x + 5, aimY: s.player.y }));
+  assert.equal(s.shots.length, 1, 'the weapon fires again');
+});
+
+test('waiting still lets the player move; mash and minigame lock movement', () => {
+  const s = jammed();
+  const x = s.player.x;
+  run(s, hold({ moveX: 1 }), 30);
+  assert.ok(s.player.x > x + 1);
+  const x2 = s.player.x;
+  run(s, hold({ moveX: 1, repairWay: 'mash' }), 30);
+  assert.equal(s.player.x, x2);
+  run(s, hold({ moveX: 1, repairWay: 'minigame' }), 30);
+  assert.equal(s.player.x, x2);
+});
+
+test('mashing repairs it: 25 presses against a decay of 2 per second', () => {
+  const s = jammed();
+  let presses = 0;
+  for (let i = 0; i < 60 * 10 && s.player.jam; i++) {
+    const press = i % 6 === 0; // 10 presses per second
+    if (press) presses += 1;
+    step(s, hold({ repairWay: 'mash', repairPress: press }));
+  }
+  assert.equal(s.player.jam, null);
+  assert.ok(presses >= 25 && presses <= 40, `${presses} presses`);
+});
+
+test('too slow mashing never repairs it', () => {
+  const s = jammed();
+  for (let i = 0; i < 60 * 30; i++) step(s, hold({ repairWay: 'mash', repairPress: i % 40 === 0 })); // 1.5 per second < decay 2
+  assert.ok(s.player.jam.mash.progress < 3);
+  assert.ok(s.player.jam);
+});
+
+test('the minigame: three hits in the green zone repair it, a miss costs time and no hit', () => {
+  const s = jammed();
+  const press = () => {
+    const input = { repairWay: 'minigame', repairPress: inGreenZone(markerPosition(s.player.jam)) && s.player.jam.minigame.lock === 0 };
+    return input;
+  };
+  const start = s.time;
+  let hits = 0;
+  while (s.player.jam && s.time - start < 20) {
+    step(s, { [PLAYER_ID]: () => press() });
+    hits = s.player.jam?.minigame.hits ?? 3;
+  }
+  assert.equal(s.player.jam, null);
+  assert.equal(hits, 3);
+  assert.ok(s.time - start < 6, 'a player who hits needs only a few seconds');
+
+  const t = jammed('jam2');
+  step(t, hold({ repairWay: 'minigame' }));
+  // press while the marker is outside the green zone
+  for (let i = 0; i < 120 && inGreenZone(markerPosition(t.player.jam)); i++) step(t, hold({ repairWay: 'minigame' }));
+  assert.ok(!inGreenZone(markerPosition(t.player.jam)));
+  step(t, hold({ repairWay: 'minigame', repairPress: true }));
+  assert.equal(t.player.jam.minigame.hits, 0);
+  assert.equal(t.player.jam.minigame.lock, REPAIR.minigame.missPenaltySeconds);
+  const lockedAt = markerPosition(t.player.jam);
+  step(t, hold({ repairWay: 'minigame' }));
+  assert.equal(markerPosition(t.player.jam), lockedAt, 'the marker stands still while the penalty runs');
+});
+
+test('switching the way keeps the progress of the others', () => {
+  const s = jammed();
+  run(s, hold({ repairWay: 'wait' }), 5 * 60);
+  const left = s.player.jam.wait.left;
+  run(s, hold({ repairWay: 'mash', repairPress: true }), 3);
+  const progress = s.player.jam.mash.progress;
+  assert.ok(progress > 0);
+  run(s, hold({ repairWay: 'minigame' }), 30);
+  assert.equal(s.player.jam.wait.left, left, 'waiting stands still while another way is in use');
+  assert.ok(Math.abs(s.player.jam.mash.progress - progress) < 1e-9);
+  run(s, hold({ repairWay: 'wait' }), 60);
+  assert.ok(s.player.jam.wait.left < left);
+});
+
+test('the next sabotage waits for the gap after the repair', () => {
+  const s = jammed();
+  const jamSecond = s.time;
+  run(s, hold({}), Math.round(REPAIR.wait.waitSeconds * 60) + 5);
+  assert.equal(s.player.jam, null);
+  const endedAt = s.sabotage.lastEndTime;
+  assert.ok(endedAt >= jamSecond + REPAIR.wait.waitSeconds - 0.1);
+  assert.equal(s.sabotage.active, null);
 });

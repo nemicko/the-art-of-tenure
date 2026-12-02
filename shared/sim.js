@@ -11,7 +11,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
-import { ENEMIES, FINAL_ROOM, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
+import { ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -29,6 +29,13 @@ export const ENTER_GRACE_TICKS = 60; // one second
 const CONTACT_REACH = 0.3; // enemy touches the player when the bodies are this close
 
 export const PLAYER_ID = 'player';
+
+/**
+ * What a sabotage does once its tell is over. A handler is { begin(state), tick(state), end(state) }.
+ * Without a handler the sabotage is only a tell (docs/tasks T06 and T07 add the effects).
+ */
+export const EFFECTS = {};
+
 
 /**
  * Starts a round.
@@ -70,6 +77,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       weapons: ['red-pen', null],
       held: 0,
       cooldown: 0,
+      jam: null, // a jammed weapon (WEAPON-JAM): the progress of each repair way
     },
     chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
@@ -172,7 +180,7 @@ export function observe(state) {
     roomNumber: state.roomNumber,
     exitOpen: state.exitOpen,
     room: { number: state.room.number, width: state.room.width, height: state.room.height, tiles: state.room.tiles },
-    player: { ...state.player, weapons: [...state.player.weapons] },
+    player: { ...state.player, weapons: [...state.player.weapons], jam: state.player.jam ? JSON.parse(JSON.stringify(state.player.jam)) : null },
     allies: state.allies.map((a) => ({ ...a })),
     enemies: state.enemies.map((e) => ({ ...e })),
     chests: state.chests.map((c) => ({ ...c })),
@@ -190,6 +198,8 @@ export function heldWeapon(state) {
   return state.player.weapons[state.player.held];
 }
 
+export const REPAIR_WAYS = Object.freeze(['minigame', 'wait', 'mash']);
+
 const clean = (input = {}) => ({
   moveX: clamp(Number(input.moveX) || 0, -1, 1),
   moveY: clamp(Number(input.moveY) || 0, -1, 1),
@@ -198,6 +208,8 @@ const clean = (input = {}) => ({
   fire: Boolean(input.fire),
   pickup: Boolean(input.pickup),
   switchWeapon: Boolean(input.switchWeapon),
+  repairWay: REPAIR_WAYS.includes(input.repairWay) ? input.repairWay : null,
+  repairPress: Boolean(input.repairPress),
 });
 
 function clamp(v, lo, hi) {
@@ -238,12 +250,15 @@ function actPlayer(state, input) {
     p.aimX = input.aimX;
     p.aimY = input.aimY;
   }
+  if (p.jam) repairStep(state, input);
   const len = Math.hypot(input.moveX, input.moveY);
-  if (len > 0) {
+  const locked = p.jam && !REPAIR[p.jam.way].movementAllowed;
+  if (len > 0 && !locked) {
     const speed = TUNING.moveSpeedTilesPerSec * DT;
     moveCircle(state.room, p, (input.moveX / len) * speed, (input.moveY / len) * speed, PLAYER_RADIUS, state.exitOpen);
   }
   p.cooldown = Math.max(0, p.cooldown - DT);
+  if (p.jam) return; // a jammed weapon cannot fire, Q switches nothing and E picks nothing up (JAM-NO-SWAP)
 
   if (input.switchWeapon) {
     const other = 1 - p.held;
@@ -266,6 +281,66 @@ function actPlayer(state, input) {
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
   }
 }
+
+// --- Weapon jam and its repair (WEAPON-JAM, JAM-REPAIR, REPAIR-TRADEOFF, JAM-NO-SWAP) ---
+
+const newJam = () => ({
+  way: 'wait', // the way in use; each way keeps its own progress when the player switches
+  wait: { left: REPAIR.wait.waitSeconds },
+  minigame: { t: 0, dir: 1, hits: 0, lock: 0 },
+  mash: { progress: 0 },
+});
+
+/** Where the marker of the minigame is on the bar, 0 to 1. */
+export const markerPosition = (jam) => jam.minigame.t / REPAIR.minigame.barCrossSeconds;
+export const inGreenZone = (position) => Math.abs(position - 0.5) <= REPAIR.minigame.greenZonePercent / 200;
+
+/** One step of the repair of a jammed weapon: the chosen way advances, the others keep their progress. */
+function repairStep(state, input) {
+  const jam = state.player.jam;
+  if (input.repairWay) jam.way = input.repairWay;
+  let repaired = false;
+  if (jam.way === 'wait') {
+    jam.wait.left = Math.max(0, jam.wait.left - DT);
+    repaired = jam.wait.left <= 0;
+  } else if (jam.way === 'mash') {
+    jam.mash.progress = Math.max(0, jam.mash.progress - REPAIR.mash.decayPressesPerSecond * DT);
+    if (input.repairPress) jam.mash.progress += 1;
+    repaired = jam.mash.progress >= REPAIR.mash.pressesRequired;
+  } else {
+    const m = jam.minigame;
+    if (m.lock > 0) m.lock = Math.max(0, m.lock - DT);
+    else {
+      m.t += m.dir * DT;
+      if (m.t >= REPAIR.minigame.barCrossSeconds) [m.t, m.dir] = [REPAIR.minigame.barCrossSeconds, -1];
+      else if (m.t <= 0) [m.t, m.dir] = [0, 1];
+    }
+    if (input.repairPress && m.lock <= 0) {
+      if (inGreenZone(markerPosition(jam))) {
+        m.hits += 1;
+        state.events.push({ type: 'repair-hit', hits: m.hits });
+      } else {
+        m.lock = REPAIR.minigame.missPenaltySeconds; // a miss costs time and no hit
+        state.events.push({ type: 'repair-miss' });
+      }
+    }
+    repaired = m.hits >= REPAIR.minigame.hitsRequired;
+  }
+  if (repaired) {
+    state.player.jam = null;
+    state.events.push({ type: 'repaired', way: jam.way });
+  }
+}
+
+EFFECTS['weapon-jam'] = {
+  begin(state) {
+    state.player.jam = newJam();
+    state.events.push({ type: 'jammed' });
+  },
+  end(state) {
+    state.player.jam = null; // also when the Impostor is destroyed (T08)
+  },
+};
 
 /** An Ally acts through its controller like every actor: it moves, aims and shoots (ALLIES). */
 function actAlly(state, ally, input) {
@@ -389,12 +464,6 @@ function damagePlayer(state, damage, x, y) {
 
 // --- The Impostor: tells and sabotage pace (IMPOSTOR-SABOTAGE, FALSE-TELL, SABOTAGE-PACE) ---
 
-/**
- * What a sabotage does once its tell is over. A handler is { begin(state), tick(state), end(state) }.
- * Without a handler the sabotage is only a tell (docs/tasks T06 and T07 add the effects).
- */
-export const EFFECTS = {};
-
 const genuineAllies = (state) => state.allies.filter((a) => a.id !== state.impostorId);
 
 function glitch(state, ally, seconds) {
@@ -473,6 +542,7 @@ function impostorStep(state) {
       EFFECTS[act.id]?.tick?.(state);
       const def = SABOTAGE[act.id];
       if (def.endsBy === 'time' && act.left <= 1e-9) endSabotage(state);
+      else if (def.endsBy === 'repair' && !state.player.jam) endSabotage(state);
     }
     return;
   }

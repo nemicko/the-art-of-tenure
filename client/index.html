@@ -95,6 +95,13 @@
           <div class="hud-block"><span class="hud-label">Kollegen</span><span id="hud-allies" class="allies"></span></div>
           <div class="hud-block"><span id="hud-enemies"></span><span id="hud-time"></span></div>
         </div>
+        <div id="repair-panel" class="repair" hidden>
+          <strong>Waffe blockiert</strong>
+          <span id="repair-minigame" class="way"><b>1</b> Minigame <i class="meter"><i id="repair-minigame-fill"></i></i></span>
+          <span id="repair-wait" class="way active"><b>2</b> Warten <i class="meter"><i id="repair-wait-fill"></i></i></span>
+          <span id="repair-mash" class="way"><b>3</b> Tastenspam (Leertaste) <i class="meter"><i id="repair-mash-fill"></i></i></span>
+          <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
+        </div>
         <div class="stage">
           <canvas id="round-flat"></canvas>
           <canvas id="round-iso" hidden></canvas>
@@ -110,6 +117,7 @@
           <span class="key">Linksklick</span> Feuern
           <span id="key-e" class="key">E</span> Aufnehmen
           <span class="key">Q</span> Wechseln
+          <span class="key">Leertaste</span> Reparieren (1 · 2 · 3 wählt)
           <span class="key">R</span> Neustart
           <span id="round-status" class="status"></span>
         </footer>

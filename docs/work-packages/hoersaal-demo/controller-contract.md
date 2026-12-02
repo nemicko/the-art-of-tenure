@@ -18,7 +18,9 @@ input = { moveX, moveY,      // -1..1, wird normiert
           aimX, aimY,        // Zielpunkt in Kachelkoordinaten
           fire,              // gehaltene Taste
           pickup,            // E, nur in diesem Schritt
-          switchWeapon }     // Q, nur in diesem Schritt
+          switchWeapon,      // Q, nur in diesem Schritt
+          repairWay,         // 'minigame' | 'wait' | 'mash' (nur bei blockierter Waffe)
+          repairPress }      // Leertaste, nur in diesem Schritt (T06)
 ```
 
 Ein Akteur handelt nur über diese Eingabe. Der Avatar hat den Controller des Menschen (Tastatur und Maus), Gegner haben Computer-Controller. Die Simulation behandelt beide gleich: Geschwindigkeit, Angriffstakt, Schaden und Reichweite kommen aus den Records `Tuning`, `Weapon` und `Enemy`.

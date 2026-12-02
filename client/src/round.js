@@ -6,9 +6,9 @@
 import { allyControllers } from '/shared/allyControllers.js';
 import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
-import { DT, PLAYER_ID, createRound, roundTime, step, timeLeft } from '/shared/sim.js';
+import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, step, timeLeft } from '/shared/sim.js';
 import { randomSeed } from '/shared/rng.js';
-import { ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
+import { REPAIR, ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
 import { assets } from './assets.js';
 import { RoundRenderer } from './roundRenderer.js';
 
@@ -28,6 +28,12 @@ function storedView() {
     return null;
   }
 }
+
+const TELL_TEXT = {
+  'weapon-jam': 'Jemand macht sich an deiner Waffe zu schaffen!',
+  'exit-lock': 'Der Ausgang wird verriegelt!',
+  'back-shot': 'Jemand zielt auf deinen Rücken!',
+};
 
 function formatTime(seconds) {
   const total = Math.ceil(seconds);
@@ -89,7 +95,8 @@ export class RoundGame {
     this.state = null;
     this.running = false;
     this.pressed = new Set();
-    this.edges = { pickup: false, switchWeapon: false };
+    this.edges = { pickup: false, switchWeapon: false, repairPress: false };
+    this.repairWay = null;
     this.mouse = { x: 0, y: 0, down: false, inside: false };
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.last = 0;
@@ -180,6 +187,12 @@ export class RoundGame {
         e.preventDefault();
       } else if (e.code === 'KeyE' && !e.repeat) this.edges.pickup = true;
       else if (e.code === 'KeyQ' && !e.repeat) this.edges.switchWeapon = true;
+      else if (e.code === 'Space') {
+        this.edges.repairPress = !e.repeat || this.edges.repairPress;
+        e.preventDefault();
+      } else if (e.code === 'Digit1') this.repairWay = 'minigame';
+      else if (e.code === 'Digit2') this.repairWay = 'wait';
+      else if (e.code === 'Digit3') this.repairWay = 'mash';
       else if (e.code === 'KeyR' && this.state?.phase !== 'playing') this.restart();
     });
     window.addEventListener('keyup', (e) => {
@@ -221,10 +234,14 @@ export class RoundGame {
       fire: this.mouse.down && this.state.phase !== 'lost',
       pickup: this.edges.pickup,
       switchWeapon: this.edges.switchWeapon,
+      repairPress: this.edges.repairPress,
+      repairWay: this.repairWay,
     };
     if (this.mouse.inside) Object.assign(input, { aimX: target.x, aimY: target.y });
     this.edges.pickup = false;
     this.edges.switchWeapon = false;
+    this.edges.repairPress = false;
+    if (!this.state.player.jam) this.repairWay = null; // the next jam starts with waiting again
     return input;
   };
 
@@ -269,6 +286,10 @@ export class RoundGame {
       else if (ev.type === 'switch') this.say(`Waffe: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} erledigt`);
       else if (ev.type === 'cleared') this.say(`Raum gesäubert · +${ev.heal} Gesundheit · der Ausgang ist offen`);
+      else if (ev.type === 'tell') this.say(`Warnung: ${TELL_TEXT[ev.sabotage] ?? ev.sabotage}`);
+      else if (ev.type === 'jammed') this.say('Deine Waffe ist blockiert – 1 Minigame · 2 Warten · 3 Tastenspam (Leertaste)');
+      else if (ev.type === 'repaired') this.say('Waffe repariert');
+      else if (ev.type === 'repair-miss') this.say('Daneben – das Minigame pausiert kurz');
       else if (ev.type === 'room-entered') {
         this.syncRoom();
         if (ev.room > 1 || this.state.tick > 0) this.say(`Raum ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – der Eingang schließt sich`);
@@ -300,6 +321,26 @@ export class RoundGame {
 
   // --- HUD ----------------------------------------------------------------
 
+  /** The repair panel of a jammed weapon: three ways with their progress and the minigame bar. */
+  renderRepair(s) {
+    const jam = s.player.jam;
+    $('repair-panel').hidden = !jam;
+    s.player.weapons.forEach((w, i) => $(`hud-weapon-${i}`).classList.toggle('jammed', Boolean(jam) && i === s.player.held));
+    if (!jam) return;
+    const way = jam.way;
+    for (const key of ['minigame', 'wait', 'mash']) $(`repair-${key}`).classList.toggle('active', key === way);
+    $('repair-wait-fill').style.width = `${(100 * (REPAIR.wait.waitSeconds - jam.wait.left)) / REPAIR.wait.waitSeconds}%`;
+    $('repair-mash-fill').style.width = `${Math.min(100, (100 * jam.mash.progress) / REPAIR.mash.pressesRequired)}%`;
+    $('repair-minigame-fill').style.width = `${(100 * jam.minigame.hits) / REPAIR.minigame.hitsRequired}%`;
+    const marker = markerPosition(jam);
+    const bar = $('repair-bar');
+    bar.hidden = way !== 'minigame';
+    $('repair-marker').style.left = `${marker * 100}%`;
+    $('repair-marker').classList.toggle('ok', inGreenZone(marker) && jam.minigame.lock === 0);
+    $('repair-bar').classList.toggle('locked', jam.minigame.lock > 0);
+  }
+
+
   renderHud() {
     const s = this.state;
     if (!s) return;
@@ -312,6 +353,7 @@ export class RoundGame {
       el.classList.toggle('active', i === s.player.held && Boolean(w));
       el.classList.toggle('empty', !w);
     });
+    this.renderRepair(s);
     $('hud-allies').innerHTML = s.allies
       .map((a) => `<span class="ally-hp" title="${a.id}"><i style="width:${(100 * a.hp) / TUNING.allyMaxHealth}%"></i></span>`)
       .join('');
