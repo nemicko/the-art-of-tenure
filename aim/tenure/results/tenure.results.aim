@@ -4,17 +4,163 @@ kind: intent
 parent: tenure
 nature: capability
 status: draft
-owner: "Group 4 — Development"
+owner: "Development"
 ---
 
 # Round results
 
 ## Summary
 
-The round result that a player can submit and view in the shared leaderboard.
+The round result that a player can submit and view in the shared leaderboard. The game server owns Aliases and Results and keeps them in its database (`tenure` RESULT-OWNER, ALIAS-KEY, STORE-LOCAL). A single-player round runs in the browser (`tenure` ROUND-IN-BROWSER); the browser submits its Result when the round ends.
 
 ## Requirements
 
 - **LEADERBOARD-RESULT** — A player can submit a completed round under an alias and see the recorded result in the shared leaderboard. — from: proposed by Claude, 2026-12-01
-- **RESULT-CONTENT** — A result records the alias, the outcome (Server destroyed or player defeated), the round time, the rooms cleared and how the Impostor ended (exposed, wrongly accused or undetected). — from: proposed by Claude, 2026-12-01
-- **RESULT-RANK** — The leaderboard lists wins before losses and orders wins by the shortest round time. — from: proposed by Claude, 2026-12-01
+- **RESULT-CONTENT** — A result records the alias, the outcome (Server destroyed or player defeated), the loss reason (health or time limit), the round time, the rooms cleared, how many genuine Allies the player destroyed, how the Impostor ended, the Seed, the version of the level generator and the Version identifier of the game that played the round. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm
+- **IMPOSTOR-END** — How the Impostor ended is `exposed` when the player destroyed it, otherwise `wronglyAccused` when the player destroyed at least one genuine Ally, otherwise `undetected`. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm
+- **RESULT-RANK** — The leaderboard lists wins before losses. Wins are ordered by the shortest round time. Losses are ordered by the most rooms cleared, then by the shortest round time. Equal entries are ordered by the earlier submission, then by result id. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm
+- **RESULT-PLAUSIBLE** — A submitted result that fails a check of SubmitResult is refused with a message that names the failed check, and nothing is stored. — from [tenure#Requirements[RESULT-OWNER]]
+- **SUBMIT-ONCE** — Submitting the same result id again under the same Alias with the same fields stores nothing new and answers with the stored result, so that a browser can retry after a lost answer. A known result id under another Alias or with other fields is refused. — from: proposed by Claude, 2026-12-02, after review
+
+## Record: Player
+
+### Summary
+
+One registered Alias and the hash of its secret key. The key itself is kept only by the browser that registered the Alias.
+
+### Schema
+
+```schema
+alias: string required unique key
+keyHash: string required
+createdAt: datetime required
+```
+
+### Immutable
+
+- `alias`
+- `keyHash`
+
+### Bindings
+
+- binds: `server/db.js#openDatabase` — as: model — table `players` in SQLite, still without `keyHash`; it does not yet realize this Record (`tenure` STORE-LOCAL)
+- provenance: inferred
+
+## Record: Result
+
+### Summary
+
+One finished single-player round, submitted once and never changed.
+
+### Schema
+
+```schema
+id: string required unique key
+alias: ref(tenure.results#Player.alias) required
+outcome: enum(win, loss) required
+lossReason: enum(health, timeLimit "time limit")
+roundSeconds: decimal required min(0)
+roomsCleared: integer required min(0) max(5)
+genuineAlliesDestroyed: integer required min(0) max(2)
+impostorEnd: enum(exposed, wronglyAccused "wrongly accused", undetected) required
+seed: string required
+generatorVersion: integer required min(1)
+version: string required
+submittedAt: datetime required
+```
+
+### Immutable
+
+- `id`
+- `alias`
+- `outcome`
+- `lossReason`
+- `roundSeconds`
+- `roomsCleared`
+- `genuineAlliesDestroyed`
+- `impostorEnd`
+- `seed`
+- `generatorVersion`
+- `version`
+- `submittedAt`
+
+## Operation: RegisterAlias
+
+### Summary
+
+A browser registers an Alias and receives its secret key once.
+
+### Input
+
+```schema
+alias: string required
+```
+
+### Expects
+
+- The Alias, with surrounding spaces removed and inner spaces collapsed, has 2 to 24 characters of letters, digits, spaces and `.`, `_`, `-`.
+
+### Decides
+
+- **Registered** — no Player has this Alias, compared without regard to letter case — [mutates](aim:tenure.results#Record:Player), [satisfies](aim:tenure#Requirements[ALIAS-KEY])
+- **Taken** — a Player has this Alias; it is refused with a message and nothing changes — [reads](aim:tenure.results#Record:Player)
+
+### Returns
+
+- On Registered, the Alias and its secret key. The key hash is never returned.
+
+## Operation: SubmitResult
+
+### Summary
+
+The browser submits the Result of a finished single-player round under an Alias.
+
+### Input
+
+```schema
+id: string required
+alias: string required
+key: string required
+outcome: enum(win, loss) required
+lossReason: enum(health, timeLimit)
+roundSeconds: decimal required min(0)
+roomsCleared: integer required min(0) max(5)
+genuineAlliesDestroyed: integer required min(0) max(2)
+impostorEnd: enum(exposed, wronglyAccused, undetected) required
+seed: string required
+generatorVersion: integer required min(1)
+version: string required
+```
+
+### Expects
+
+- The Alias is registered and the key matches its key hash.
+- The Seed is one the level generator accepts, and the generator version is the one the running version uses.
+- The version is a non-empty Version identifier of at most 64 characters.
+- A win has no loss reason, all five rooms cleared (destroying the Server clears the final room) and a round time of at most `timeLimitSeconds` of `tenure.gameplay` Record Tuning.
+- A loss has a loss reason and at most four rooms cleared. A loss by time limit has a round time of at least `timeLimitSeconds`. Every loss has a round time below `timeLimitSeconds` plus `wrongAccusationSeconds`, because one accusation can carry the round time past the limit at the moment the round ends.
+- `impostorEnd` is `wronglyAccused` only with at least one genuine Ally destroyed, and `undetected` only with none.
+
+### Ensures
+
+- The Player of the Alias is read to check the key — [reads](aim:tenure.results#Record:Player), [satisfies](aim:tenure#Requirements[ALIAS-KEY])
+- The Result is stored with the time of submission — [mutates](aim:tenure.results#Record:Result), [satisfies](aim:tenure.results#Requirements[RESULT-CONTENT]), [satisfies](aim:tenure.results#Requirements[SUBMIT-ONCE])
+- A failed check stores nothing and names the check — [satisfies](aim:tenure.results#Requirements[RESULT-PLAUSIBLE])
+
+### Returns
+
+- The stored Result and its place in the leaderboard.
+
+## View: Leaderboard
+
+### Summary
+
+The shared leaderboard of all submitted Results.
+
+### Display
+
+- Every Result with every field of Record Result except its id — [reads](aim:tenure.results#Record:Result), [satisfies](aim:tenure.results#Requirements[LEADERBOARD-RESULT]), [satisfies](aim:tenure.results#Requirements[RESULT-RANK])
+
+### Layout
+
+- Results are ordered as stated in RESULT-RANK.

@@ -1,8 +1,11 @@
-node_modules/
-data/
-levels/
-*.log
+# secrets
 .env
 *.key
 *.pem
 id_*
+
+# application
+node_modules/
+data/
+levels/
+*.log

@@ -19,6 +19,7 @@ Delivery of a checked version to the shared browser-game environment. A version 
 - **RELEASE-ID** — Every version carries one version identifier that names exactly one build of the game and the source revision it was built from. — from: proposed by Claude, 2026-12-01
 - **CHECKED-ONLY** — Only a version whose verification evidence from Quality Control records a passed round check for that same version identifier is delivered to the shared browser URL. — from: proposed by Claude, 2026-12-01
 - **SAME-BUILD** — The build delivered to the shared browser URL is the build that was verified, not a rebuild of the same source revision. — from: proposed by Claude, 2026-12-01
+- **TESTED-BUILD** — A version is handed over to Quality Control only after its automated tests passed and its started container reported that version and kept stored data when recreated. — from: proposed by Claude, 2026-12-01
 - **CONTAINER** — The game is delivered as a container image. — from: course requirement for the deployment group, 2026-12-01
 - **VERSION-VISIBLE** — A player at the shared browser URL can see the running version identifier, and the team can read it at the same URL without playing a round. — from: proposed by Claude, 2026-12-01
 - **RELEASE-RECORD** — Every delivery is recorded with its version identifier, its verification evidence, when it was delivered, who delivered it and which release it replaced. — from: proposed by Claude, 2026-12-01
@@ -98,4 +99,6 @@ From a version handed over by Quality Control to that version running at the sha
 - binds: `.github/workflows/deploy.yml` — as: handler
 - binds: `deploy/server/deploy.sh` — as: handler
 - binds: `.github/workflows/build.yml` — as: handler — builds the version that steps 1 and 3 refer to
+- binds: `Dockerfile` — as: model — the container image of the game
+- binds: `deploy/smoke-test.sh` — as: test
 - binds: `deploy/server/compose.yml` — as: model

@@ -39,6 +39,10 @@
             <input id="seed" name="seed" type="text" maxlength="64" placeholder="leer = zufällig" />
             <button type="submit">Level generieren</button>
           </form>
+          <span class="view-switch" role="group" aria-label="Ansicht">
+            <button type="button" data-view="iso" aria-pressed="true">Isometrisch</button>
+            <button type="button" data-view="flat" aria-pressed="false">Flach 2D</button>
+          </span>
           <span class="downloads">
             Speichern:
             <a id="download-json" href="#" download>JSON</a>
@@ -53,6 +57,7 @@
         </div>
       </section>
     </main>
+    <footer id="app-version" class="app-version"></footer>
     <script type="module" src="src/main.js"></script>
   </body>
 </html>

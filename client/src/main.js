@@ -7,6 +7,8 @@ import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
 
 const PLAYER_KEY = 'tenure.player';
+const VIEW_KEY = 'tenure.view';
+const VIEWS = ['iso', 'flat'];
 
 const $ = (id) => document.getElementById(id);
 const nameScreen = $('name-screen');
@@ -71,6 +73,26 @@ nameForm.addEventListener('submit', async (event) => {
 });
 
 $('change-name').addEventListener('click', showNameScreen);
+
+// --- View ---------------------------------------------------------------------
+
+function storedView() {
+  const view = localStorage.getItem(VIEW_KEY);
+  return VIEWS.includes(view) ? view : 'iso';
+}
+
+function showView(view) {
+  $('game').hidden = view !== 'iso';
+  $('game-flat').hidden = view !== 'flat';
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === view));
+  }
+  localStorage.setItem(VIEW_KEY, view);
+}
+
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.addEventListener('click', () => showView(button.dataset.view));
+}
 
 // --- Level --------------------------------------------------------------------
 
@@ -137,4 +159,14 @@ async function start() {
   }
 }
 
+async function showVersion() {
+  try {
+    const { version } = await (await fetch('/version.json')).json();
+    $('app-version').textContent = `Version ${version}`;
+  } catch {
+    // The game works without the label.
+  }
+}
+
 start();
+showVersion();

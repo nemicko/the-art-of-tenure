@@ -4,20 +4,309 @@ kind: intent
 parent: tenure
 nature: process
 status: draft
-owner: "Group 7 — Quality Control"
+owner: "Quality Control"
 ---
 
 # Release verification
 
 ## Summary
 
-The evidence that a release candidate meets the agreed requirements for a playable round.
+Quality Control is the gate between a built version and its delivery. A release candidate is one image built by the Build image workflow, named by its version identifier: the first 12 characters of the commit it was built from. Quality Control checks that exact image against the quality gates in Record QualityGate, records the result as one Evidence and hands its link to the Deployer. Deployment delivers only a candidate whose Evidence passed (`tenure.release`, CHECKED-ONLY). After a delivery, Quality Control checks the shared browser URL and records a DeliveryCheck.
+
+Every gate names the role that must make it pass. Roles, not group numbers, are named, because the groups rotate between the roles. The status of each gate and the open work per role are kept in `verification/HANDOFF.md`, not here.
+
+Terms used here, beside the shared terms of the root intent:
+
+- **Release candidate** — one image from the Build image workflow, named by its version identifier.
+- **Gate** — one check from Record QualityGate. A blocking gate that fails stops the candidate.
+- **Case** — one recorded run of a gate against a candidate: what was done, with which seed and settings, and what was seen.
+- **Test mode** — a way to start a round with a fixed seed, a chosen Impostor and a sabotage started on demand, that a normal player cannot reach.
+
+The gates of the stage Definition decide no verdict. They name what the other roles must define before the gates of the stage Candidate can be run, so they block a release only through those gates.
 
 ## Requirements
 
-- **ROUND-CHECK** — Verification records whether a player can complete a round and see the recorded result for the release candidate. — from: proposed by Claude, 2026-12-01
-- **WIN-CASE** — One recorded case clears all rooms, destroys the Server, sees the win outcome and finds the result in the leaderboard. — from: proposed by Claude, 2026-12-01
-- **LOSS-CASE** — One recorded case lets the player's health reach zero before the final room and sees the loss outcome and no Server destruction. — from: proposed by Claude, 2026-12-01
-- **JAM-CASE** — One recorded case shows the Impostor jamming the player's weapon after the stated tell, no shot being fired while it is jammed and the weapon firing again after each of the three repair ways in the stated time. — from: proposed by Claude, 2026-12-01
-- **SABOTAGE-CASE** — For each action in the gameplay Record Sabotage one recorded case shows its tell, its effect and its end with the stated tell time, effect time and effect size, and shows that a damaging Hit on the Impostor during the tell cancels it. — from: proposed by Claude, 2026-12-01
-- **IMPOSTOR-CASE** — One recorded case shows that a Hit on the Impostor ends its sabotage and that a Hit on a genuine Ally costs the player health. — from: proposed by Claude, 2026-12-01
+- **ROUND-CHECK** — Verification records whether a player can complete a round and see the recorded result for the release candidate. — from [tenure#Requirements[BROWSER-GAME]]
+- **SAME-VERSION** — Every case, Evidence and DeliveryCheck names the version identifier and the image digest it was run against. Evidence for one version never counts for another, not even for a rebuild of the same commit. — from: tenure.release SAME-BUILD and RELEASE-ID, 2026-12-02
+- **GATES-BEFORE-HANDOVER** — Quality Control hands a candidate to the Deployer only when every blocking gate of the stages Build and Candidate in Record QualityGate passed for that version identifier. — from: tenure.release CHECKED-ONLY, 2026-12-02
+- **EVIDENCE-LINK** — The Evidence of a candidate is reachable by one link that the Deployer passes as `qc_evidence`. Anyone on the team can read from it which gates passed, which failed and how each case was run. — from: proposed by Claude, 2026-12-02
+- **FINDING-ROUTED** — A failed gate is reported to the role the gate names, with the AIM address of the requirement it checks, what was expected and what was seen. — from: proposed by Claude, 2026-12-02
+- **REPEATABLE** — Every case names the seed and test mode settings it used, so that another person repeats it on the same candidate and sees the same outcome. — from: proposed by Claude, 2026-12-02
+- **TIME-TOLERANCE** (should) — A stated time counts as met when the measured time differs by at most 0.25 seconds or 10 percent of the stated time, whichever is larger. Times are measured from a screen recording of at least 30 frames per second or from timestamps the game logs in test mode. Quality Control applies it until Game Design states a tolerance in `tenure.gameplay`. — from: proposed by Claude, 2026-12-02
+- **WIN-CASE** — One recorded case clears all rooms, destroys the Server, sees the win outcome and finds the result in the leaderboard. — from [tenure#Requirements[DESTROY-SERVER]]
+- **LOSS-CASE** — One recorded case lets the player's health reach zero before the final room and sees the loss outcome and no Server destruction. — from: tenure.gameplay ROUND-OUTCOME, 2026-12-01
+- **JAM-CASE** — One recorded case shows the Impostor jamming the player's weapon after the stated tell, no shot being fired while it is jammed and the weapon firing again after each of the three repair ways within the time stated in Record RepairWay, with movement allowed only where that Record allows it. — from: tenure.gameplay WEAPON-JAM, JAM-REPAIR and REPAIR-TRADEOFF, 2026-12-01
+- **SABOTAGE-CASE** — For each action in the gameplay Record Sabotage one recorded case shows its tell, its effect and its end with the stated tell time, effect time and effect size, and shows that a damaging Hit on the Impostor during the tell cancels it. — from: tenure.gameplay IMPOSTOR-SABOTAGE, 2026-12-01
+- **IMPOSTOR-CASE** — One recorded case shows that a Hit on the Impostor ends its sabotage and that a Hit on a genuine Ally costs the player health. — from [tenure#Requirements[IMPOSTOR-KEPT]]
+- **RESULT-CASE** — One recorded case submits a won and a lost round under one alias and finds both in the leaderboard with every field of a result, the win listed before the loss. — from: tenure.results LEADERBOARD-RESULT, RESULT-CONTENT and RESULT-RANK, 2026-12-01
+- **VERSION-CASE** — One recorded case finds the same version identifier in the running game and in `/version.json` of the candidate. — from: tenure.release VERSION-VISIBLE, 2026-12-01
+- **RESULTS-KEPT-CASE** — After a delivery, a result recorded before it is still in the leaderboard at the shared browser URL. — from: tenure.release RESULTS-KEPT, 2026-12-01
+
+## Persona: Verifier
+
+### Summary
+
+A member of the Quality Control role, or an agent working for it, who checks a release candidate.
+
+### Access
+
+- Checks a release candidate — [invokes](aim:tenure.verification#Process:VerifyCandidate)
+- Checks a delivery at the shared browser URL — [invokes](aim:tenure.verification#Process:CheckDelivery)
+
+## Record: QualityGate
+
+### Summary
+
+One check a version must pass, in the order of its stage: Definition before implementation starts, Build on every commit to main, Candidate before handover to the Deployer, Delivery after the version is live. `responsible` is the role that must make the gate pass, `checks` the AIM address or file it checks. Quality Control runs every gate of the stages Candidate and Delivery and checks the others.
+
+### Schema
+
+```schema
+id: string required unique key
+stage: enum(Definition, Build, Candidate, Delivery) required
+responsible: enum(GameDesign "Game Design", Architect, Development, QualityControl "Quality Control", Deployment) required
+blocking: boolean required
+checks: string required
+```
+
+### Rows
+
+- **one-game** — The gameplay intent and every other design document in the repository describe the same game: the number of players, whether play is online, how a round is lost and what the player can interact with.
+  - stage: Definition
+  - responsible: GameDesign
+  - blocking: true
+  - checks: "tenure.gameplay"
+- **stated-values** — Every value a case compares against is stated in a Record of the gameplay intent: weapons with damage and rate of fire, rooms per round, enemy types with health and damage, and whether pixel values are world or screen pixels.
+  - stage: Definition
+  - responsible: GameDesign
+  - blocking: true
+  - checks: "tenure.gameplay#Record:Tuning"
+- **rules-consistent** — No two "must" requirements of the gameplay intent can collide in a round that follows the rules.
+  - stage: Definition
+  - responsible: GameDesign
+  - blocking: true
+  - checks: "tenure.gameplay"
+- **result-contract** — The owner of the results intent has accepted or changed RESULT-CONTENT and RESULT-RANK, so that every result field and the full order of the leaderboard are stated.
+  - stage: Definition
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.results"
+- **test-mode** — The model states a test mode: start a round with a fixed seed, choose which Ally is the Impostor, start any action of Record Sabotage on demand, and log the time of every tell, effect and end. A normal player cannot reach it, and FRESH-ROUNDS stays true for normal rounds.
+  - stage: Definition
+  - responsible: Architect
+  - blocking: true
+  - checks: "tenure#Requirements[FRESH-ROUNDS]"
+- **unit-tests** — The automated tests run before the image is built, and no image is built when one fails. It blocks once Deployment states it as a requirement of the release intent.
+  - stage: Build
+  - responsible: Deployment
+  - blocking: false
+  - checks: ".github/workflows/build.yml"
+- **image-contract** — The image serves the game on port 8080 as a non-root user, answers `/version.json` with its version and revision, keeps data only under `/data` and starts within 192 MB of memory with every Linux capability dropped.
+  - stage: Build
+  - responsible: Deployment
+  - blocking: true
+  - checks: "tenure.release#Requirements[CONTAINER]"
+- **version-visible** — The running game shows the version identifier, and it is the one in `/version.json` and in the Build image run summary.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.release#Requirements[VERSION-VISIBLE]"
+- **name-entry** — An alias can be entered, is kept, and a round can be played under it.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.results#Requirements[LEADERBOARD-RESULT]"
+- **controls** — The player moves with the keyboard, aims at the pointer and fires on a click, every shot is drawn and ends at the first thing it reaches, and every Hit is shown by a flash and a changed health bar.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure#Requirements[SHOOTER]"
+- **room-flow** — The exit of a room opens only after all its enemies are defeated, the Server is in the final room, takes damage only there and its health is always visible.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure#Requirements[DESTROY-SERVER]"
+- **weapons** — The player starts with one weapon, finds more from defeated enemies or in chests, carries at most two, and the weapons differ in damage and rate of fire as stated.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.gameplay#Requirements[WEAPON-CHOICE]"
+- **allies** — Two to four Allies enter the round and shoot at enemies on their own, exactly one of them is the Impostor, and nothing on screen marks it before it is exposed.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure#Requirements[IMPOSTOR-KEPT]"
+- **win-case** — The case of WIN-CASE passes.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.verification#Requirements[WIN-CASE]"
+- **loss-case** — The case of LOSS-CASE passes.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.verification#Requirements[LOSS-CASE]"
+- **impostor-case** — The case of IMPOSTOR-CASE passes.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.verification#Requirements[IMPOSTOR-CASE]"
+- **jam-case** — The case of JAM-CASE passes, for each of the three repair ways.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.verification#Requirements[JAM-CASE]"
+- **sabotage-case** — The cases of SABOTAGE-CASE pass for every action in Record Sabotage. It blocks once test mode exists.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.verification#Requirements[SABOTAGE-CASE]"
+- **sabotage-pace** — Over logged rounds, the Impostor keeps the first-sabotage second, the gap, the active limit, the cooldowns, the maximum per round and the first room of every action, and starts at least the stated minimum of sabotages before the final room. It blocks once test mode logs these times.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.gameplay#Requirements[SABOTAGE-PACE]"
+- **result-case** — The case of RESULT-CASE passes.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.verification#Requirements[RESULT-CASE]"
+- **fresh-rounds** — Two rounds started without a fixed seed differ in room layout, enemy mix and which Ally is the Impostor.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure#Requirements[FRESH-ROUNDS]"
+- **same-digest** — The image running at the shared browser URL has the digest named in the Evidence, not only the same version tag.
+  - stage: Delivery
+  - responsible: Deployment
+  - blocking: true
+  - checks: "tenure.release#Requirements[SAME-BUILD]"
+- **live-version** — The shared browser URL shows the delivered version identifier in the game and in `/version.json`, and a round can be started there.
+  - stage: Delivery
+  - responsible: Deployment
+  - blocking: true
+  - checks: "tenure.release#Requirements[RELEASE-URL]"
+- **results-kept** — The case of RESULTS-KEPT-CASE passes.
+  - stage: Delivery
+  - responsible: Deployment
+  - blocking: true
+  - checks: "tenure.verification#Requirements[RESULTS-KEPT-CASE]"
+
+## Record: CaseResult
+
+### Summary
+
+The outcome of one gate in one Evidence or DeliveryCheck.
+
+### Schema
+
+```schema
+gate: ref(tenure.verification#QualityGate.id) required
+outcome: enum(Passed, Failed, NotRun "Not run") required
+seed: string
+recording: url
+expected: string
+seen: string
+```
+
+### Constraints
+
+- A Failed outcome states what was expected and what was seen.
+- A case of a stated time names the measured time.
+
+## Record: Evidence
+
+### Summary
+
+The record of one check of one release candidate, written once every case of the check was run. Its link is what the Deployer passes as `qc_evidence`. A new check of the same candidate is a new Evidence.
+
+### Schema
+
+```schema
+id: string required unique key
+version: string required
+sourceRevision: string required
+imageDigest: string required
+checkedAt: datetime required
+checkedBy: string required
+cases: list(part(tenure.verification#CaseResult)) required
+verdict: enum(Passed, Failed) required
+link: url required
+```
+
+### Constraints
+
+- `version` is 12 lowercase hexadecimal characters, the start of `sourceRevision`.
+- The verdict is Passed only when every blocking gate of the stages Build and Candidate has a case with the outcome Passed.
+
+### Immutable
+
+- `version`
+- `sourceRevision`
+- `imageDigest`
+- `cases`
+- `verdict`
+
+## Record: DeliveryCheck
+
+### Summary
+
+The record of one check of the shared browser URL after a delivery, written once every case of the stage Delivery was run.
+
+### Schema
+
+```schema
+id: string required unique key
+version: string required
+imageDigest: string required
+evidence: ref(tenure.verification#Evidence.id) required
+checkedAt: datetime required
+checkedBy: string required
+cases: list(part(tenure.verification#CaseResult)) required
+verdict: enum(Passed, Failed) required
+link: url required
+```
+
+### Constraints
+
+- The verdict is Passed only when every blocking gate of the stage Delivery has a case with the outcome Passed.
+
+### Immutable
+
+- `version`
+- `imageDigest`
+- `cases`
+- `verdict`
+
+## Process: VerifyCandidate
+
+### Summary
+
+From a built image to Evidence the Deployer can use.
+
+### Steps
+
+1. Take the version identifier, source revision and image digest from the summary of the Build image run — [satisfies](aim:tenure.verification#Requirements[SAME-VERSION])
+2. Confirm that the gates of the stage Build passed for that run
+3. Start the image by its digest and run the gates of the stage Candidate, recording seed, settings and what was seen for each case — [satisfies](aim:tenure.verification#Requirements[REPEATABLE]), [satisfies](aim:tenure.verification#Requirements[TIME-TOLERANCE]), [satisfies](aim:tenure.verification#Requirements[ROUND-CHECK]), [satisfies](aim:tenure.verification#Requirements[WIN-CASE]), [satisfies](aim:tenure.verification#Requirements[LOSS-CASE]), [satisfies](aim:tenure.verification#Requirements[JAM-CASE]), [satisfies](aim:tenure.verification#Requirements[SABOTAGE-CASE]), [satisfies](aim:tenure.verification#Requirements[IMPOSTOR-CASE]), [satisfies](aim:tenure.verification#Requirements[RESULT-CASE]), [satisfies](aim:tenure.verification#Requirements[VERSION-CASE])
+4. Record the Evidence with its verdict — [mutates](aim:tenure.verification#Record:Evidence), [satisfies](aim:tenure.verification#Requirements[EVIDENCE-LINK])
+5. Report each failed gate to the role it names — [satisfies](aim:tenure.verification#Requirements[FINDING-ROUTED])
+6. Hand the link of a passed Evidence to the Deployer — [satisfies](aim:tenure.verification#Requirements[GATES-BEFORE-HANDOVER])
+
+### On Error
+
+- A failed blocking gate makes the verdict Failed, and the link is not handed over.
+- A candidate that cannot be started or cannot be identified is not checked further and is reported to Deployment.
+
+## Process: CheckDelivery
+
+### Summary
+
+From a delivered version to the confirmation that the shared browser URL serves the checked image and kept the results.
+
+### Steps
+
+1. Record a result in the leaderboard at the shared browser URL before the delivery
+2. After the delivery, run the gates of the stage Delivery — [satisfies](aim:tenure.verification#Requirements[RESULTS-KEPT-CASE]), [satisfies](aim:tenure.verification#Requirements[SAME-VERSION])
+3. Record the DeliveryCheck with its verdict — [mutates](aim:tenure.verification#Record:DeliveryCheck)
+4. Report each failed gate to the role it names — [satisfies](aim:tenure.verification#Requirements[FINDING-ROUTED])

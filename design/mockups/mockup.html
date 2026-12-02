@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Art of Tenure: screen mockup</title>
+<!-- Design mockup for tenure.gameplay View GameScreen in Style ServerRoom.
+     Serve the repository root over HTTP and open /design/mockups/mockup.html?scene=fight|tell|server|outcome.
+     Room maps come from design/rooms/rooms.json; the projection matches client/src/isoRenderer.js. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --page: #1b1d1f;
+    --panel: #222628;
+    --line: #3d4a4c;
+    --ink: #ece8df;
+    --muted: #8fa3a3;
+    --signal: #f2b632;
+    --faculty: #e8913a;
+    --machine: #4fd1d9;
+    --threat: #e5484d;
+    --pixel: 'VT323', ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font-family: var(--pixel); }
+  .screen { width: 1240px; margin: 0 auto; padding: 28px 20px 24px; }
+  header { display: flex; align-items: center; gap: 16px; }
+  .mark { width: 64px; height: 64px; border: 1px solid var(--line); background: #2a2420; display: grid; place-items: center; }
+  .title h1 { margin: 0; font: 800 46px/0.95 'Barlow Condensed', sans-serif; letter-spacing: -0.01em; }
+  .title p { margin: 6px 0 0; color: var(--signal); font-size: 21px; }
+  .views { margin-left: auto; display: flex; border: 1px solid var(--line); }
+  .view { font: 20px var(--pixel); padding: 10px 14px; color: var(--muted); background: var(--panel); }
+  .view.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--signal); }
+  .sound { border: 1px solid var(--line); background: var(--panel); color: var(--ink); font: 20px var(--pixel); padding: 10px 16px; display: flex; gap: 10px; align-items: center; }
+  .field { position: relative; margin-top: 24px; border: 1px solid var(--line); background: #15191a; padding: 10px; }
+  canvas { display: block; width: 1198px; height: 640px; image-rendering: pixelated; }
+  .hud { position: absolute; font-size: 18px; color: var(--ink); }
+  .hud .box { border: 1px solid var(--line); background: rgba(27, 29, 31, 0.86); padding: 8px 10px; }
+  .hud-left { left: 24px; top: 24px; display: grid; gap: 8px; width: 230px; }
+  .hud-right { right: 24px; top: 24px; text-align: right; display: grid; gap: 8px; }
+  .hud-allies { left: 24px; bottom: 24px; display: flex; gap: 8px; }
+  .bar { height: 8px; border: 1px solid var(--line); margin-top: 5px; background: #111416; }
+  .bar i { display: block; height: 100%; background: var(--faculty); }
+  .bar.machine i { background: var(--machine); }
+  .slots { display: flex; gap: 6px; }
+  .slot { flex: 1; border: 1px solid var(--line); padding: 8px; color: var(--muted); }
+  .slot.held { border-color: var(--faculty); color: var(--ink); }
+  .slot.jammed { border-color: var(--threat); color: var(--threat); }
+  .clock { font-size: 34px; line-height: 1; color: var(--signal); }
+  .ally { width: 104px; }
+  .warning { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); border: 1px solid var(--threat); color: var(--threat); background: rgba(27, 29, 31, 0.9); padding: 8px 16px; font-size: 20px; }
+  .repair { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: 420px; }
+  .repair .track { position: relative; height: 18px; border: 1px solid var(--line); background: #111416; margin-top: 6px; }
+  .repair .zone { position: absolute; left: 52%; width: 25%; top: 0; bottom: 0; background: #2f7a55; }
+  .repair .marker { position: absolute; left: 61%; top: -4px; bottom: -4px; width: 3px; background: var(--ink); }
+  .server-hp { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 460px; }
+  .outcome { position: absolute; inset: 10px; background: rgba(21, 25, 26, 0.82); display: grid; place-items: center; }
+  .outcome .card { border: 1px solid var(--line); background: var(--panel); padding: 28px 36px; width: 480px; font-size: 20px; }
+  .outcome h2 { margin: 0 0 4px; font: 800 44px/1 'Barlow Condensed', sans-serif; }
+  .outcome dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; margin: 20px 0 0; font-size: 19px; }
+  .outcome dt { color: var(--muted); }
+  .outcome dd { margin: 0; }
+  footer { display: flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 19px; color: var(--muted); }
+  kbd { font: 19px var(--pixel); color: var(--ink); border: 1px solid var(--line); background: var(--panel); padding: 5px 8px; }
+  .gap { width: 16px; }
+  .status { margin-left: auto; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+  .status::before { content: ''; width: 7px; height: 7px; background: var(--machine); }
+  .status.alert::before { background: var(--threat); }
+  .version { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="screen">
+  <header>
+    <div class="mark" aria-hidden="true">
+      <svg width="38" height="38" viewBox="0 0 38 38" fill="none" stroke="#f2b632" stroke-width="2.5">
+        <circle cx="19" cy="19" r="11"/><path d="M19 2v10M19 26v10M2 19h10M26 19h10"/><circle cx="19" cy="19" r="2" fill="#f2b632"/>
+      </svg>
+    </div>
+    <div class="title"><h1>The Art of Tenure</h1><p id="subtitle"></p></div>
+    <div class="views" role="group" aria-label="View">
+      <span class="view" id="v-iso">Isometric</span><span class="view" id="v-flat">Flat 2D</span>
+    </div>
+    <div class="sound">
+      <svg width="16" height="14" viewBox="0 0 16 14" fill="#ece8df"><path d="M0 4h4l5-4v14L4 10H0z"/><path d="M11 3c2 2 2 6 0 8" stroke="#ece8df" stroke-width="1.6" fill="none"/></svg>
+      Sound on
+    </div>
+  </header>
+  <div class="field" id="field"><canvas id="view" width="1198" height="640"></canvas></div>
+  <footer id="legend"></footer>
+</div>
+<script type="module">
+const TILE_W = 64, TILE_H = 32, WALL_H = 28, COVER_H = 14;
+const C = {
+  floor: ['#2b3b3d', '#293739'], floorEdge: '#33474a',
+  wall: ['#5d7173', '#465759', '#3b4a4c'], wallEdge: '#9fc9c9',
+  cover: ['#6f7f7a', '#56635f', '#48524f'],
+  rack: ['#2f3c44', '#26323a', '#1f2a30'],
+  faculty: '#e8913a', cream: '#f2dcb0', skin: '#e9c49a',
+  machine: '#4fd1d9', teal: '#2a9ca4', signal: '#f2b632', threat: '#e5484d', ink: '#ece8df',
+};
+
+const SCENES = {
+  fight: {
+    room: 2, variant: 'a', name: 'Lecture hall', clock: '8:12', rooms: 1, health: 82,
+    slots: [['Red pen', 'held'], ['Chalk shotgun', '']],
+    player: [5, 7], allies: [[3, 6], [3, 9], [2, 8]], enemies: [[15, 2, 'grunt'], [18, 4, 'drone'], [15, 5, 'grunt'], [16, 8, 'grunt'], [18, 11, 'drone']],
+    shots: [[5, 7, 14, 5, 'faculty'], [3, 9, 15, 12, 'faculty'], [18, 4, 7, 7, 'threat']],
+    status: 'Clear the room to open the exit',
+    keys: [['Move', 'WASD', 'or', '↑ ← ↓ →'], ['Aim', 'Mouse'], ['Fire', 'Left click'], ['Switch', 'Q']],
+  },
+  tell: {
+    room: 3, variant: 'a', name: 'Library', clock: '6:05', rooms: 2, health: 64,
+    slots: [['Citation gun', 'jammed'], ['Red pen', '']],
+    player: [9, 9], allies: [[7, 8], [6, 10], [10, 11]], glitch: [0, 2], enemies: [[16, 8, 'grunt'], [20, 8, 'drone'], [20, 10, 'slideBot'], [12, 2, 'grunt']],
+    shots: [[20, 8, 11, 9, 'threat']],
+    warning: 'Weapon jammed', repair: true,
+    status: 'Two colleagues glitched at once', alert: true,
+    keys: [['Move', 'WASD'], ['Aim', 'Mouse'], ['Accuse', 'Shift'], ['Repair', 'Space']],
+  },
+  server: {
+    room: 5, variant: 'a', name: 'Server room', clock: '2:31', rooms: 4, health: 58,
+    slots: [['Chalk shotgun', 'held'], ['Red pen', '']],
+    player: [6, 9], allies: [[2, 8], [3, 11]], enemies: [[20, 3, 'drone'], [20, 16, 'drone']],
+    ring: true, server: 640,
+    status: 'The Server has called two drones', alert: true,
+    keys: [['Move', 'WASD'], ['Aim', 'Mouse'], ['Fire', 'Left click'], ['Accuse', 'Shift']],
+  },
+  outcome: {
+    room: 5, variant: 'a', name: 'Server room', clock: '3:20', rooms: 5, health: 41,
+    slots: [['Chalk shotgun', 'held'], ['Red pen', '']],
+    player: [9, 9], allies: [[7, 8], [8, 12]], enemies: [], serverDown: true, outcome: true,
+    status: 'Round over', keys: [['Play again', 'Enter']],
+  },
+};
+
+await Promise.all([document.fonts.load('16px VT323'), document.fonts.load('800 44px "Barlow Condensed"')]);
+const scene = SCENES[new URLSearchParams(location.search).get('scene')] ?? SCENES.fight;
+const { rooms } = await (await fetch('../rooms/rooms.json')).json();
+const map = rooms.find((r) => r.room === scene.room && r.variant === scene.variant).tiles;
+const W = map[0].length, H = map.length;
+
+document.getElementById('subtitle').textContent = `${scene.name} / room ${scene.room} of 5`;
+const legend = document.getElementById('legend');
+legend.innerHTML = scene.keys.map(([label, ...rest]) => `<span>${label}</span>` +
+  rest.map((k) => k === 'or' ? '<span>or</span>' : `<kbd>${k}</kbd>`).join('') + '<span class="gap"></span>').join('') +
+  `<span class="status${scene.alert ? ' alert' : ''}">${scene.status}</span>`;
+
+const canvas = document.getElementById('view');
+const ctx = canvas.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+canvas.width = 1198 * dpr; canvas.height = 640 * dpr;
+ctx.imageSmoothingEnabled = false;
+
+const VIEW = new URLSearchParams(location.search).get('view') === 'flat' ? 'flat' : 'iso';
+document.getElementById(VIEW === 'flat' ? 'v-flat' : 'v-iso').classList.add('on');
+const T = 32, BACK_H = 40; // flat view: square tile and face height of the back wall
+const iso = (x, y) => ({ x: (x - y) * TILE_W / 2, y: (x + y) * TILE_H / 2 });
+const ground = (x, y) => VIEW === 'iso' ? { x: iso(x, y).x, y: iso(x, y).y + TILE_H / 2 } : { x: (x + 0.5) * T, y: (y + 0.5) * T };
+const minX = VIEW === 'iso' ? iso(0, H - 1).x - TILE_W / 2 : 0, maxX = VIEW === 'iso' ? iso(W - 1, 0).x + TILE_W / 2 : W * T;
+const minY = VIEW === 'iso' ? -WALL_H - 60 : -BACK_H - 4, maxY = VIEW === 'iso' ? iso(W - 1, H - 1).y + TILE_H : H * T + 4;
+// The flat room stays between the HUD columns (about 240 px each side).
+const scale = Math.min((VIEW === 'iso' ? 1198 : 1198 - 2 * 244) / (maxX - minX), 640 / (maxY - minY)) * (VIEW === 'iso' ? 0.96 : 0.98);
+ctx.setTransform(scale * dpr, 0, 0, scale * dpr,
+  (1198 - (maxX - minX) * scale) / 2 * dpr - minX * scale * dpr,
+  (640 - (maxY - minY) * scale) / 2 * dpr - minY * scale * dpr + 14 * dpr);
+
+function diamond(x, y, fill, stroke) {
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2);
+  ctx.lineTo(x, y + TILE_H); ctx.lineTo(x - TILE_W / 2, y + TILE_H / 2); ctx.closePath();
+  ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+}
+function block(p, h, [top, left, right], edge, alpha = 1) {
+  ctx.globalAlpha = alpha;
+  const { x, y } = p;
+  ctx.fillStyle = left; ctx.beginPath(); ctx.moveTo(x - TILE_W / 2, y + TILE_H / 2 - h); ctx.lineTo(x, y + TILE_H - h);
+  ctx.lineTo(x, y + TILE_H); ctx.lineTo(x - TILE_W / 2, y + TILE_H / 2); ctx.fill();
+  ctx.fillStyle = right; ctx.beginPath(); ctx.moveTo(x + TILE_W / 2, y + TILE_H / 2 - h); ctx.lineTo(x, y + TILE_H - h);
+  ctx.lineTo(x, y + TILE_H); ctx.lineTo(x + TILE_W / 2, y + TILE_H / 2); ctx.fill();
+  diamond(x, y - h, top, edge);
+  ctx.globalAlpha = 1;
+}
+const px = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); };
+function shadow(cx, cy, rx = 12) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx / 2, 0, 0, Math.PI * 2); ctx.fill(); }
+
+function person(tx, ty, { coat, ring, glitch, outline }) {
+  const { x: cx, y: cy } = ground(tx, ty);
+  shadow(cx, cy);
+  if (ring) { ctx.strokeStyle = C.cream; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(cx, cy, 15, 7.5, 0, 0, Math.PI * 2); ctx.stroke(); }
+  const draw = (dx, tint) => {
+    px(cx - 7 + dx, cy - 24, 14, 18, tint ?? coat);
+    px(cx - 6 + dx, cy - 6, 5, 6, tint ?? '#3a3330'); px(cx + 1 + dx, cy - 6, 5, 6, tint ?? '#3a3330');
+    px(cx - 6 + dx, cy - 36, 12, 12, tint ?? C.skin);
+    px(cx - 6 + dx, cy - 38, 12, 4, tint ?? '#5a4636');
+  };
+  if (glitch) { ctx.globalAlpha = 0.7; draw(-4, C.machine); draw(4, C.ink); ctx.globalAlpha = 1; }
+  draw(0);
+  if (glitch) { px(cx - 10, cy - 30, 20, 2, C.machine); px(cx - 8, cy - 16, 18, 2, C.ink); }
+  if (outline) { ctx.strokeStyle = C.cream; ctx.lineWidth = 1; ctx.strokeRect(cx - 8, cy - 39, 16, 39); }
+}
+
+function enemy(tx, ty, kind) {
+  const { x: cx, y: cy } = ground(tx, ty);
+  if (kind === 'drone') {
+    shadow(cx, cy, 9);
+    px(cx - 10, cy - 30, 20, 12, C.teal); px(cx - 6, cy - 27, 12, 5, C.machine);
+    px(cx - 16, cy - 32, 8, 3, C.machine); px(cx + 8, cy - 32, 8, 3, C.machine);
+  } else if (kind === 'slideBot') {
+    shadow(cx, cy, 18);
+    px(cx - 15, cy - 34, 30, 30, C.teal); px(cx - 11, cy - 30, 22, 14, '#173a3d');
+    px(cx - 9, cy - 28, 18, 10, C.machine); px(cx - 15, cy - 4, 30, 4, '#1d4e52');
+  } else {
+    shadow(cx, cy, 10);
+    px(cx - 8, cy - 20, 16, 16, C.teal); px(cx - 5, cy - 16, 10, 4, C.machine);
+    px(cx - 1, cy - 26, 2, 6, C.machine); px(cx - 2, cy - 28, 4, 2, C.ink);
+  }
+}
+
+function shot(ax, ay, bx, by, kind) {
+  const a = ground(ax, ay), b = ground(bx, by);
+  const color = kind === 'threat' ? C.threat : C.signal;
+  const t = 0.62, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t - 18;
+  const ang = Math.atan2(b.y - a.y, b.x - a.x);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.beginPath();
+  ctx.moveTo(x - Math.cos(ang) * 14, y - Math.sin(ang) * 14); ctx.lineTo(x, y); ctx.stroke();
+  px(x - 2, y - 2, 4, 4, kind === 'threat' ? '#ff8a8d' : C.ink);
+}
+
+function server(tx, ty, down) {
+  const p = iso(tx + 0.5, ty + 0.5);
+  for (let h = 0; h < 4; h++) block({ x: p.x, y: p.y - h * 20 }, 20, down ? ['#3b4548', '#2b3336', '#232a2c'] : ['#3a5a60', '#24363b', '#1c2b2f'], down ? null : C.machine);
+  if (!down) for (let i = 0; i < 4; i++) px(p.x - 26, p.y + 2 - i * 20, 20, 2, i % 2 ? C.machine : C.signal);
+  else px(p.x - 20, p.y - 70, 40, 3, C.threat);
+}
+
+const people = new Map();
+people.set(scene.player.join(), { player: true });
+scene.allies.forEach((a, i) => people.set(a.join(), { ally: i }));
+const enemies = new Map(scene.enemies.map(([x, y, k]) => [`${x},${y}`, k]));
+const front = new Set();
+for (const key of people.keys()) { const [x, y] = key.split(',').map(Number); for (let dx = 0; dx <= 2; dx++) for (let dy = 0; dy <= 2; dy++) if (dx || dy) front.add(`${x + dx},${y + dy}`); }
+
+if (VIEW === 'iso') {
+for (let depth = 0; depth < W + H - 1; depth++) {
+  for (let x = Math.max(0, depth - H + 1); x <= Math.min(depth, W - 1); x++) {
+    const y = depth - x, ch = map[y][x], p = iso(x, y), key = `${x},${y}`;
+    if (ch === '#') {
+      const back = x === 0 || y === 0;
+      const outer = back || x === W - 1 || y === H - 1;
+      if (outer) block(p, back ? WALL_H + 14 : 8, C.wall, C.wallEdge, back ? 1 : 0.9);
+      else block(p, WALL_H + 6, ['#6b5a44', '#54463a', '#463a30'], '#8a7457', front.has(key) ? 0.4 : 1);
+      continue;
+    }
+    diamond(p.x, p.y, C.floor[(x + y) % 2], C.floorEdge);
+    if (ch === 'E' || ch === 'X') diamond(p.x, p.y, ch === 'X' ? 'rgba(242,182,50,0.35)' : 'rgba(143,163,163,0.25)');
+    if (ch === 'c') block(p, scene.room === 5 ? 46 : COVER_H, scene.room === 5 ? C.rack : C.cover, scene.room === 5 ? '#4fd1d955' : null, front.has(key) ? 0.45 : 1);
+    if (ch === 'T') { block(p, 10, ['#a07b3c', '#7c5f2e', '#644c25'], C.signal); }
+    if (ch === 'S' && map[y - 1]?.[x] !== 'S' && map[y][x - 1] !== 'S') server(x, y, scene.serverDown);
+    if (enemies.has(key)) enemy(x, y, enemies.get(key));
+    const who = people.get(key);
+    if (who) person(x, y, who.player
+      ? { coat: C.faculty, ring: true }
+      : { coat: [C.cream, '#c9a46a', '#d98a4e'][who.ally], glitch: scene.glitch?.includes(who.ally) });
+  }
+}
+
+// Room sign on the back wall (ROOM-NAMES).
+{ const p = iso(2, 0); ctx.save(); ctx.translate(p.x + 30, p.y - 6); ctx.transform(1, 0.5, 0, 1, 0, 0);
+  ctx.fillStyle = '#1b1d1f'; ctx.fillRect(0, -18, 104, 16); ctx.strokeStyle = C.signal; ctx.strokeRect(0, -18, 104, 16);
+  ctx.fillStyle = C.signal; ctx.font = '14px VT323'; ctx.fillText(scene.name, 6, -6); ctx.restore(); }
+} else {
+  drawFlat();
+}
+
+// Flat 2D view (FLAT-VIEW): straight from above, back wall face-on, short front faces on tall things.
+function flatBlock(tx, ty, w, h, rise, [top, face], edge, alpha = 1) {
+  const X = tx * T, Y = ty * T;
+  ctx.globalAlpha = alpha;
+  px(X, Y + h * T - rise, w * T, rise, face);
+  px(X, Y - rise, w * T, h * T, top);
+  if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1; ctx.strokeRect(X + 0.5, Y - rise + 0.5, w * T - 1, h * T - 1); }
+  ctx.globalAlpha = 1;
+}
+function drawFlat() {
+  const frontFlat = new Set();
+  for (const key of people.keys()) { const [x, y] = key.split(',').map(Number); for (let dx = -1; dx <= 1; dx++) for (let dy = 1; dy <= 2; dy++) frontFlat.add(`${x + dx},${y + dy}`); }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = map[y][x];
+    if (ch === '#') continue;
+    px(x * T, y * T, T, T, C.floor[(x + y) % 2]);
+    ctx.strokeStyle = C.floorEdge; ctx.lineWidth = 1; ctx.strokeRect(x * T + 0.5, y * T + 0.5, T - 1, T - 1);
+    if (ch === 'E' || ch === 'X') px(x * T, y * T, T, T, ch === 'X' ? 'rgba(242,182,50,0.35)' : 'rgba(143,163,163,0.25)');
+  }
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const ch = map[y][x], key = `${x},${y}`;
+      if (ch === '#') {
+        if (y === 0) { flatBlock(x, y, 1, 1, BACK_H, [C.wall[0], C.wall[1]]); px(x * T, y * T + T - BACK_H, T, 2, C.wallEdge); }
+        else if (x === 0 || x === W - 1 || y === H - 1) flatBlock(x, y, 1, 1, 6, [C.wall[0], C.wall[2]], null, 0.95);
+        else flatBlock(x, y, 1, 1, 26, ['#6b5a44', '#463a30'], '#8a7457', frontFlat.has(key) ? 0.4 : 1);
+      }
+      if (ch === 'c') flatBlock(x, y, 1, 1, scene.room === 5 ? 36 : 12, scene.room === 5 ? [C.rack[0], C.rack[2]] : [C.cover[0], C.cover[2]], scene.room === 5 ? '#4fd1d955' : null, frontFlat.has(key) ? 0.45 : 1);
+      if (ch === 'T') flatBlock(x, y, 1, 1, 8, ['#a07b3c', '#644c25'], C.signal);
+      if (ch === 'S' && map[y - 1]?.[x] !== 'S' && map[y][x - 1] !== 'S') {
+        const down = scene.serverDown;
+        flatBlock(x, y, 2, 2, 56, down ? ['#3b4548', '#232a2c'] : ['#3a5a60', '#1c2b2f'], down ? null : C.machine);
+        if (!down) for (let i = 0; i < 4; i++) px(x * T + 8, y * T + 2 * T - 50 + i * 12, 2 * T - 16, 2, i % 2 ? C.machine : C.signal);
+        else px(x * T + 8, y * T - 40, 2 * T - 16, 3, C.threat);
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      const key = `${x},${y}`;
+      if (enemies.has(key)) enemy(x, y, enemies.get(key));
+      const who = people.get(key);
+      if (who) person(x, y, who.player
+        ? { coat: C.faculty, ring: true }
+        : { coat: [C.cream, '#c9a46a', '#d98a4e'][who.ally], glitch: scene.glitch?.includes(who.ally) });
+    }
+  }
+  // Room sign on the back wall (ROOM-NAMES).
+  px(2 * T + 6, 2, 112, 18, '#1b1d1f'); ctx.strokeStyle = C.signal; ctx.strokeRect(2 * T + 6.5, 2.5, 111, 17);
+  ctx.fillStyle = C.signal; ctx.font = '15px VT323'; ctx.fillText(scene.name, 2 * T + 12, 15);
+}
+
+for (const s of scene.shots ?? []) shot(...s);
+if (scene.ring) {
+  const c = VIEW === 'iso' ? iso(12, 10) : { x: 12 * T, y: 10 * T + 4 };
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, r = 150;
+    const x = c.x + Math.cos(a) * (VIEW === 'iso' ? r : 104), y = c.y - 20 + Math.sin(a) * (VIEW === 'iso' ? r / 2 : 104);
+    px(x - 3, y - 3, 6, 6, C.threat); px(x - 1, y - 1, 2, 2, '#ff8a8d');
+  }
+}
+
+// HUD (requirement HUD) as HTML over the canvas.
+const field = document.getElementById('field');
+const hp = (v, max, cls = '') => `<div class="bar ${cls}"><i style="width:${(v / max) * 100}%"></i></div>`;
+field.insertAdjacentHTML('beforeend', `
+  <div class="hud hud-left">
+    <div class="box">Health ${scene.health} / 100${hp(scene.health, 100)}</div>
+    <div class="slots">${scene.slots.map(([n, st]) => `<div class="slot ${st}">${n}${st === 'jammed' ? '<br>jammed' : ''}</div>`).join('')}</div>
+  </div>
+  <div class="hud hud-right">
+    <div class="box">Tenure committee decides in<div class="clock">${scene.clock}</div></div>
+    <div class="box">Rooms cleared ${scene.rooms} / 5</div>
+  </div>
+  <div class="hud hud-allies">${scene.allies.map((_, i) => `<div class="box ally">Ally ${i + 1}${hp([60, 44, 52][i], 60)}</div>`).join('')}</div>
+  ${scene.warning ? `<div class="hud warning">${scene.warning}</div>` : ''}
+  ${scene.repair ? `<div class="hud repair box">Repair: press Space in the green zone, 1 of 3 hits<div class="track"><span class="zone"></span><span class="marker"></span></div></div>` : ''}
+  ${scene.server ? `<div class="hud server-hp box">Server ${scene.server} / 1500${hp(scene.server, 1500, 'machine')}</div>` : ''}
+  ${scene.outcome ? `<div class="outcome"><div class="card"><h2>You win</h2><p>Tenure is safe for another semester</p>
+    <dl><dt>Reason</dt><dd>Server destroyed</dd><dt>Round time</dt><dd>6:40</dd><dt>Rooms cleared</dt><dd>5 of 5</dd><dt>Impostor</dt><dd>Ally 2, exposed in the library</dd></dl>
+    <p class="version">Version 0.1.0+d4e4fd4</p></div></div>` : ''}
+`);
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

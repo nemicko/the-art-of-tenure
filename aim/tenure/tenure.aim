@@ -3,14 +3,16 @@ aim: tenure
 kind: intent
 nature: software
 status: draft
-owner: "Group 1 — Architect"
+owner: "Architect"
 ---
 
 # The Art of Tenure
 
 ## Summary
 
-A satirical top-down browser shooter in the style of Soul Knight. The player is a faculty member who fights through the rooms of a university to destroy the AI server that is replacing the faculty. One of the colleagues who fight alongside the player is secretly an AI impostor.
+A satirical top-down browser shooter in the style of Soul Knight, drawn either in the isometric 2.5D view of [ISO-VIEW](aim:tenure.gameplay#Requirements[ISO-VIEW]), the default, or in the flat 2D view of [FLAT-VIEW](aim:tenure.gameplay#Requirements[FLAT-VIEW]), on one switch. Every screen wears Style ServerRoom below, written by Game Design and kept here so that it applies to the whole game. The player is a faculty member who fights through the rooms of a university to destroy the AI server that is replacing the faculty. One of the colleagues who fight alongside the player is secretly an AI impostor.
+
+The first playable version is for one player; Allies and enemies are computer-controlled (`tenure.gameplay` FIRST-PLAYABLE). Online play, where real players can control enemies or Allies, is a later version described in [tenure.online](aim:tenure.online). The document `Anforderungen` is the idea pool for that later version and states no requirements.
 
 Shared terms used by all child intents:
 
@@ -20,11 +22,59 @@ Shared terms used by all child intents:
 - **Ally** — a colleague who fights alongside the player. Exactly one Ally per round is the Impostor.
 - **Impostor** — the Ally who secretly works for the Server.
 - **Hit** — a shot that reaches an enemy, the Server or an Ally and reduces its health.
+- **Actor** — the player, an Ally (the Impostor included) or an enemy. The Server is not an Actor: the rules drive it.
+- **Controller** — what gives an Actor its inputs in each simulation step (moving, aiming, firing and, for the Impostor, starting a sabotage): a human at a browser or the computer.
+- **Seed** — the value from which a round's random choices are drawn: room variants, enemy mix and spawns, and the Impostor.
+- **Alias** — the name under which a player submits results.
+- **Result** — the record of one finished round, kept for the leaderboard (`tenure.results`).
+- **Version identifier** — the name of one build of the game (`tenure.release` RELEASE-ID).
+- **Test mode** — a way to run a round with fixed choices for verification, defined by TEST-MODE.
 
 ## Requirements
 
 - **BROWSER-GAME** — A player can play a complete round in a browser, without installing anything, from start to win or loss. — from: proposed by Claude, 2026-12-01
 - **SHOOTER** — The player moves, aims and fires in real time and sees every shot and every Hit. — from: proposed by Claude, 2026-12-01
 - **DESTROY-SERVER** — A round is won only when the player destroys the Server. — from: proposed by Claude, 2026-12-01
-- **FRESH-ROUNDS** — Two rounds differ in room layout, enemy mix and which Ally is the Impostor. — from: proposed by Claude, 2026-12-01
+- **FRESH-ROUNDS** — Every normal round draws its room variants, enemy mix and spawns, and which Ally is the Impostor anew from a fresh Seed, so that rounds differ in them. — from: proposed by Claude, 2026-12-01; reworded by the Architect, 2026-12-02, because two random draws can coincide
 - **IMPOSTOR-KEPT** — The Impostor stays part of every round: it is hidden at the start, it sabotages, and the player can expose it. — from: proposed by Claude, 2026-12-01
+- **ROUND-IN-BROWSER** — A single-player round runs completely in the browser of the player. The game server is needed only to register an Alias, to report the Version identifier and to accept a Result; a round in progress keeps running when the game server is briefly unreachable. — from: Architect decision, 2026-12-02
+- **SHARED-RULES** — The rules of a round are one deterministic simulation that the browser and the game server can both run without a screen. It advances in fixed steps of simulation time, never by the wall clock or the frame rate, and draws every random choice from the Seed. The same Seed, Version identifier and inputs of every Controller per step give the same round. Every value stated in the Records of `tenure.gameplay` is read from one shared definition, never copied. Positions and aim live in the coordinates of the room's tile grid; a view maps them to the screen for drawing and maps the pointer back for aiming. A view only draws the state of the simulation and never changes it, so that both views of `tenure.gameplay` VIEW-SWITCH show the same round. — from: Architect decision, 2026-12-02; made a must after review, because online play (`tenure.online` SERVER-AUTHORITY) and TEST-MODE depend on it
+- **ACTOR-CONTROL** — Every Actor acts only through the inputs of its Controller, and the rules treat both kinds of Controller alike. In the first playable version the player has a human Controller and every Ally and enemy has a computer Controller. — from: Architect decision, 2026-12-02
+- **RANDOM-FROM-SEED** — Every random choice of a round is drawn from its Seed, so that FRESH-ROUNDS comes from a fresh Seed and TEST-MODE can repeat a round. A normal round gets a fresh random Seed. — from: Architect decision, 2026-12-02
+- **RESULT-OWNER** — The game server owns Aliases and Results. It stores the Result of a single-player round only after the checks of [SubmitResult](aim:tenure.results#Operation:SubmitResult); it does not replay the round. Results of online rounds are decided by the game server itself (`tenure.online`). — from: Architect decision, 2026-12-02
+- **ALIAS-KEY** — When an Alias is registered, the browser receives a secret key for it once and keeps it. A Result is accepted under an Alias only with its key. A taken Alias, compared without regard to letter case, cannot be registered again; a player who lost the key registers a new Alias ([RegisterAlias](aim:tenure.results#Operation:RegisterAlias)). — from: Architect decision, 2026-12-02
+- **STORE-LOCAL** — In the first playable version Aliases and Results are kept in the SQLite database of the game server, under its data directory, so that they survive a new delivery (`tenure.release` RESULTS-KEPT). At start the version brings the tables up to its schema by numbered migrations that keep every stored Alias and Result and only add, so that the previously delivered version still works on the migrated database (`tenure.release` ROLLBACK). Aliases stored by the scaffold before ALIAS-KEY need not be kept. Automated tests use a database of their own, never the shared one. The move to PostgreSQL belongs to the online version (`tenure.online` ONLINE-STORE). — from: Architect decision, 2026-12-02; PostgreSQL deferred after review, by decision of the team
+- **LEVEL-FROM-SEED** — Levels are not stored. A level is rebuilt from its Seed and the version of the level generator whenever it is needed. A change that alters the level of an existing Seed raises the version of the level generator. — from: Architect decision, 2026-12-02
+- **TEST-MODE** — Test mode is switched on only by the environment variable `TENURE_TEST_MODE=1` of the game server when it starts, so the same image runs with and without it (`tenure.release` SAME-BUILD). It is off unless so started and is never switched on at the shared browser URL. With it a tester can start a round with a chosen Seed, choose which Ally is the Impostor, and start any action of `tenure.gameplay` Record Sabotage that the version plays (firstPlayable true) on demand, regardless of the pace rules. A log lists for every sabotage its id, the room and the round time of its tell, effect, end or cancellation. Results of test-mode rounds are not stored in the shared leaderboard. Normal rounds keep FRESH-ROUNDS. — from: Architect decision, 2026-12-02, for the gate test-mode of `tenure.verification`
+
+## Style: ServerRoom
+
+### Summary
+
+A dark, quiet pixel-art university taken over by machines, seen from above: cold teal-grey rooms, warm people, amber for signs and hazards, red kept for threats.
+
+### Palette
+
+- page: near-black charcoal around the play field
+- floor: dark slate teal with a slightly lighter tile grid
+- wall: grey teal with pale cyan edges
+- faculty: warm orange and cream, for the player and the Allies
+- machine: cyan and teal, for enemies and the Server
+- signal: amber yellow, for the mark, the subtitle, hazard stripes and door lights
+- threat: red, only as THREAT-RED allows
+- ink: off-white, for the title and the key caps
+
+### Type
+
+- title: heavy condensed sans serif with tight spacing, in ink
+- label: pixel monospace, for the subtitle, wall signs, the legend and buttons
+
+### Shape
+
+- panel: square corners and a thin outline, no glow
+- keycap: a key name inside a thin outlined box
+- marker: a pale ring under the player
+
+### Mark
+
+- reticle: a crosshair in signal amber inside a dark square tile with a thin outline

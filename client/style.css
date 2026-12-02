@@ -163,3 +163,12 @@ canvas {
 }
 .hint { left: 1rem; bottom: 0.75rem; }
 .info { right: 1rem; bottom: 0.75rem; }
+
+.app-version {
+  position: fixed;
+  right: 8px;
+  bottom: 4px;
+  font-size: 12px;
+  opacity: 0.6;
+  pointer-events: none;
+}
