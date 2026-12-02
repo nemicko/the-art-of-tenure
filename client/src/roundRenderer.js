@@ -367,16 +367,18 @@ export class RoundRenderer {
     ctx.beginPath();
     ctx.ellipse(x, y + T * 0.2, T * (kind === 'slide-bot' ? 0.6 : 0.46), T * 0.26, 0, 0, Math.PI * 2);
     ctx.stroke();
-    const textured = assets.draw(ctx, kind, 'flat', x, y, this.zoom, performance.now() / 1000);
-    if (textured) return this.flatMuzzle(a, x, y, 2);
-    const sprite = SPRITES[kind];
-    const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
-    const px = Math.max(2, Math.round((T * size) / 8));
     const flash = !isPlayer && (fx.flash?.[a.id] ?? 0) > 0;
     const hurt = isPlayer && (fx.hurt ?? 0) > 0.25;
     // A glitching Ally (a tell or a false tell, they look the same): torn rows in machine cyan.
     const glitching = fx.glitch?.[a.id] > 0;
     const phase = Math.floor(performance.now() / 70);
+    // Each Ally may have its own texture (ALLY-LOOK): ally-1 for a1, and so on, else the shared "ally".
+    const own = kind === 'ally' ? `ally-${String(a.id).replace(/\D/g, '')}` : kind;
+    const key = assets.has(own, 'flat') ? own : kind;
+    if (this.texturedActor(key, x, y, { white: flash || hurt, glitching, phase })) return this.flatMuzzle(a, x, y, 2);
+    const sprite = SPRITES[kind];
+    const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
+    const px = Math.max(2, Math.round((T * size) / 8));
     sprite.rows.forEach((row, ry) => {
       const shift = glitching && (ry + phase) % 3 === 0 ? ((phase % 2) * 2 - 1) * px : 0;
       [...row].forEach((ch, rx) => {
@@ -386,6 +388,39 @@ export class RoundRenderer {
       });
     });
     this.flatMuzzle(a, x, y, px);
+  }
+
+  /**
+   * Draws a figure from its texture, if the texture team delivered one, and
+   * keeps the hit flash (white) and the glitch tell (torn rows in machine cyan)
+   * visible on it. Returns false when there is no texture.
+   */
+  texturedActor(key, x, y, { white, glitching, phase }) {
+    const f = assets.frame(key, 'flat', performance.now() / 1000);
+    if (!f) return false;
+    const { ctx } = this;
+    const src = f.canvas;
+    const w = src.width;
+    const h = src.height;
+    const s = this.zoom;
+    const sctx = src.getContext('2d');
+    sctx.globalCompositeOperation = 'source-atop';
+    if (white) {
+      sctx.fillStyle = '#ffffff';
+      sctx.fillRect(0, 0, w, h);
+    } else if (glitching) {
+      sctx.fillStyle = '#9fe8f2';
+      for (let ry = phase % 3; ry < h; ry += 3) sctx.fillRect(0, ry, w, 1);
+    }
+    const left = x - f.anchor[0] * w * s;
+    const top = y - f.anchor[1] * h * s;
+    ctx.imageSmoothingEnabled = false;
+    const band = 2;
+    for (let ry = 0; ry < h; ry += band) {
+      const shift = glitching && !white && (ry / band + phase) % 3 === 0 ? ((phase % 2) * 2 - 1) * 2 : 0;
+      ctx.drawImage(src, 0, ry, w, band, Math.round(left + shift * s), Math.round(top + ry * s), Math.ceil(w * s), Math.ceil(band * s));
+    }
+    return true;
   }
 
   /** The muzzle shows where the avatar aims. */

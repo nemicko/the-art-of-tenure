@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UI · The Art of Tenure asset preview</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* Page-local additions only; the shell comes from kit.css. */
+  .ui-notready { font: 20px VT323, ui-monospace, monospace; color: #ece8df; background: #1b1d1f; padding: 24px; margin: 0; min-height: 100vh; }
+  .ui-states { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; }
+  .ui-fig { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .ui-fig figcaption { font: 16px VT323, ui-monospace, monospace; color: var(--ui-muted, #8fa3a3); letter-spacing: .02em; }
+  .ui-pair { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+  .ui-fig canvas { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .ui-stage { background: var(--ui-page, #1b1d1f); border: 1px solid var(--ui-line, #3d4a4c); padding: 12px; }
+  .ui-wip { font: 18px VT323, ui-monospace, monospace; color: var(--ui-muted, #8fa3a3); border: 1px dashed var(--ui-line, #3d4a4c); padding: 12px; }
+  .ui-err { font: 16px VT323, ui-monospace, monospace; color: var(--ui-threat, #e5484d); white-space: pre-wrap; }
+  .ui-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .ui-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .ui-head canvas { image-rendering: pixelated; }
+  .ui-right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .ui-title { font: 900 40px/0.95 var(--tk-display, Impact, "Arial Narrow Bold", sans-serif); letter-spacing: -0.01em; color: var(--ui-ink, #ece8df); margin: 0; }
+  .ui-title.big { font-size: 64px; }
+  .ui-sub { font: 22px/1 var(--tk-label, VT323, ui-monospace, monospace); color: var(--ui-signal, #f2b632); margin: 4px 0 0; }
+  .ui-label { font: 18px/1.2 var(--tk-label, VT323, ui-monospace, monospace); color: var(--ui-muted, #8fa3a3); text-transform: uppercase; letter-spacing: .04em; margin: 14px 0 0; }
+  .ui-nums { font: 32px/1 var(--tk-label, VT323, ui-monospace, monospace); color: var(--ui-ink, #ece8df); margin: 10px 0 0; display: flex; gap: 22px; }
+  .ui-nums .t { color: var(--ui-signal, #f2b632); }
+  .ui-cap { font: 15px/1 var(--tk-label, VT323, ui-monospace, monospace); color: var(--ui-muted, #8fa3a3); margin: 12px 0 6px; }
+  .ui-stage .ui-cap:first-child { margin-top: 0; }
+  .ui-panel { background: var(--ui-panel, #222628); border: 1px solid var(--ui-line, #3d4a4c); padding: 12px 14px; max-width: 380px; color: var(--ui-ink, #ece8df); font: 18px/1.2 var(--tk-label, VT323, ui-monospace, monospace); }
+  .ui-panel .k { color: var(--ui-signal, #f2b632); text-transform: uppercase; font-size: 15px; letter-spacing: .06em; }
+  .ui-panel .h { font: 900 28px/1 var(--tk-display, Impact, sans-serif); margin: 2px 0 10px; }
+  .ui-panel dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
+  .ui-panel dt { color: var(--ui-muted, #8fa3a3); } .ui-panel dd { margin: 0; text-align: right; white-space: nowrap; } .ui-panel dd.w { color: var(--ui-faculty, #e8913a); }
+  .ui-foot { display: flex; justify-content: flex-end; margin-top: 12px; }
+  .ui-version { font: 15px/1 var(--tk-label, VT323, ui-monospace, monospace); color: var(--ui-muted, #8fa3a3); }
+  .ui-code { font: 13px/1.5 ui-monospace, Consolas, monospace; color: var(--ui-muted, #8fa3a3); white-space: pre-wrap; margin: 0; }
+  .ui-floor { background: var(--tk-stage, #2b3b3d); padding: 8px; }
+  .ui-tools { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="data/weapons.js"></script>
+<script src="data/ui.js"></script>
+<script>
+(function () {
+  'use strict';
+  var NOT_READY = 'Kit not ready yet — reload in a minute';
+
+  function notReady(extra) {
+    document.body.innerHTML = '';
+    var p = document.createElement('p');
+    p.className = 'ui-notready';
+    p.textContent = NOT_READY + (extra ? '\n' + extra : '');
+    document.body.appendChild(p);
+  }
+
+  var K = window.TenureKit;
+  if (!K || typeof K.page !== 'function' || typeof K.section !== 'function' || typeof K.card !== 'function') { notReady(); return; }
+
+  var main;
+  try {
+    main = K.page({ title: 'UI', subtitle: 'HUD, warnings, repair, controls and type in Style ServerRoom', current: 'ui' });
+  } catch (e) { notReady(String(e && e.message || e)); return; }
+
+  var root = document.createElement('div');
+  main.appendChild(root);
+  var UI = window.TenureAssets && TenureAssets.ui;
+
+  // Cards per section: comp = canvas component in data/ui.js (states at game scale + enlarged),
+  // html = a builder in this page for live HTML/CSS controls.
+  var SECTIONS = [
+    { title: '1 · HUD', intro: 'What the player sees while playing (Requirement HUD): health, both weapon places with any jam, the tenure committee countdown, rooms cleared, the Server in the final room and the Allies. Each part at game scale (×1) and enlarged.',
+      cards: [{ comp: 'hud-health', zoom: 3 }, { comp: 'hud-weapons', zoom: 4 }, { comp: 'hud-clock', zoom: 4 }, { comp: 'hud-rooms', zoom: 4 },
+        { comp: 'hud-server', zoom: 3 }, { comp: 'hud-allies', zoom: 3 }, { comp: 'hud-overlay', zoom: 2 }] },
+    { title: '2 · Warnings, accusation and outcome', intro: 'Sabotage tells (IMPOSTOR-SABOTAGE) for the first-playable sabotages, the accuse hint (ACCUSE-UNLOCK), the accusation results (IMPOSTOR-EXPOSE), the chest pickup prompt and the outcome reveal. Amber hazard stripes; red only on sabotage warnings and alarms, as THREAT-RED allows.',
+      cards: [{ comp: 'warn-sabotage', zoom: 3 }, { comp: 'accuse-hint', zoom: 3 }, { comp: 'accuse-result', zoom: 3 }, { comp: 'event-feed', zoom: 3 }, { comp: 'pickup-prompt', zoom: 3 }, { comp: 'outcome-reveal', zoom: 3 }] },
+    { title: '3 · Repair', intro: 'The three ways of Record RepairWay to repair a jammed weapon (JAM-REPAIR, REPAIR-TRADEOFF). The player sees the progress and can switch ways without losing it. Animations run in real time.',
+      cards: [{ comp: 'repair-minigame', zoom: 3 }, { comp: 'repair-wait', zoom: 3 }, { comp: 'repair-mash', zoom: 3 }, { comp: 'repair-switch', zoom: 3 }] },
+    { title: '4 · Controls, mark and cursor', intro: 'The page controls of View GameScreen: controls legend (CONTROLS-LEGEND), sound button (SOUND-TOGGLE), buttons, panels, the mark, the game cursor and the version footer (VERSION-PLACE). No view switch: the team decided the game is 2D only (FEEDBACK); VIEW-SWITCH in the intent awaits Game Design. HTML/CSS where they live on the page, canvas where they are drawn in the game.',
+      cards: [{ html: 'header' }, { html: 'controls' }, { comp: 'legend', zoom: 2 }, { comp: 'keycaps', zoom: 4 }, { comp: 'buttons', zoom: 4 }, { comp: 'panel', zoom: 3 },
+        { comp: 'mark', zoom: 6 }, { comp: 'cursor', zoom: 8 }, { comp: 'version', zoom: 4 }, { html: 'api' }] },
+    { title: '5 · Typography', intro: 'Title, pixel label and numbers of Style ServerRoom, and the two bitmap fonts the canvas parts use (3×5 from PR #8, extended, and a 5×7 for HUD text).',
+      cards: [{ html: 'type' }, { comp: 'font-sheet', zoom: 3 }] }
+  ];
+
+  var anims = [];
+  var HTML = {}; // html card builders
+
+  // View GameScreen header row: mark, title, subtitle; view switch and sound at the right end.
+  HTML.header = function (s) {
+    var c = K.card(s, { title: 'Title row (HTML)', record: 'View:GameScreen (Layout) · tenure#Style:ServerRoom (Mark, Type) · #SOUND-TOGGLE',
+      note: 'The mark left of the title, the subtitle (current room, amber pixel label) under it, the sound button at the right end of the same row (it works here). No view switch: the game is 2D only (team decision).' });
+    var row = el('div', 'ui-stage ui-head');
+    row.appendChild(UI.mark({ size: 62 }));
+    var tt = el('div'); tt.appendChild(el('h2', 'ui-title', 'The Art of Tenure')); tt.appendChild(el('p', 'ui-sub', 'Room 2 of 5 · Lecture hall'));
+    row.appendChild(tt);
+    var right = el('div', 'ui-right');
+    var state = el('span', 'ui-cap');
+    right.appendChild(UI.soundToggle({ on: true, onChange: function (on) { state.textContent = 'sound: ' + (on ? 'on' : 'off'); } }));
+    row.appendChild(right);
+    c.el.classList.add('tk-wide');
+    c.body.appendChild(row);
+    state.textContent = 'click the sound button';
+    c.body.appendChild(state);
+  };
+
+  // Live HTML controls: legend, buttons, panel, version footer.
+  HTML.controls = function (s) {
+    var c = K.card(s, { title: 'Page controls (HTML/CSS)', record: '#CONTROLS-LEGEND · #VERSION-PLACE · tenure#Style:ServerRoom (Shape: panel, keycap)',
+      note: 'What the client builds in HTML: the legend under the play field (keys appear once they apply; greyed keys do not work now, amber is the key to press), buttons (primary, secondary, disabled; hover, pressed and a 1 px amber focus ring), a panel and the version footer. Classes .tui-* come from data/ui.js and use the kit\'s CSS variables.' });
+    var st = el('div', 'ui-stage');
+    st.appendChild(el('p', 'ui-cap', 'legend · start of round 1'));
+    st.appendChild(UI.controlsLegend({ keys: ['move', 'aim', 'fire'], status: 'Clear the room to open the exit' }));
+    st.appendChild(el('p', 'ui-cap', 'legend · weapon jammed'));
+    st.appendChild(UI.controlsLegend({ keys: ['move', 'aim', 'fire', 'accuse', 'pickup', 'switch', 'repair'], disabled: ['pickup', 'switch'], active: ['repair'], status: 'Weapon jammed', alert: true }));
+    st.appendChild(el('p', 'ui-cap', 'buttons'));
+    var b = el('div', 'ui-row');
+    var b1 = el('button', 'tui-btn primary', 'Start round'); var b2 = el('button', 'tui-btn', 'Leaderboard'); var b3 = el('button', 'tui-btn', 'Submit result'); b3.disabled = true;
+    [b1, b2, b3].forEach(function (x) { x.type = 'button'; b.appendChild(x); });
+    st.appendChild(b);
+    st.appendChild(el('p', 'ui-cap', 'panel'));
+    var pn = el('div', 'ui-panel');
+    pn.innerHTML = '<div class="k">Round won</div><div class="h">Tenure granted</div><dl><dt>Round time</dt><dd>7:29 of 10:00</dd><dt>Rooms cleared</dt><dd>5 / 5</dd><dt>The Impostor</dt><dd class="w">Ally 1, exposed</dd></dl>';
+    st.appendChild(pn);
+    c.el.classList.add('tk-wide');
+    var ft = el('div', 'ui-foot'); ft.appendChild(el('span', 'ui-version', 'v0.1.0 · e27dffe'));
+    st.appendChild(ft);
+    c.body.appendChild(st);
+  };
+
+  HTML.type = function (s) {
+    var c = K.card(s, { title: 'Title, label, numbers (HTML)', record: 'tenure#Style:ServerRoom (Type: title, label)',
+      note: 'Title: heavy condensed sans serif, tight, in ink (Impact stack). Labels: pixel monospace (VT323, falls back to the system monospace), upper case for HUD and keys. Numbers in ink, time in amber. No web fonts (file://).' });
+    var st = el('div', 'ui-stage');
+    st.appendChild(el('h2', 'ui-title big', 'The Art of Tenure'));
+    st.appendChild(el('p', 'ui-sub', 'Room 3 of 5 · Library'));
+    st.appendChild(el('p', 'ui-label', 'Pixel label · committee decides in · rooms cleared'));
+    var n = el('p', 'ui-nums'); n.innerHTML = '<span class="t">07:42</span> <span>100</span> <span>2 / 5</span> <span>1500</span>';
+    st.appendChild(n);
+    c.body.appendChild(st);
+  };
+
+  HTML.api = function (s) {
+    var c = K.card(s, { title: 'For screens and the client', record: '', note: '' });
+    c.el.classList.add('tk-wide');
+    var pre = el('pre', 'ui-code');
+    pre.textContent = [
+      'TenureAssets.ui.render(id, { state, t, scale, canvas })  // any card above',
+      'TenureAssets.ui.paint.health(ctx, P, { hp, max, trail, flash }, t)  // + weapons, clock, rooms, server, allies, repair, legend, mark, cursor, button, keycap, tell, lasting',
+      'TenureAssets.ui.hud(sc) · warning({ text, sub, kind, sabotage }) · repair(r) · eventFeed({ lines: [{ text, kind }] }) · controlsLegend({ keys, status, alert, disabled, active })',
+      'Allies: sc.allies = [{ ally: 0 | \'ally0\' | \'Ally 1\', hp, glitch }]',
+      'TenureAssets.ui.mark({ size }) · soundToggle({ on, onChange })   // no view switch: the game is 2D only',
+      'TenureAssets.ui.font.text(ctx, str, x, y, colour, { font: "s"|"m", scale, align, outline })'
+    ].join('\n');
+    c.body.appendChild(pre);
+  };
+
+  function wip(body, what) {
+    var w = document.createElement('div'); w.className = 'ui-wip'; w.textContent = (what || 'in progress') + ' — reload in a minute';
+    body.appendChild(w);
+  }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+
+  function compCard(section, spec) {
+    var c = UI && UI.components[spec.comp];
+    if (!c) { var cw = K.card(section, { title: spec.comp, record: '', note: '' }); wip(cw.body); return; }
+    var card = K.card(section, { title: c.name, record: c.record, note: c.note });
+    if (c.w * (spec.zoom || 3) > 390) card.el.classList.add('tk-wide');   // enlarged view needs the full row
+    var wrap = el('div', 'ui-states');
+    var sheet = [];
+    Object.keys(c.states).forEach(function (st) {
+      var info = c.states[st];
+      var fig = el('figure', 'ui-fig');
+      fig.appendChild(el('figcaption', null, info.label + (info.anim ? ' · animated' : '')));
+      var pair = el('div', 'ui-pair');
+      var small = UI.render(spec.comp, { state: st, t: 0, scale: 1 });
+      var big = UI.render(spec.comp, { state: st, t: 0, scale: spec.zoom || 3 });
+      small.title = 'game scale ×1'; big.title = 'enlarged ×' + (spec.zoom || 3);
+      if (c.onFloor) { pair.classList.add('ui-floor'); }
+      pair.appendChild(small); pair.appendChild(big);
+      fig.appendChild(pair); wrap.appendChild(fig);
+      sheet.push(st);
+      if (info.anim) anims.push({ id: spec.comp, state: st, canvases: [[small, 1], [big, spec.zoom || 3]] });
+    });
+    card.body.appendChild(wrap);
+    if (typeof K.button === 'function' && typeof K.downloadPNG === 'function') {
+      var tools = el('div', 'ui-tools');
+      tools.appendChild(K.button('PNG ×1 (all states)', function () {
+        var out = document.createElement('canvas'), gap = 4;
+        out.width = c.w; out.height = sheet.length * (c.h + gap) - gap;
+        var ctx = out.getContext('2d'); ctx.imageSmoothingEnabled = false;
+        sheet.forEach(function (st, i) { ctx.drawImage(UI.render(spec.comp, { state: st, t: 0.3, scale: 1 }), 0, i * (c.h + gap)); });
+        K.downloadPNG(out, 'ui-' + spec.comp + '.png');
+      }));
+      card.body.appendChild(tools);
+    }
+  }
+
+  function setVars() {
+    var P = (UI && UI.palette) ? UI.palette() : {};
+    ['page', 'panel', 'line', 'ink', 'muted', 'signal', 'threat', 'machine', 'teal', 'faculty', 'cream', 'deep', 'outline', 'ok'].forEach(function (k) {
+      if (P[k]) document.documentElement.style.setProperty('--ui-' + k, P[k]);
+    });
+  }
+
+  function build() {
+    anims = [];
+    root.innerHTML = '';
+    UI = window.TenureAssets && TenureAssets.ui;
+    if (!UI) { var s0 = K.section(root, 'UI data', 'data/ui.js is not loaded yet.'); wip(K.card(s0, { title: 'UI', record: '', note: '' }).body); return; }
+    setVars();
+    SECTIONS.forEach(function (sec) {
+      var s = K.section(root, sec.title, sec.intro);
+      sec.cards.forEach(function (spec) {
+        try {
+          if (spec.comp) compCard(s, spec);
+          else if (HTML[spec.html]) HTML[spec.html](s);
+          else wip(K.card(s, { title: spec.html, record: '', note: '' }).body);
+        } catch (e) {
+          var cc = K.card(s, { title: spec.comp || spec.html, record: '', note: '' });
+          cc.body.appendChild(el('p', 'ui-err', 'Error: ' + (e && e.message || e)));
+          console.error(e);
+        }
+      });
+    });
+  }
+
+  var t0 = performance.now();
+  function frame(now) {
+    var t = (now - t0) / 1000;
+    for (var i = 0; i < anims.length; i++) {
+      var a = anims[i];
+      for (var j = 0; j < a.canvases.length; j++) {
+        try { UI.render(a.id, { state: a.state, t: t, scale: a.canvases[j][1], canvas: a.canvases[j][0] }); } catch (e) { /* keep the page alive */ }
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  try { build(); } catch (e) {
+    var p = document.createElement('p'); p.className = 'ui-err'; p.textContent = 'Page error: ' + (e && e.stack || e); root.appendChild(p);
+  }
+  if (typeof K.onPaletteChange === 'function') K.onPaletteChange(function () { try { build(); } catch (e) { console.error(e); } });
+})();
+</script>
+</body>
+</html>

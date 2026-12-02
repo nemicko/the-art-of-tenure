@@ -1,0 +1,20 @@
+{
+  "about": "Start state of the lecture hall demo (tenure.hoersaal_demo.game_design#Output:SceneHandoff). Rules and values: aim/tenure/gameplay/tenure.gameplay.aim. Tiles are [x, y] with x the column and y the row of the map as written in design/rooms/rooms.json, [0, 0] top left; a figure stands on the centre of its tile, [x + 0.5, y + 0.5].",
+  "seed": "hoersaal-demo",
+  "room": 2,
+  "variant": "a",
+  "mirrored": false,
+  "entranceClosed": true,
+  "player": { "tile": [1, 7], "health": 100, "weapons": ["red-pen"], "held": "red-pen" },
+  "allies": [],
+  "impostor": null,
+  "sabotages": [],
+  "chest": { "tile": [18, 2], "weapon": "chalk-shotgun" },
+  "enemies": [
+    { "id": "drone-1", "type": "drone", "tile": [18, 4] },
+    { "id": "drone-2", "type": "drone", "tile": [18, 11] },
+    { "id": "grunt-1", "type": "grunt", "tile": [15, 5] },
+    { "id": "grunt-2", "type": "grunt", "tile": [16, 8] },
+    { "id": "grunt-3", "type": "grunt", "tile": [15, 12] }
+  ]
+}

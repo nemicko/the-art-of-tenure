@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Art of Tenure — Scale study</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  .ss-frame { position: relative; width: 1280px; height: 720px; background: var(--tk-page); border: 1px solid var(--tk-line); overflow: hidden; }
+  .ss-top { height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--tk-line); }
+  .ss-top .tk-title { font-size: 22px; }
+  .ss-field { position: relative; width: 1280px; height: 632px; background: var(--tk-page); }
+  .ss-field canvas { position: absolute; left: 0; top: 0; }
+  .ss-legend { height: 39px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-top: 1px solid var(--tk-line); color: var(--tk-muted); font-size: 13px; }
+  .ss-legend .tk-key { cursor: default; padding: 3px 6px 4px; font-size: 12px; }
+  .ss-hud { position: absolute; }
+  .ss-scroll { overflow-x: auto; padding-bottom: 6px; }
+  .ss-table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  .ss-table th, .ss-table td { border: 1px solid var(--tk-line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .ss-table th { color: var(--tk-signal); font-weight: 400; text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; }
+  .ss-table td:first-child { color: var(--tk-ink); white-space: nowrap; }
+  .ss-table td { color: var(--tk-muted); }
+  .ss-pick { color: var(--tk-machine) !important; }
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="data/characters.js" onerror="void 0"></script>
+<script src="data/enemies.js" onerror="void 0"></script>
+<script src="data/weapons.js" onerror="void 0"></script>
+<script src="data/environment.js" onerror="void 0"></script>
+<script src="data/ui.js" onerror="void 0"></script>
+<script>
+(function () {
+  'use strict';
+  var K = TenureKit, A = window.TenureAssets || {};
+  var FIELD_W = 1280, FIELD_H = 632;
+
+  // Room 2a "Lecture hall" from design/rooms/rooms.json (copied: fetch does not work on file://).
+  var ROOM = ['######################', '#....................#', '#.....c..c..c..g..T..#', '#.....c..c..c........#',
+    '#.....c..c..c.....g..#', '#.....c..c..c..g.....#', '#A...................#', 'E....................X',
+    'E..A............g..g.X', '#A...................#', '#.....c..c..c........#', '#.....c..c..c.....g..#',
+    '#.....c..c..c..g.....#', '#.....c..c..c.....g..#', '#....................#', '######################'];
+  var COLS = ROOM[0].length, ROWS = ROOM.length;
+
+  // The fight, in tile coordinates (tile centres). q = rotate quarter turns (3 = facing right, 1 = left).
+  var ACTORS = [
+    { set: 'characters', id: 'player', x: 9.5, y: 8, q: 3, box: 'faculty', player: true },
+    { set: 'characters', id: 'ally-postdoc', x: 7.5, y: 6.9, q: 3, box: 'cream' },
+    { set: 'characters', id: 'ally-emeritus', x: 6.5, y: 8.6, q: 3, box: 'cream' },
+    { set: 'characters', id: 'ally-adjunct', x: 8.3, y: 9.6, q: 3, box: 'cream' },
+    { set: 'enemies', id: 'grunt', x: 13.5, y: 7.4, q: 1, box: 'machine' },
+    { set: 'enemies', id: 'grunt', x: 15.2, y: 8.9, q: 1, box: 'machine' },
+    { set: 'enemies', id: 'grunt', x: 12.4, y: 9.5, q: 1, box: 'machine' },
+    { set: 'enemies', id: 'drone', x: 16.5, y: 6.6, q: 1, box: 'teal', lift: 6 },
+    { set: 'enemies', id: 'drone', x: 17.6, y: 10.2, q: 1, box: 'teal', lift: 6 }
+  ];
+  var SHOTS = [
+    { sprite: 'shot-red-pen', x: 10.9, y: 7.7, warm: true }, { sprite: 'shot-red-pen', x: 12.2, y: 7.6, warm: true },
+    { sprite: 'shot-red-pen', x: 9.0, y: 6.7, warm: true },
+    { sprite: 'shot-drone', x: 14.3, y: 7.0 }, { sprite: 'shot-drone', x: 13.2, y: 9.9 }
+  ];
+
+  function model(set, id) { return A[set] && A[set].models && A[set].models[id]; }
+  function placeholder(id, w, d, h, token, lift) {
+    return K.make('ph-' + id, [w, d, h], { a: token, k: 'outline' }, function (x, y, z) {
+      return (z === h - 3 && y === d - 1 && x > 1 && x < w - 2) ? 'k' : 'a';
+    }, { lift: lift || 0 });
+  }
+  /** Nearest-neighbour resize of a voxel model: an automatic stand-in for a redrawn, bigger model. */
+  function resize(m, nw, nd, nh) {
+    var s = m.size, L = m.layers;
+    var out = K.make(m.id + '-r', [nw, nd, nh], m.colors, function (x, y, z) {
+      var row = (L[Math.floor((z + 0.5) * s[2] / nh)] || [])[Math.floor((y + 0.5) * s[1] / nd)] || '';
+      var ch = row.charAt(Math.floor((x + 0.5) * s[0] / nw));
+      return (ch && ch !== ' ') ? ch : '.';
+    }, { lift: m.lift || 0 });
+    return out;
+  }
+  /** Trim empty space around a model so that resize works on the real body, not on the box. */
+  function trim(m) {
+    var s = m.size, L = m.layers, x0 = s[0], x1 = -1, y0 = s[1], y1 = -1, z1 = -1;
+    for (var z = 0; z < s[2]; z++) for (var y = 0; y < s[1]; y++) for (var x = 0; x < s[0]; x++) {
+      var ch = ((L[z] || [])[y] || '').charAt(x);
+      if (ch && ch !== '.' && ch !== ' ') { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); z1 = Math.max(z1, z); }
+    }
+    if (x1 < 0) return m;
+    return K.make(m.id + '-t', [x1 - x0 + 1, y1 - y0 + 1, z1 + 1], m.colors, function (x, y, z) {
+      var c = ((L[z] || [])[y + y0] || '').charAt(x + x0);
+      return (c && c !== ' ') ? c : '.';
+    }, { lift: m.lift || 0 });
+  }
+  function actorModel(a, big) {
+    var m = model(a.set, a.id) || placeholder(a.id, 10, 8, a.lift ? 6 : 16, a.box, a.lift);
+    m = K.rotate(m, a.q);
+    if (big) {                       // fill the 32 x 32 frame: about 14 wide, 7 deep, same height
+      var t = trim(m);
+      m = resize(t, 14, 7, t.size[2]);
+    }
+    return m;
+  }
+  function envModel(id, w, d, h, token) { return model('environment', id) || placeholder(id, w, d, h, token); }
+
+  var spriteCache = {};
+  function flat(m, key) {
+    var k = K.paletteSet + '|' + key;
+    if (!spriteCache[k]) spriteCache[k] = K.renderFlat(m, { scale: 1 });
+    return spriteCache[k];
+  }
+  /** 2D pixel sprite of the weapons data ({frames: [[rows]], colors}) or a plain fallback. */
+  function shotCanvas(s) {
+    var sp = A.weapons && A.weapons.sprites && A.weapons.sprites[s.sprite];
+    var rows = sp && sp.frames && sp.frames[0] ? sp.frames[0] : (s.warm ? ['.fc.', 'ffcw', '.fc.'] : ['.rr.', 'rwwr', '.rr.']);
+    var colors = (sp && sp.colors) || { f: 'faculty', c: 'cream', w: 'ink', r: 'threat' };
+    var c = document.createElement('canvas');
+    c.width = rows[0].length; c.height = rows.length;
+    var ctx = c.getContext('2d');
+    rows.forEach(function (row, y) {
+      for (var x = 0; x < row.length; x++) {
+        var ch = row.charAt(x);
+        if (ch === '.' || ch === ' ' || colors[ch] === undefined) continue;
+        ctx.fillStyle = K.color(colors[ch]);
+        ctx.fillRect(x, y, 1, 1);
+      }
+    });
+    return c;
+  }
+
+  /** The room at native size: 32 px per tile, 1 px = 1 art pixel. Returns { canvas, top, player: {x, y} }. */
+  function drawRoom(big) {
+    var T = 32, TOP = 20, c = document.createElement('canvas');
+    c.width = COLS * T; c.height = ROWS * T + TOP;
+    var ctx = c.getContext('2d'), items = [], tx, ty;
+    var floors = [envModel('floor-a', 16, 16, 1, 'floor'), envModel('floor-b', 16, 16, 1, 'floor.1')];
+    function centre(x, y) { return { x: Math.round(x * T), y: Math.round(y * T) + TOP }; }
+    function blit(sprite, x, y) { var p = centre(x, y); ctx.drawImage(sprite, p.x - sprite.tkAnchor.x, p.y - sprite.tkAnchor.y); }
+    for (ty = 0; ty < ROWS; ty++) for (tx = 0; tx < COLS; tx++) {
+      var ch = ROOM[ty].charAt(tx);
+      if (ch !== '#') blit(K.renderFlat(floors[(tx + ty) % 2], { outline: false, shadow: false }), tx + 0.5, ty + 0.5);
+      if (ch === 'E' || ch === 'X') { ctx.fillStyle = K.color('signal'); ctx.fillRect(tx * T + (ch === 'E' ? 0 : T - 4), ty * T + TOP + 2, 4, T - 4); }
+      if (ch === '#') items.push({ y: ty + 0.5, x: tx + 0.5, m: ty === 0 ? envModel('wall-back', 16, 16, 14, 'wall') : envModel('wall-low', 16, 16, 4, 'wall'), key: ty === 0 ? 'wb' : 'wl' });
+      if (ch === 'c') items.push({ y: ty + 0.5, x: tx + 0.5, m: envModel('lecture-seats', 16, 16, 12, 'cover'), key: 'seat' });
+      if (ch === 'T') items.push({ y: ty + 0.5, x: tx + 0.5, m: envModel('chest-closed', 12, 10, 8, 'signal'), key: 'chest' });
+    }
+    ACTORS.forEach(function (a, i) { items.push({ y: a.y, x: a.x, m: actorModel(a, big), key: 'actor' + i + (big ? 'B' : '') }); });
+    items.sort(function (p, q) { return p.y - q.y || p.x - q.x; });
+    items.forEach(function (it) { blit(flat(it.m, it.key), it.x, it.y); });
+    SHOTS.forEach(function (s) { var sc = shotCanvas(s), p = centre(s.x, s.y); ctx.drawImage(sc, p.x - (sc.width >> 1), p.y - 10 - (sc.height >> 1)); });
+    var pl = centre(ACTORS[0].x, ACTORS[0].y);
+    return { canvas: c, player: pl };
+  }
+
+  /** One 1280 x 720 game frame. o: { zoom | 'fit', follow, big, hud } */
+  function frame(parent, o) {
+    var room = drawRoom(o.big), src = room.canvas;
+    var zoom = o.zoom === 'fit' ? Math.min(FIELD_W / src.width, FIELD_H / src.height) : o.zoom;
+    var f = document.createElement('div');
+    f.className = 'ss-frame';
+    f.innerHTML = '<div class="ss-top"><span class="tk-mark"></span><span class="tk-title">The Art of Tenure</span><span class="tk-sub">Raum 2 · Hörsaal</span></div>';
+    var field = document.createElement('div');
+    field.className = 'ss-field';
+    var c = document.createElement('canvas');
+    c.width = FIELD_W; c.height = FIELD_H; c.className = 'tk-px';
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    var w = src.width * zoom, h = src.height * zoom;
+    var ox = w <= FIELD_W ? (FIELD_W - w) / 2 : Math.min(0, Math.max(FIELD_W - w, FIELD_W / 2 - room.player.x * zoom));
+    var oy = h <= FIELD_H ? (FIELD_H - h) / 2 : Math.min(0, Math.max(FIELD_H - h, FIELD_H / 2 - room.player.y * zoom));
+    ctx.drawImage(src, 0, 0, src.width, src.height, Math.round(ox), Math.round(oy), Math.round(w), Math.round(h));
+    field.appendChild(c);
+    // HUD from the UI page's components, at a whole-number scale that does not follow the room zoom.
+    var U = A.ui;
+    [['hud-health', 'full', 8, 8, 0], ['hud-weapons', 'both', 8, 34, 0], ['hud-clock', 'normal', 8, 8, 1], ['hud-allies', 'full', 8, 8, 2]].forEach(function (d) {
+      var el;
+      try { el = U && U.render ? U.render(d[0], { state: d[1], scale: o.hud }) : null; } catch (e) { el = null; }
+      if (!el) return;
+      el.className = 'tk-px ss-hud';
+      el.style.left = el.style.top = 'auto';
+      if (d[4] === 1) { el.style.right = '8px'; el.style.top = '8px'; }
+      else if (d[4] === 2) { el.style.left = '8px'; el.style.bottom = '8px'; }
+      else { el.style.left = '8px'; el.style.top = (d[0] === 'hud-weapons' ? 8 + 24 * o.hud : 8) + 'px'; }
+      field.appendChild(el);
+    });
+    f.appendChild(field);
+    var legend = document.createElement('div');
+    legend.className = 'ss-legend';
+    legend.innerHTML = '<span class="tk-key">WASD</span> Bewegen <span class="tk-key">Maus</span> Zielen <span class="tk-key">Klick</span> Feuern <span class="tk-key">E</span> Aufheben <span class="tk-key">Q</span> Wechseln <span style="margin-left:auto">' +
+      'Zoom ×' + (Math.round(zoom * 100) / 100) + ' · ' + Math.round(32 * zoom * 10) / 10 + ' px per tile · visible ' + Math.min(COLS, Math.round(FIELD_W / (32 * zoom) * 10) / 10) + ' × ' + Math.min(ROWS, Math.round(FIELD_H / (32 * zoom) * 10) / 10) + ' of 22 × 16 tiles</span>';
+    f.appendChild(legend);
+    var scroll = document.createElement('div');
+    scroll.className = 'ss-scroll';
+    scroll.appendChild(f);
+    parent.appendChild(scroll);
+  }
+
+  var dZoom = 1.5;
+  var OPTIONS = [
+    { key: 'A', title: 'A · Current: models as built, 32 px tiles, ×1, whole room', o: { zoom: 1, big: false, hud: 1 },
+      note: 'What the asset pages were judged against. Figures are 18–22 px wide on a 1280 px screen; the room uses only 704 × 512 px of the play field.' },
+    { key: 'B', title: 'B · As PR #14 draws it: models as built, room zoomed to fit', o: { zoom: 'fit', big: false, hud: 1 },
+      note: 'Development\'s renderer scales the room to the play field: about ×1.23 here (×1.4 without the title and legend rows). Not a whole number, so art pixels become 1 or 2 screen pixels wide: outlines and faces turn uneven.' },
+    { key: 'C', title: 'C · Pixel zoom ×2: models as built, camera follows the player', o: { zoom: 2, big: false, hud: 2 },
+      note: 'Crisp and big, but only 20 × 9.9 of 22 × 16 tiles are visible. Allies and enemies leave the screen; a tell can happen out of sight.' },
+    { key: 'D', title: 'D · Recommended: figures fill the 32 × 32 frame, zoom snapped to ×1.5', o: { zoom: dZoom, big: true, hud: 2 }, pick: true,
+      note: 'Figures are redrawn about 14 voxels wide and 7 deep (here: an automatic resize of the built models, so details are rough). Zoom ×1.5 makes every 2 px voxel exactly 3 screen px (only the 1 px outline alternates between 1 and 2 px). The whole width of the room stays visible; the camera follows only up and down (13 of 16 rows).' }
+  ];
+
+  function build() {
+    spriteCache = {};
+    var main = K.page({ title: 'Scale study', subtitle: 'The same fight in lecture hall 2a (22 × 16 tiles) in four scale options, each in a real 1280 × 720 frame. View at 100 % browser zoom: every frame is shown at true pixel size. Static scene; the dialogue is the size, not the animation.', current: '' });
+
+    var s0 = K.section(main, 'What fails at game scale today', 'Measured from the built data files with TenureKit.renderFlat at ×1 (sizes include the 1 px outline).');
+    var c0 = K.card(s0, { title: 'Review of the built assets' });
+    c0.el.classList.add('tk-wide');
+    c0.body.innerHTML = '<ul class="tk-list">' +
+      '<li><b>Figures too small against the tile:</b> player 22 × 34 px, Allies 18–20 × 25–30 px, grunt 22 × 30 px. Their bodies are 9–10 voxels wide = 0.6 tile, but the rules give them a body of 0.8 tile (bodyRadiusTiles 0.4) and PR #14 gives them a full 32 × 32 frame. A third of the frame width is unused.</li>' +
+      '<li><b>The room is small on the screen:</b> 704 × 512 px in a 1280 × 632 play field at ×1. PR #14 zooms it to fit (×1.2–1.4), which is not a whole number and makes pixels uneven.</li>' +
+      '<li><b>Details that vanish:</b> character models use up to 16–17 colour entries, weapons 14 (the concept allows 5). A single voxel is 2 × 1 px on the front face, so 1-voxel features (eyes, seams, small props) read as noise at ×1, and the three Allies are told apart mostly by coat colour.</li>' +
+      '<li><b>Guns unreadable:</b> the gun in the hand is 4 × 1 × 3 voxels (10 × 7 px with outline) and 1 voxel thick; from above it is a 2 px line. The three weapons cannot be told apart in the hand. The pickup models (28–30 px long) read well.</li>' +
+      '<li><b>Silhouettes that blur:</b> grunt (22 × 30) and the Allies (18–20 × 25–30) have nearly the same box; only colour separates them. The drone (24 × 26, hovering) and the slide-bot (30 × 36) are distinct. Shots are 6–9 px and readable; the drone shot (9 × 7 px) is larger than the 8 × 8 frame of PR #14.</li>' +
+      '<li><b>Too tall for the frames of PR #14:</b> the player is 34 px tall, 2 px more than the 32 × 32 frame; the slide-bot (30 × 36) fits 48 × 48; the Server (62 × 88 px) does not fit 64 × 64; wall and cover models rise 6–16 px above their 32 × 32 tile.</li>' +
+      '<li><b>HUD out of proportion:</b> the UI components are drawn at 1 px per art pixel with 5 × 7 and 3 × 5 fonts. On a 1280 × 720 screen that is 5–7 px text. The HUD needs ×2 and must not scale with the room zoom.</li>' +
+      '<li><b>What works:</b> cover, walls, chest, drone, slide-bot, Server and the colour roles (warm against cold) all read at ×1.</li></ul>';
+
+    var s1 = K.section(main, 'Options', 'Each frame: title row 48 px, play field 1280 × 632 px, legend row 40 px, HUD from the UI page.');
+    OPTIONS.forEach(function (opt) {
+      var wrap = document.createElement('div');
+      wrap.style.margin = '18px 0 26px';
+      var h = document.createElement('h3');
+      h.className = 'tk-h3' + (opt.pick ? ' ss-pick' : '');
+      h.textContent = opt.title;
+      wrap.appendChild(h);
+      var p = document.createElement('p');
+      p.className = 'tk-note';
+      p.style.margin = '2px 0 8px';
+      p.textContent = opt.note;
+      wrap.appendChild(p);
+      if (opt.key === 'D') {
+        var keys = document.createElement('div');
+        keys.className = 'tk-keys';
+        keys.style.margin = '0 0 8px';
+        [[1.5, '×1.5 snapped, camera follows up and down'], ['fit', 'zoom to fit as PR #14 (×1.23)'], [2, '×2, camera follows']].forEach(function (z) {
+          var b = K.button(z[1], function () { dZoom = z[0]; OPTIONS[3].o.zoom = z[0]; build(); location.hash = 'optD'; });
+          if (dZoom === z[0]) b.classList.add('tk-on');
+          keys.appendChild(b);
+        });
+        wrap.appendChild(keys);
+        wrap.id = 'optD';
+      }
+      frame(wrap, opt.o);
+      s1.appendChild(wrap);
+    });
+
+    var s2 = K.section(main, 'Figure in the 32 × 32 frame', 'Left of each pair: as built. Right: resized to fill the frame of PR #14 (about 14 × 7 voxels of footprint). The box is the 32 × 32 px frame. Shown at ×1 and ×4.');
+    var c2 = K.card(s2, { title: 'As built against frame-filling' });
+    c2.el.classList.add('tk-wide');
+    var row = document.createElement('div');
+    row.className = 'tk-row';
+    c2.body.appendChild(row);
+    [ACTORS[0], ACTORS[1], ACTORS[4], ACTORS[7]].forEach(function (a) {
+      [1, 4].forEach(function (scale) {
+        var c = document.createElement('canvas');
+        c.width = 76 * scale; c.height = 40 * scale; c.className = 'tk-px';
+        var ctx = c.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        [false, true].forEach(function (big, i) {
+          var sp = K.renderFlat(actorModel({ set: a.set, id: a.id, q: 0, box: a.box, lift: a.lift }, big), { scale: scale, shadow: false });
+          var fx = (4 + i * 36) * scale, fy = 4 * scale;
+          ctx.strokeStyle = K.color('line');
+          ctx.strokeRect(fx + 0.5, fy + 0.5, 32 * scale - 1, 32 * scale - 1);
+          // crop to the drawn pixels, centre in the frame, stand on its bottom edge
+          var d = sp.getContext('2d').getImageData(0, 0, sp.width, sp.height).data, x0 = sp.width, x1 = 0, y0 = sp.height, y1 = 0;
+          for (var y = 0; y < sp.height; y++) for (var x = 0; x < sp.width; x++) if (d[(x + y * sp.width) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+          var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+          ctx.drawImage(sp, x0, y0, bw, bh, fx + Math.round((32 * scale - bw) / 2), fy + 32 * scale - bh, bw, bh);
+        });
+        K.figure(row, c, a.id + ' ×' + scale);
+      });
+    });
+
+    var s3 = K.section(main, 'Trade-offs and recommendation');
+    var c3 = K.card(s3, { title: 'Decision basis' });
+    c3.el.classList.add('tk-wide');
+    c3.body.innerHTML = '<table class="ss-table"><tr><th>Option</th><th>Readability</th><th>Overview</th><th>Rule and code changes</th><th>Effort for the asset pages</th></tr>' +
+      '<tr><td>A · current ×1</td><td>Poor: 20 px figures, 5 px HUD text</td><td>Whole room, half the screen unused</td><td>None for FLAT-VIEW; contradicts PR #14, which zooms to fit</td><td>None</td></tr>' +
+      '<tr><td>B · zoom to fit</td><td>Slightly bigger, uneven pixels</td><td>Whole room</td><td>None: this is PR #14 as built</td><td>None</td></tr>' +
+      '<tr><td>C · ×2, camera</td><td>Good, crisp</td><td>Poor: 20 × 10 of 22 × 16 tiles; tells out of sight</td><td>FLAT-VIEW (whole room fits) must change; camera in the renderer</td><td>None for models; screens show a cut-out</td></tr>' +
+      '<tr><td class="ss-pick">D · frame-filling figures, zoom in steps of 0.5</td><td>Good: figures 28–30 px wide before zoom, 42–45 px on screen</td><td>Whole width; 13 of 16 rows in room 2a; rooms up to 13 rows fit whole</td><td>FLAT-VIEW: "the whole room fits" becomes "fits where it can at a zoom of ×1, ×1.5 or ×2, else the camera follows"; renderer snaps its zoom. If Game Design keeps zoom-to-fit, the bigger figures still help (button above)</td><td>Characters and enemies redraw their bodies wider (below); others small</td></tr></table>' +
+      '<p class="tk-note"><b style="color:var(--tk-ink);font-weight:400">Recommendation: D.</b> It fits the texture contract of PR #14 (figures fill 32 × 32, tiles 32 × 32, PNG strips), keeps voxels on whole screen pixels, and keeps all Allies in view horizontally, which the Impostor deduction needs. The two decisions are separate: bigger figures are needed in any case; the zoom step is a proposal to Game Design (FLAT-VIEW) and Development (renderer).</p>' +
+      '<ul class="tk-list">' +
+      '<li><b>characters:</b> body 13–14 voxels wide, 6–7 deep, 16 high, so that the sprite is at most 30 × 32 px with outline; head 10 wide; features 2 voxels wide; at most 6 colours per figure; Ally types differ by silhouette (prop above the head line or beside the body), not by 1-voxel details; gun sprite at least 8 voxels long and 2 thick.</li>' +
+      '<li><b>enemies:</b> grunt and drone to the same 32 × 32 budget with a silhouette unlike a person (grunt wider than tall, drone round); slide-bot at most 46 × 48 px; Server at most 62 × 64 px (lower the tower or ask for a taller frame); drone shot within 8 × 8 px.</li>' +
+      '<li><b>weapons:</b> in-hand guns 8–10 voxels long, 2–3 thick, one strong colour each (red pen cream, shotgun blackboard green, citation gun signal); shots within 8 × 8 px.</li>' +
+      '<li><b>environment:</b> tiles stay 32 × 32; parts above the tile are cut by the 32 × 32 frame of PR #14, so keep wall-back and cover readable inside the tile (front band at most 14 px) or ask Development for taller tile frames.</li>' +
+      '<li><b>ui:</b> draw the HUD at ×2 of its art pixels (10–14 px text), fixed to the screen, independent of the room zoom.</li>' +
+      '<li><b>screens:</b> compose at 32 px tiles, then scale the play field ×1.5; show one frame at true size.</li></ul>';
+  }
+
+  build();
+  K.onPaletteChange(build);
+})();
+</script>
+</body>
+</html>

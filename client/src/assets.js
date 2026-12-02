@@ -67,6 +67,26 @@ class Assets {
     ctx.drawImage(img, frame * w, 0, w, h, Math.round(x - ax * w * scale), Math.round(y - ay * h * scale), Math.ceil(w * scale), Math.ceil(h * scale));
     return true;
   }
+
+  /**
+   * The current frame of `key` for `view` copied onto its own canvas, with its
+   * anchor, or null when there is none. The renderer tints this copy for the
+   * hit flash and the glitch tell, which a texture must not hide (HIT-FEEDBACK,
+   * FALSE-TELL).
+   */
+  frame(key, view, time = 0) {
+    const img = this.images.get(`${key}:${view}`);
+    const cfg = this.manifest?.textures?.[key]?.[view];
+    if (!img || !cfg) return null;
+    const [w, h] = cfg.frame;
+    const frames = Math.max(1, cfg.frames ?? 1);
+    const index = cfg.fps > 0 && frames > 1 ? Math.floor(time * cfg.fps) % frames : 0;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').drawImage(img, index * w, 0, w, h, 0, 0, w, h);
+    return { canvas, anchor: cfg.anchor ?? [0.5, 0.5] };
+  }
 }
 
 export const assets = new Assets();

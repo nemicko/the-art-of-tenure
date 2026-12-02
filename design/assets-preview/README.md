@@ -1,0 +1,21 @@
+# Asset preview
+
+An overview of the planned textures for The Art of Tenure. Open `index.html` by double-click; no server is needed. Every page works offline.
+
+| Page | Shows |
+| --- | --- |
+| `index.html` | Concept, palette, scale demo, links |
+| `characters.html` | Player, Ally 1–3, glitch tell, exposure, log-out, portraits |
+| `enemies.html` | Grunt (auto-grader), drone (chatbot drone), slide-bot, Server, spawn effect |
+| `weapons.html` | Red pen, chalk shotgun, citation gun, shots, muzzle flash, hit effects, fire-rate demos |
+| `environment.html` | Tiles, walls, doors, cover per room, props, lecture hall 2a composed |
+| `ui.html` | HUD, warnings, repair minigame, event feed, controls legend |
+| `screens.html` | Start, lecture hall fight, tell, final room, outcome, leaderboard |
+| `scale-study.html` | Options A–D for the size at game scale |
+| `export.html` | PNG strips per key of `client/assets/manifest.json`, ready to copy into `client/assets/textures/` |
+
+The models are small voxel models (`data/*.js`) drawn by `kit.js` into 2D top-down sprites with a 2.5D look. `CONCEPT.md` is the art direction, `CONTRACT.md` the format, `FEEDBACK.md` the log of team decisions while building.
+
+**Status (2 Dec 2026):** the figures fill their texture frames and the 19 textures are exported into the game (`client/assets/textures/`, `client/assets/manifest.json`). To update them, edit a model in `data/*.js` and run `node design/assets-preview/export-textures.mjs` (Chrome or Edge, or `CHROME=<path>`), then `npm test`. Open tasks (animation strips per state, cover per room, English text on some pages) are in `design/HANDOFF.md`, "Textures: exact integration tasks".
+
+The rules in `aim/tenure/gameplay/tenure.gameplay.aim` win over anything shown here.

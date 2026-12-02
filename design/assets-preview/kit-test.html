@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Art of Tenure — Kit test</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = TenureKit;
+
+  // Test models. Hand-written layers for the figure, so the documented format is exercised too.
+  var cube = K.make('test-cube', [4, 4, 4], { a: 'machine' }, function () { return 'a'; });
+  var colourCube = K.make('test-order', [2, 2, 2],
+    { a: '#7a2a2a', b: '#c0392b', c: '#27ae60', d: '#f1c40f', e: '#2980b9', f: '#8e44ad', g: '#ecf0f1', h: '#e67e22' },
+    function (x, y, z) { return 'abcdefgh'.charAt(x + 2 * y + 4 * z); });
+  var stairs = K.make('test-stairs', [6, 4, 6], { a: 'wall', s: 'signal' }, function (x, y, z) {
+    return z <= x ? (z === x && y === 0 ? 's' : 'a') : '.';
+  });
+  var figure = {
+    id: 'test-figure', name: 'Two-colour figure', record: '',
+    size: [4, 3, 8],
+    colors: { a: 'faculty', s: 'skin', k: 'outline' },
+    layers: [
+      ['....', 'a..a', '....'],
+      ['....', 'a..a', '....'],
+      ['aaaa', 'aaaa', '....'],
+      ['aaaa', 'aaaa', '...a'],      // right hand reaches forward: shows the facing
+      ['aaaa', 'aaaa', '....'],
+      ['ssss', 'ssss', 'ssss'],
+      ['ssss', 'ssss', 'skks'],
+      ['kkkk', 'kkkk', 'ssss']
+    ]
+  };
+  var drone = K.make('test-drone', [6, 6, 2], { m: 'machine', t: 'teal' }, function (x, y, z) {
+    return (x + y > 0 && x + y < 10 && Math.abs(x - y) < 5) ? (z ? 'm' : 't') : '.';
+  }, { lift: 6 });
+  var broken = { id: 'Test Broken', size: [3, 1, 1], colors: { a: 'nosuchtoken' }, layers: [['abz']] };
+
+  var walk = [
+    figure,
+    K.variant(figure, [{ x: 0, y: 1, z: 0, c: '.' }, { x: 0, y: 2, z: 0, c: 'a' }]),
+    figure,
+    K.variant(figure, [{ x: 3, y: 1, z: 0, c: '.' }, { x: 3, y: 2, z: 0, c: 'a' }])
+  ];
+
+  function build() {
+    var main = K.page({ title: 'Kit test', subtitle: 'Test models in the 2D game view. Switch the palette and the background in the header: everything on this page must follow.', current: '' });
+
+    var s1 = K.section(main, 'showAsset', 'The standard card in the 2D game view: ×4, ×1, animation, four facings, download.');
+    K.showAsset(s1, cube, { title: 'Cube 4 × 4 × 4', note: 'Top face 1.0, front face 0.8, contact shadow to the bottom right.', facings: false });
+    K.showAsset(s1, stairs, { title: 'Staircase', note: 'Uses the wall token: its three hand-picked face colours. Amber marks the back edge.' });
+    K.showAsset(s1, figure, { title: 'Two-colour figure', anim: walk, fps: 8, note: 'Walk built with TenureKit.variant.' });
+    K.showAsset(s1, drone, { title: 'Lifted model', note: 'lift: 6 with a floor shadow.', facings: false });
+
+    var s2 = K.section(main, 'Ordering', 'A 2 × 2 × 2 cube with eight colours. In the 2D view the top layer shows four top faces and the front row shows two rows of front face; the back lower row is hidden.');
+    var c = K.card(s2, { title: 'Back-to-front order' });
+    var row = document.createElement('div');
+    row.className = 'tk-row';
+    c.body.appendChild(row);
+    K.figure(row, K.renderFlat(colourCube, { scale: 12 }), '×12');
+    K.figure(row, K.renderFlat(colourCube, { scale: 12, outline: false, shadow: false }), 'no outline, no shadow');
+    K.figure(row, K.sheet([0, 1, 2, 3].map(function (q) { return K.rotate(colourCube, q); }), { scale: 6, gap: 6 }), 'rotate 0–3');
+    K.figure(row, K.renderIso(colourCube, { scale: 6 }), 'renderIso (compatibility only)');
+
+    var s3 = K.section(main, 'Flat height step', 'zStep 0, 1 (default) and 2.');
+    var c3 = K.card(s3, { title: 'renderFlat options' });
+    var row3 = document.createElement('div');
+    row3.className = 'tk-row';
+    c3.body.appendChild(row3);
+    [0, 1, 2].forEach(function (zs) {
+      K.figure(row3, K.sheet([figure, stairs, drone], { view: 'flat', scale: 4, zStep: zs, gap: 8 }), 'zStep ' + zs);
+    });
+
+    var s4 = K.section(main, 'Player and sheet', 'TenureKit.player on a host element, and a frame sheet.');
+    var c4 = K.card(s4, { title: 'Animation' });
+    var row4 = document.createElement('div');
+    row4.className = 'tk-row';
+    c4.body.appendChild(row4);
+    var host = document.createElement('div');
+    K.player(host, walk.map(function (m) { return K.renderFlat(m, { scale: 5 }); }), 8, true);
+    K.figure(row4, host, 'player · loop');
+    var once = K.player(null, walk.map(function (m) { return K.renderFlat(m, { scale: 5 }); }), 4, false);
+    K.figure(row4, once.canvas, 'player · once (stops)');
+    var sheet = K.sheet(walk, { scale: 3 });
+    K.figure(row4, sheet, 'sheet');
+    c4.body.appendChild(K.button('PNG sheet', function () { K.downloadPNG(sheet, 'test-walk-sheet.png'); }));
+
+    var s5 = K.section(main, 'Validation', 'A malformed model renders in magenta and warns in the console.');
+    var c5 = K.card(s5, { title: 'Broken model' });
+    K.figure(c5.body, K.renderFlat(broken, { scale: 6 }), 'magenta = unknown colour');
+    var pre = document.createElement('pre');
+    pre.className = 'tk-note';
+    pre.textContent = K.validate(broken).join('\n');
+    c5.body.appendChild(pre);
+  }
+
+  build();
+  K.onPaletteChange(build);
+})();
+</script>
+</body>
+</html>

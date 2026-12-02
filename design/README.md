@@ -1,4 +1,4 @@
-# Design material (Group 5 · Game Design)
+# Design material (Game Design)
 
 The rules of the game live in [`tenure.gameplay`](../aim/tenure/gameplay/tenure.gameplay.aim). This folder holds the material those rules point to: room maps and screen mockups. If a file here and the intent disagree, the intent wins. Tell Game Design so one of them gets fixed.
 
@@ -6,7 +6,9 @@ The rules of the game live in [`tenure.gameplay`](../aim/tenure/gameplay/tenure.
 | --- | --- | --- |
 | `rooms/rooms.json` | Ten room maps, two variants for each of the five rooms in Record RoomPlan | ROOM-ORDER, ROOM-MAPS, LEVEL-CURVE |
 | `rooms/check.js` | Checks every map: size, closed edges, marker counts, spawn distance, reachability | ROOM-MAPS |
-| `mockups/` | Four screen mockups in Style ServerRoom, each in both views, drawn from the room maps | LOOK, ISO-VIEW, FLAT-VIEW, VIEW-SWITCH, WALL-CUTAWAY, HUD, ROOM-NAMES, SOUND-TOGGLE, CONTROLS-LEGEND |
+| `mockups/` | Four screen mockups in Style ServerRoom, drawn from the room maps; only the `-flat` ones match the 2D game | LOOK, FLAT-VIEW, WALL-CUTAWAY, HUD, ROOM-NAMES, SOUND-TOGGLE, CONTROLS-LEGEND |
+| `hoersaal-demo/` | The lecture hall demo: scene, start state and enemy examples for Development and Quality Control | Hörsaal-Demo SceneHandoff, GRUNT-CHASE, DRONE-DISTANCE, DRONE-SIGHT |
+| `assets-preview/` | Offline preview of the planned textures (voxel models drawn as 2D sprites), with a PNG export for `client/assets/manifest.json`; see its README | LOOK, FLAT-VIEW, ALLY-LOOK, LOG-OUT, THREAT-RED |
 | `../docs/look/server-room-practice-range.jpg` | Photo of the prototype shown in class; the reference for colours and page layout | Knowledge LookReference |
 
 ## Room maps
@@ -32,9 +34,9 @@ Change a map, then run the check. Budgets in `check.js` mirror `threatBudget` in
 
 ## Screen mockups
 
-The mockups show what the game screen should look like. They are not the game. Each scene comes in both views: the scaffold's isometric projection (64 × 32 diamonds, back-to-front drawing, as in `client/src/isoRenderer.js`) and the flat 2D view (32 × 32 squares, back wall face-on, rows drawn top to bottom). Both use the colours and type of Style ServerRoom.
+The mockups show what the game screen should look like. They are not the game. **The game is 2D only** (FLAT-VIEW): 32 × 32 squares seen from above, back wall face-on, rows drawn top to bottom, with a 2.5D look of short front faces. The `-flat` mockups show that view. The isometric ones (64 × 32 diamonds) are from before the decision for 2D and no longer a target. All use the colours and type of Style ServerRoom.
 
-| File (isometric / flat) | Room | Shows |
+| File (old isometric / 2D) | Room | Shows |
 | --- | --- | --- |
 | `fight.png` / `fight-flat.png` | Lecture hall (2a) | A normal fight: HUD, three Allies, Chatbots and drones, shots, the chest |
 | `tell.png` / `tell-flat.png` | Library (3a) | A tell: two colleagues glitch at once (FALSE-TELL), the held weapon is jammed, the repair minigame, Accuse with Shift; shelves in front of figures turn see-through (WALL-CUTAWAY) |

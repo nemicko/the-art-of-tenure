@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Environment · The Art of Tenure asset preview</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* Only what this page needs beyond kit.css. */
+  .env-wait { font: 20px VT323, ui-monospace, monospace; color: #8fa3a3; padding: 32px; background: #1b1d1f; }
+  .env-pix { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .env-scroll { overflow: auto; max-width: 100%; }
+  .env-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 10px; font: 16px VT323, ui-monospace, monospace; }
+  .env-tools .env-label { color: var(--tk-muted, #8fa3a3); margin: 0 2px 0 12px; text-transform: uppercase; }
+  .env-tools .env-label:first-child { margin-left: 0; }
+  .env-on { outline: 2px solid var(--tk-signal, #f2b632); outline-offset: 1px; }
+  .env-pending { font: 16px VT323, ui-monospace, monospace; color: var(--tk-muted, #8fa3a3); }
+  .env-error { font: 16px VT323, ui-monospace, monospace; color: #e5484d; white-space: pre-wrap; }
+  .env-wide { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<script src="kit.js"></script>
+<script src="data/environment.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.TenureKit;
+  if (!K) {
+    var p = document.createElement('p');
+    p.className = 'env-wait';
+    p.textContent = 'Kit not ready yet — reload in a minute';
+    document.body.appendChild(p);
+    return;
+  }
+
+  // ---------------------------------------------------------------------------
+  // What this page shows. Every entry names a model id from data/environment.js;
+  // a missing id shows as "in progress", so the page works at every save.
+  var G = 'tenure.gameplay#Requirements[';
+  var STYLE = 'tenure#Style:ServerRoom';
+  var RP = 'tenure.gameplay#Record:RoomPlan';
+  var SECTIONS = [
+    {
+      title: 'Tiles',
+      intro: 'The game is 2D top-down (team decision): everything is judged in the flat view, 32 × 32 px per tile, 1 px of front face per voxel of height. One tile = 16 × 16 voxels; walls are 14 voxels high.',
+      items: [
+        { id: 'floor-a', title: 'Floor, light checker', record: STYLE, note: 'Dark slate teal with the lighter tile grid on two edges and two small specks. Alternates with Floor B.', facings: false },
+        { id: 'floor-b', title: 'Floor, dark checker', record: STYLE, note: 'Second checker tone.', facings: false },
+        { id: 'floor-worn', title: 'Floor, worn', record: STYLE, note: 'A scuff and a crack; scattered over about one tile in seven so the floor does not look printed.', facings: false },
+        { id: 'mark-spawn', title: 'Mark: enemy spawn (g)', record: G + 'ROOM-MAPS]', note: 'Faint dashed teal square, a machine colour, never red: a spawn is not a threat yet (THREAT-RED).', facings: false },
+        { id: 'mark-ally', title: 'Mark: Ally start (A)', record: G + 'ROOM-MAPS]', note: 'Faint warm ring in the faculty colour. The player start (P, room 1) adds a dot: mark-player.', facings: false },
+        { id: 'mark-chest', title: 'Mark: chest spot (T)', record: G + 'WEAPON-CHOICE]', note: 'Faint amber corner brackets under the chest.', facings: false },
+        { id: 'wall', title: 'Wall block', record: STYLE, note: 'Grey teal with a pale cyan edge on every side that faces the room, dark baseboard and panel seams. This one stands free, so all four sides face the room.', facings: false },
+        { id: 'wall-back', title: 'Back wall block', record: G + 'FLAT-VIEW]', note: 'Game tile (32 × 32 frame, anchor [0, 0]): 18 px of wall top with the cyan edge, then the 14 px face band. Tiles left and right. The full block is wall-back-block.', facings: false },
+        { id: 'wall-low', title: 'Low wall edge', record: G + 'FLAT-VIEW]', note: 'Game tile for side and front walls: a 4-voxel low edge with a cyan lip and 4 px face, fully inside the frame; the same tile in every direction.', facings: false },
+        { custom: 'cutaway', title: 'Wall cutaway', record: G + 'WALL-CUTAWAY]', note: 'A block in front of a figure turns half transparent and keeps its cyan edges; the figure keeps a visible outline. Works the same for cover.' },
+        { id: 'sign-lecture-hall', title: 'Back wall with room sign', record: G + 'ROOM-NAMES]', note: 'Amber pixel letters on a dark plate with a dim amber frame, flush with the back wall band.', facings: false },
+        { custom: 'signs', title: 'All five room signs', record: RP, note: 'Names from Record RoomPlan in the 3 × 5 pixel font of the wall signs.' },
+        { id: 'door-locked', title: 'Door, locked', record: G + 'ROOM-LOCK]', note: 'One game tile; two stacked make the door in the left or right wall (E E / X X). Leaf striped, light dimmed: exit before the room is cleared, entrance once the group is in. Amber, not red: a locked door is no threat.', facings: false },
+        { id: 'door-closed', title: 'Door, closed', record: G + 'ROOM-MAPS]', note: 'One game tile, stacks vertically: a gap in the low wall with an amber frame, a steel leaf in it with an amber light. Symmetric, so entrance and exit use the same texture. The 2-tile version is door-pair-closed.', anim: 'door-opening', fps: 8, facings: false },
+        { id: 'door-open', title: 'Door, open', record: G + 'ROOM-LOCK]', note: 'One game tile: the dark, amber-framed gap with the track of the lowered leaf.', facings: false },
+        { id: 'door-back-closed', title: 'Door in a back wall', record: G + 'ROOM-LOCK]', note: 'Not used by the current maps (all doors are in side walls), ready if a map puts one in the back wall: lintel lights on the face.', anim: 'door-back-opening', fps: 8, facings: false }
+      ]
+    },
+    {
+      title: 'Cover per room',
+      intro: 'One tile each (c in rooms.json), 11–13 voxels high, in the cover colours, darker than any Actor. Each room is recognisable from its furniture.',
+      items: [
+        { id: 'kitchen-counter', title: 'Faculty kitchen: counter', record: RP + '[1]', note: 'Cabinets with a light worktop, a mug and paper cups. Room 1b uses it as a long counter (the builder joins tiles).' },
+        { id: 'kitchen-table', title: 'Faculty kitchen: table', record: RP + '[1]', note: 'The table of room 1a with a checked cloth hanging down, so it reads as solid cover. A cake box on it: "Congrats on the AI grant".' },
+        { id: 'lecture-seats', title: 'Lecture hall: seat row', record: RP + '[2]', note: 'One cover tile (game frame 32 × 32): a seat on its riser facing the stage (+x), writing tablet of the row behind, 2-voxel armrests, amber seat number on the front. Tiles stacked in a column read as a seat row. A joined 4-tile row: lecture-seats-row.' },
+        { id: 'library-shelf', title: 'Library: shelf', record: RP + '[3]', note: 'Double-sided steel shelf, rows of spines on the face, books lying on top.' },
+        { id: 'dean-desk', title: "Dean's office: desk", record: RP + '[4]', note: 'Heavy wood desk with leather top. The monitor faces the room and glows machine cyan: someone else answers the e-mails now.' },
+        { id: 'filing-cabinet', title: "Dean's office: filing cabinets", record: RP + '[4]', note: 'Two steel cabinets, one drawer pulled open with files sticking out, a box of files on top.' },
+        { id: 'server-rack', title: 'Server room: rack', record: G + 'SERVER-LAST]', note: 'Rack with blinking cyan, teal and amber lights. Racks protect from the rings of the Server.', anim: 'rack-blink', fps: 6 }
+      ]
+    },
+    {
+      title: 'Props',
+      intro: 'Chest, kitchen prop and a few pieces of satire. Decor never blocks movement or shots unless the map marks it.',
+      items: [
+        { id: 'chest-closed', title: 'Weapon chest', record: G + 'WEAPON-CHOICE]', note: 'Rooms 2 and 3. One game tile, at the front of the frame. Dark steel, amber hazard band, the amber frame on the lid (pickup colour code) and the reticle of the mark. Opens in 3 frames: closed, half, open. Pickup colour code: weapon in a chest = amber signal frame.', anim: 'chest-open', fps: 8 },
+        { id: 'chest-open', title: 'Weapon chest, open', record: G + 'WEAPON-CHOICE]', note: 'Lid up, the inside glows amber with the pickup sparkle.' },
+        { id: 'chest-empty', title: 'Weapon chest, empty', record: G + 'WEAPON-CHOICE]', note: 'After the weapon was taken: dark inside, no glow.' },
+        { id: 'coffee-machine', title: 'Coffee machine', record: G + 'KITCHEN-PROPS]', note: 'Room 1 (K). A hit makes it shake, flash its display, puff steam and jiggle the cup; an amber pip counts the hit. Cosmetic only, as KITCHEN-PROPS demands.', anim: 'coffee-hit', fps: 10 },
+        { id: 'lectern', title: 'Lectern', record: RP + '[2]', note: 'Wood lectern with brass plate, gooseneck microphone and a page of notes. Room 2b has a lectern on the stage.' },
+        { id: 'poster-ai-grade', title: 'Banner: AI WILL GRADE YOU', record: G + 'SATIRE]', note: 'Cheerful university AI banner on a back wall, robot head in machine cyan: it belongs to the machines.', facings: false },
+        { id: 'ungraded-exams', title: 'Stacks of ungraded exams', record: G + 'SATIRE]', note: 'Paper towers with a rubber band, one tipped over, amber sticky notes and one cyan note: "graded by AI".' },
+        { id: 'wall-graffiti', title: 'Graffiti: I AM NOT A BOT', record: G + 'SATIRE]', note: 'Environmental storytelling: sprayed by a colleague in warm faculty orange, uneven letters with drips. The joke points at the Impostor.', facings: false },
+        { id: 'wall-notes', title: 'Notice board', record: G + 'SATIRE]', note: 'Cork board with pinned notes; the cyan one is the new AI policy, pinned over everything else.', facings: false },
+        { id: 'loudspeaker', title: 'Announcement loudspeaker', record: G + 'SERVER-LAST]', note: 'Wall speaker; the Server talks through it. Its LED turns machine cyan while it speaks (its words go in a speech bubble, see FEEDBACK).', anim: 'loudspeaker-talk', fps: 4, facings: false },
+        { id: 'abandoned-desk', title: 'Abandoned desk', record: G + 'SATIRE]', note: 'Laptop still on in machine cyan, cold coffee, a forgotten page, the chair knocked over: whoever sat here left in a hurry.' },
+        { id: 'wall-lamp', title: 'Wall lamp, lit', record: STYLE, note: 'Small amber lamp for back walls; its light is a flat dithered patch, no glow.', facings: false },
+        { id: 'wall-lamp-off', title: 'Wall lamp, unlit', record: STYLE, note: 'For a blackout or a dark level, if Game Design wants one.', facings: false }
+      ]
+    }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Composition helpers on top of TenureKit.renderFlat.
+
+  var cache = new WeakMap();
+  function flat(model, outline, shadow) {
+    var key = (outline === false ? 'n' : 'o') + (shadow === false ? 'n' : 's');
+    var m = cache.get(model);
+    if (!m) { m = {}; cache.set(model, m); }
+    if (!m[key]) m[key] = K.renderFlat(model, shadow === false ? { scale: 1, outline: outline !== false, shadow: false } : { scale: 1, outline: outline !== false });
+    return m[key];
+  }
+  /** Draws a model so that its voxel corner (0,0,0) lands on world voxel (vx, vy, vz). */
+  function place(g, model, vx, vy, vz, origin, opts) {
+    opts = opts || {};
+    var c = flat(model, opts.outline, opts.shadow);
+    var o = model.origin || [model.size[0] / 2, model.size[1] / 2];
+    var cx = c.tkAnchor.x - 2 * o[0], cy = c.tkAnchor.y - 2 * o[1];
+    var a = g.globalAlpha;
+    if (opts.alpha != null) g.globalAlpha = opts.alpha;
+    g.drawImage(c, origin.x + 2 * vx - cx, origin.y + 2 * vy - vz - cy);
+    g.globalAlpha = a;
+    return { x: origin.x + 2 * vx - cx, y: origin.y + 2 * vy - vz - cy, canvas: c };
+  }
+  function zoomed(src, z) {
+    var c = document.createElement('canvas');
+    c.width = src.width * z; c.height = src.height * z;
+    c.className = 'env-pix';
+    var g = c.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.drawImage(src, 0, 0, c.width, c.height);
+    return c;
+  }
+  function pending(section, item) {
+    var card = K.card(section, { title: item.title, record: item.record, note: item.note });
+    var p = document.createElement('p');
+    p.className = 'env-pending';
+    p.textContent = 'in progress';
+    card.body.appendChild(p);
+  }
+  function row(parent) { var r = document.createElement('div'); r.className = 'tk-row'; parent.appendChild(r); return r; }
+
+  /** The 1 px ring around the opaque pixels of a canvas, in one colour (outline pixels excluded). */
+  function ringOf(src, colour, outlineHex) {
+    var W = src.width, H = src.height;
+    var s = src.getContext('2d').getImageData(0, 0, W, H).data;
+    var ol = parseInt(outlineHex.slice(1), 16);
+    function solid(x, y) {
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      var i = (y * W + x) * 4;
+      return s[i + 3] > 0 && !(s[i] === ((ol >> 16) & 255) && s[i + 1] === ((ol >> 8) & 255) && s[i + 2] === (ol & 255));
+    }
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var g = c.getContext('2d'), out = g.createImageData(W, H), a = out.data, n = parseInt(colour.slice(1), 16);
+    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+      if (solid(x, y)) continue;
+      if (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1)) {
+        var i = (y * W + x) * 4; a[i] = (n >> 16) & 255; a[i + 1] = (n >> 8) & 255; a[i + 2] = n & 255; a[i + 3] = 255;
+      }
+    }
+    g.putImageData(out, 0, 0);
+    return c;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Custom cards
+
+  function cutawayCard(section, item, env) {
+    var m = env.models;
+    if (!m['wall-back'] || !m['cutaway-dummy'] || !m['wall-ghost'] || !m['lecture-seats']) return pending(section, item);
+    var card = K.card(section, { title: item.title, record: item.record, note: item.note });
+    var r = row(card.body);
+    [['wall-back', 'wall', 0], ['lecture-seats', 'seat row', 1], ['coffee-machine', 'prop', 1]].forEach(function (blk) {
+      [false, true].forEach(function (cut) {
+        var c = document.createElement('canvas');
+        c.width = 36; c.height = 82;
+        var g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+        var o = { x: 2, y: 16 };
+        place(g, m['floor-a'], 0, 0, 0, o, { outline: false });
+        place(g, m['floor-b'], 0, 16, 0, o, { outline: false });
+        place(g, m['floor-a'], 0, 32, 0, o, { outline: false });
+        var fig = place(g, m['cutaway-dummy'], 4, 9, 1, o);
+        var bz = blk[2];
+        if (cut) {
+          place(g, m[blk[0]], 0, 16, bz, o, { alpha: 0.45 });
+          if (blk[0] === 'wall-back') place(g, m['wall-ghost'], 0, 16, 0, o, { outline: false });
+          g.drawImage(ringOf(fig.canvas, K.color('faculty'), K.color('outline')), fig.x, fig.y);
+        } else {
+          place(g, m[blk[0]], 0, 16, bz, o);
+        }
+        K.figure(r, zoomed(c, 3), blk[1] + (cut ? ', cut away' : ', solid'));
+      });
+    });
+  }
+
+  function signsCard(section, item, env) {
+    var ids = ['sign-faculty-kitchen', 'sign-lecture-hall', 'sign-library', 'sign-deans-office', 'sign-server-room'];
+    if (!ids.every(function (id) { return env.models[id]; })) return pending(section, item);
+    var card = K.card(section, { title: item.title, record: item.record, note: item.note });
+    card.el.classList.add('env-wide');
+    var r = row(card.body);
+    ids.forEach(function (id) { K.figure(r, zoomed(flat(env.models[id]), 2), env.models[id].name + ' · flat ×2'); });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Room vignette: lecture hall 2a, composed from the tiles above (2D top-down).
+
+  var roomState = { doors: 'fight', marks: true, lamps: true, mirror: false, zoom: 2 };
+
+  function roomSection(root, env) {
+    var sec = K.section(root, 'Room vignette: Lecture hall (2a)',
+      'Room 2 variant a from design/rooms/rooms.json, composed from the tiles, cover and props on this page in the 2D top-down view. The back wall is a band with the room sign; side and front walls are low edges. Markers are faint floor marks: Ally starts (warm rings), enemy spawns (teal squares), chest spot (amber brackets under the chest). Entrance left, exit right, two tiles each.');
+    var item = { title: 'Lecture hall, room 2a', record: RP + '[2]',
+      note: 'FLAT-VIEW, ROOM-MAPS (mirror: the random top-bottom flip), ROOM-NAMES (sign on the back wall), ROOM-LOCK (doors: fight = both locked, cleared = exit open and the chest looted, arrival = entrance open). The banner and lamps are decor on the back wall.' };
+    if (!env.scene || !env.rooms || !env.rooms['lecture-hall-2a']) return pending(sec, item);
+    var card = K.card(sec, item);
+    card.el.classList.add('env-wide');
+    var tools = document.createElement('div'); tools.className = 'env-tools';
+    card.body.appendChild(tools);
+    var holder = document.createElement('div');
+    card.body.appendChild(holder);
+
+    function group(label, key, options) {
+      var l = document.createElement('span'); l.className = 'env-label'; l.textContent = label; tools.appendChild(l);
+      options.forEach(function (o) {
+        var b = K.button(o[1], function () { roomState[key] = o[0]; draw(); mark(); });
+        b.setAttribute('data-key', key); b.setAttribute('data-val', String(o[0]));
+        tools.appendChild(b);
+      });
+    }
+    function mark() {
+      Array.prototype.forEach.call(tools.querySelectorAll('[data-key]'), function (b) {
+        b.classList.toggle('env-on', String(roomState[b.getAttribute('data-key')]) === b.getAttribute('data-val'));
+      });
+    }
+    group('doors', 'doors', [['fight', 'fight'], ['cleared', 'cleared'], ['arrival', 'arrival']]);
+    group('marks', 'marks', [[true, 'on'], [false, 'off']]);
+    group('lamps', 'lamps', [[true, 'on'], [false, 'off']]);
+    group('mirror', 'mirror', [[false, 'no'], [true, 'yes']]);
+    group('zoom', 'zoom', [[1, '×1'], [2, '×2'], [3, '×3']]);
+    mark();
+
+    function draw() {
+      holder.innerHTML = '';
+      try {
+        var c = renderRoom(env, 'lecture-hall-2a');
+        var wrap = document.createElement('div'); wrap.className = 'env-scroll';
+        holder.appendChild(wrap);
+        K.figure(wrap, zoomed(c, roomState.zoom), 'flat ×' + roomState.zoom + ' · ' + c.width + ' × ' + c.height + ' px at game scale (32 px tiles)');
+        var keys = document.createElement('div'); keys.className = 'tk-keys';
+        keys.appendChild(K.button('PNG room', function () { K.downloadPNG(c, 'room-2a-flat.png'); }));
+        holder.appendChild(keys);
+      } catch (e) {
+        var p = document.createElement('p'); p.className = 'env-error'; p.textContent = 'Room failed: ' + e.message; holder.appendChild(p);
+        if (window.console) console.error(e);
+      }
+    }
+    draw();
+  }
+
+  function renderRoom(env, roomId) {
+    var sc = env.scene(roomId, roomState);
+    var pad = 4, top = 16;
+    var c = document.createElement('canvas');
+    c.width = sc.width * 32 + 2 * pad;
+    c.height = sc.height * 32 + top + 2 * pad;
+    var origin = { x: pad, y: top + pad };
+    var g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.fillStyle = K.color('page'); g.fillRect(0, 0, c.width, c.height);
+    var lampsDrawn = false;
+    sc.objects.forEach(function (o) {
+      // Lamp light goes on the floor, before anything that stands on it (a flat dithered patch).
+      if (!lampsDrawn && !o.floor) { drawLampLight(g, sc, origin); lampsDrawn = true; }
+      place(g, o.model, o.vx, o.vy, o.vz, origin, { outline: o.outline, shadow: o.shadow });
+    });
+    return c;
+  }
+
+  function drawLampLight(g, sc, origin) {
+    if (!sc.lamps || !sc.lamps.length) return;
+    g.fillStyle = K.color('signal');
+    sc.lamps.forEach(function (l) {
+      var cx = origin.x + 2 * l.vx, cy = origin.y + 2 * l.vy;
+      for (var y = 0; y < 30; y++) for (var x = -40; x <= 40; x++) {
+        var d = Math.sqrt(x * x + (y * 1.6) * (y * 1.6));
+        if (d > 40) continue;
+        var step = d < 18 ? 2 : d < 30 ? 4 : 8;       // denser dither near the lamp
+        if (((x + 64) % step === 0) && (y % step === 0 || step === 2 && (x + y) % 2 === 0)) {
+          g.globalAlpha = 0.18; g.fillRect(cx + x, cy + y, 1, 1);
+        }
+      }
+    });
+    g.globalAlpha = 1;
+  }
+
+  // ---------------------------------------------------------------------------
+
+  var main = K.page({ title: 'Environment', subtitle: 'Tiles, cover per room, doors, chest, props and a composed room · 2D top-down', current: 'environment' });
+  var root = document.createElement('div');
+  main.appendChild(root);
+
+  function render() {
+    root.innerHTML = '';
+    var env = window.TenureAssets && window.TenureAssets.environment;
+    if (!env || !env.models) {
+      var p = document.createElement('p'); p.className = 'env-pending'; p.textContent = 'data/environment.js not loaded yet — reload in a minute';
+      root.appendChild(p);
+      return;
+    }
+    SECTIONS.forEach(function (sd) {
+      var sec = K.section(root, sd.title, sd.intro);
+      sd.items.forEach(function (item) {
+        try {
+          if (item.custom === 'cutaway') return cutawayCard(sec, item, env);
+          if (item.custom === 'signs') return signsCard(sec, item, env);
+          var model = env.models[item.id];
+          if (!model) return pending(sec, item);
+          var opts = { title: item.title, record: item.record, note: item.note };
+          var a = item.anim && env.animations && env.animations[item.anim];
+          if (a) { opts.anim = a; opts.fps = a.fps; }
+          if (item.facings === false) opts.facings = false;
+          K.showAsset(sec, model, opts);
+        } catch (e) {
+          var p = document.createElement('p'); p.className = 'env-error'; p.textContent = item.title + ': ' + e.message; sec.appendChild(p);
+          if (window.console) console.error(e);
+        }
+      });
+    });
+    try { roomSection(root, env); } catch (e) { if (window.console) console.error(e); }
+  }
+
+  render();
+  // Models use themed colours; the page rebuilds its own canvases on a palette change.
+  if (K.onPaletteChange) K.onPaletteChange(function () { cache = new WeakMap(); render(); });
+})();
+</script>
+</body>
+</html>

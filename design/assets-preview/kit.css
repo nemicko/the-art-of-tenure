@@ -1,0 +1,286 @@
+/* The Art of Tenure — asset preview shell in Style ServerRoom.
+   Square corners, thin outlines, no glow, pixel-mono labels, keycap buttons.
+   Colours come from CSS variables that kit.js rewrites when the palette set changes. */
+
+:root {
+  --tk-page: #1b1d1f;
+  --tk-panel: #222628;
+  --tk-line: #3d4a4c;
+  --tk-ink: #ece8df;
+  --tk-muted: #8fa3a3;
+  --tk-floor-0: #2b3b3d;
+  --tk-floor-1: #293739;
+  --tk-floorEdge: #33474a;
+  --tk-wallEdge: #9fc9c9;
+  --tk-faculty: #e8913a;
+  --tk-machine: #4fd1d9;
+  --tk-signal: #f2b632;
+  --tk-threat: #e5484d;
+  --tk-outline: #0d1012;
+  --tk-stageLight: #cdd4cf;
+  --tk-label: VT323, ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --tk-display: Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif-condensed, sans-serif;
+  --tk-stage: var(--tk-floor-0);
+  --tk-stage-alt: var(--tk-floor-1);
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--tk-page); }
+
+body.tk-body, body {
+  margin: 0;
+  background: var(--tk-page);
+  color: var(--tk-ink);
+  font-family: var(--tk-label);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+canvas, .tk-px {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+a { color: var(--tk-wallEdge); }
+a:hover { color: var(--tk-signal); }
+
+/* ------------------------------------------------------------- header */
+.tk-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 12px 20px;
+  background: var(--tk-panel);
+  border-bottom: 1px solid var(--tk-line);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.tk-brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--tk-ink);
+}
+.tk-brand:hover { color: var(--tk-ink); }
+
+/* the mark: an amber crosshair in a dark square tile with a thin outline */
+.tk-mark {
+  align-self: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--tk-line);
+  background:
+    linear-gradient(var(--tk-signal), var(--tk-signal)) center / 2px 12px no-repeat,
+    linear-gradient(var(--tk-signal), var(--tk-signal)) center / 12px 2px no-repeat,
+    var(--tk-page);
+}
+
+.tk-title {
+  font-family: var(--tk-display);
+  font-weight: 900;
+  font-size: 24px;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  line-height: 1;
+}
+
+.tk-sub {
+  color: var(--tk-signal);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 13px;
+}
+
+.tk-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 auto; }
+
+.tk-navlink {
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  color: var(--tk-muted);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 13px;
+}
+.tk-navlink:hover { color: var(--tk-ink); border-color: var(--tk-line); }
+.tk-navlink.tk-on { color: var(--tk-ink); border-color: var(--tk-line); border-bottom-color: var(--tk-signal); }
+
+.tk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.tk-label {
+  color: var(--tk-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  margin-left: 8px;
+}
+
+/* ------------------------------------------------------------- keycaps */
+.tk-key {
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  padding: 5px 9px 6px;
+  color: var(--tk-ink);
+  background: var(--tk-page);
+  border: 1px solid var(--tk-line);
+  border-bottom-width: 3px;
+  border-radius: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.tk-key:hover { border-color: var(--tk-muted); }
+.tk-key:active { border-bottom-width: 1px; margin-top: 2px; }
+.tk-key:focus-visible { outline: 1px solid var(--tk-signal); outline-offset: 2px; }
+.tk-key.tk-on { color: var(--tk-page); background: var(--tk-ink); border-color: var(--tk-ink); }
+
+.tk-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+/* ------------------------------------------------------------- content */
+.tk-main { max-width: 1500px; margin: 0 auto; padding: 22px 20px 48px; }
+
+.tk-pagehead { margin-bottom: 8px; }
+
+.tk-h1 {
+  margin: 0 0 6px;
+  font-family: var(--tk-display);
+  font-weight: 900;
+  font-size: 40px;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.tk-section { margin-top: 30px; }
+
+.tk-h2 {
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--tk-line);
+  font-family: var(--tk-label);
+  font-weight: 400;
+  font-size: 17px;
+  color: var(--tk-signal);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.tk-intro { margin: 6px 0 12px; max-width: 86ch; color: var(--tk-muted); }
+.tk-pagehead .tk-intro { color: var(--tk-ink); }
+
+.tk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+  align-items: start;
+  margin-top: 12px;
+}
+.tk-grid:empty { display: none; }
+
+.tk-card {
+  min-width: 0;
+  padding: 12px 14px 14px;
+  background: var(--tk-panel);
+  border: 1px solid var(--tk-line);
+  border-radius: 0;
+}
+.tk-card.tk-wide { grid-column: 1 / -1; }
+
+.tk-h3 {
+  margin: 0 0 2px;
+  font-family: var(--tk-label);
+  font-weight: 400;
+  font-size: 16px;
+  color: var(--tk-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.tk-record {
+  display: block;
+  margin-bottom: 8px;
+  font-family: var(--tk-label);
+  font-size: 12px;
+  color: var(--tk-muted);
+  overflow-wrap: anywhere;
+}
+
+.tk-cardbody { margin-top: 8px; overflow-x: auto; }
+
+.tk-note { margin: 10px 0 0; color: var(--tk-muted); font-size: 14px; }
+.tk-error { color: var(--tk-threat); }
+
+.tk-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+
+/* a canvas on the stage: the floor colour, so readability is judged as in the game */
+.tk-fig { margin: 0; }
+.tk-stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px;
+  background: var(--tk-stage);
+  border: 1px solid var(--tk-line);
+}
+.tk-stage canvas { display: block; }
+.tk-cap {
+  margin-top: 3px;
+  color: var(--tk-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+/* palette swatches */
+.tk-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.tk-swatch { width: 92px; font-size: 12px; color: var(--tk-muted); }
+.tk-chip { display: flex; height: 34px; border: 1px solid var(--tk-line); }
+.tk-chip > span { flex: 1; }
+.tk-swatch b { display: block; margin-top: 3px; font-weight: 400; color: var(--tk-ink); text-transform: uppercase; letter-spacing: 0.06em; }
+
+/* small status tag, e.g. "in progress", "not built yet" */
+.tk-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid var(--tk-line);
+  color: var(--tk-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.tk-tag.tk-ok { color: var(--tk-machine); border-color: var(--tk-machine); }
+.tk-tag.tk-wip { color: var(--tk-signal); border-color: var(--tk-signal); }
+
+.tk-list { margin: 6px 0 0; padding-left: 18px; color: var(--tk-muted); }
+.tk-list li { margin: 2px 0; }
+.tk-list b { color: var(--tk-ink); font-weight: 400; }
+
+.tk-footer {
+  padding: 14px 20px 24px;
+  border-top: 1px solid var(--tk-line);
+  color: var(--tk-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ------------------------------------------------------------- light background
+   Only the stage behind the sprites turns light: it checks silhouettes and outlines
+   against a bright ground. The shell stays in Style ServerRoom. */
+body.tk-light { --tk-stage: var(--tk-stageLight); --tk-stage-alt: var(--tk-stageLight); }
+
+@media (max-width: 720px) {
+  .tk-header { padding: 10px 12px; position: static; }
+  .tk-main { padding: 16px 12px 40px; }
+  .tk-grid { grid-template-columns: 1fr; }
+  .tk-h1 { font-size: 30px; }
+}

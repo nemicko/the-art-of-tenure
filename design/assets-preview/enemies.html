@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Enemies · The Art of Tenure · asset preview</title>
+<link rel="stylesheet" href="kit.css">
+<style>
+  /* Only what this page needs beyond kit.css. */
+  .en-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .en-fig { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  .en-fig canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+  .en-cap { font-family: VT323, ui-monospace, monospace; font-size: 14px; opacity: .8; }
+  .en-stats { font-family: VT323, ui-monospace, monospace; font-size: 15px; border-collapse: collapse; margin: 4px 0; }
+  .en-stats td { padding: 1px 10px 1px 0; vertical-align: top; }
+  .en-wait { font-family: VT323, ui-monospace, monospace; font-size: 20px; padding: 24px; }
+  .en-pending { font-family: VT323, ui-monospace, monospace; font-size: 16px; opacity: .7; padding: 8px 0; }
+  .en-floor { padding: 12px; display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+  .en-screen { font-family: VT323, ui-monospace, monospace; font-size: 16px; line-height: 1.15;
+    padding: 8px 10px; max-width: 420px; border: 1px solid; white-space: pre-wrap; }
+  .en-screen b { font-weight: normal; }
+  .en-err { font-family: VT323, ui-monospace, monospace; font-size: 15px; }
+</style>
+<script src="kit.js"></script>
+<script src="data/enemies.js"></script>
+</head>
+<body>
+<script>
+(function () {
+  'use strict';
+  var K = window.TenureKit;
+  if (!K || typeof K.page !== 'function') {
+    var p = document.createElement('p');
+    p.className = 'en-wait';
+    p.style.cssText = 'background:#1b1d1f;color:#ece8df;margin:0;min-height:100vh;';
+    p.textContent = 'Kit not ready yet — reload in a minute';
+    document.body.appendChild(p);
+    return;
+  }
+
+  // Page meta: one section per asset. Assets not yet in the data file show as "in progress".
+  var SECTIONS = [
+    { key: 'grunt', title: 'Grunt · the auto-grader',
+      intro: 'Runs at the player and stamps them on contact. A walking exam scanner: scanner-eye face, paper in and out, a red-ink stamp as its only weapon.',
+      model: 'grunt', main: 'grunt-walk',
+      anims: ['grunt-idle', 'grunt-walk', 'grunt-attack', 'grunt-hit', 'grunt-destroyed', 'grunt-spawn'],
+      record: 'tenure.gameplay#Record:Enemy[grunt]',
+      row: '**grunt** — The auto-grader. Runs at the player and damages them on contact.',
+      stats: [['attack', 'contact'], ['health', '20'], ['damage', '5'], ['attackSeconds', '1.0'], ['speed', '3 tiles/s'], ['threat', '1'], ['firstRoom', '1']] },
+    { key: 'drone', title: 'Drone · the chatbot drone',
+      intro: 'Hovers, keeps its distance and shoots confident nonsense. A hovering disc with one eye and a speech bubble: before every shot the typing dots fill red one by one and the bubble grows (the 0.5 s aim of DRONE-FIRE).',
+      model: 'drone', main: 'drone-hover',
+      anims: ['drone-hover', 'drone-move', 'drone-aim', 'drone-shoot', 'drone-hit', 'drone-destroyed', 'drone-spawn'],
+      extra: ['drone-shot'],
+      record: 'tenure.gameplay#Record:Enemy[drone]',
+      row: '**drone** — The chatbot drone. Keeps its distance and shoots confident nonsense.',
+      stats: [['attack', 'shot'], ['health', '30'], ['damage', '6'], ['attackSeconds', '1.5'], ['speed', '2.5 tiles/s'], ['threat', '2'], ['firstRoom', '2']] },
+    { key: 'slide-bot', title: 'Slide-bot · the projector robot',
+      intro: 'Slow, tough, contact damage. A projector head with a slide carousel on top and slide 47 of 212 on its chest.',
+      model: 'slide-bot', main: 'slide-bot-walk',
+      anims: ['slide-bot-idle', 'slide-bot-walk', 'slide-bot-attack', 'slide-bot-hit', 'slide-bot-destroyed', 'slide-bot-spawn'],
+      record: 'tenure.gameplay#Record:Enemy[slide-bot]',
+      row: '**slide-bot** — A slow projector robot that is hard to stop.',
+      stats: [['attack', 'contact'], ['health', '100'], ['damage', '15'], ['attackSeconds', '1.5'], ['speed', '1.5 tiles/s'], ['threat', '4'], ['firstRoom', '3']] },
+    { key: 'server', title: 'The Server · final room (2 × 2 tiles)',
+      intro: 'Takes damage only in the final room, fires rings of shots, calls two drones once at half health and comments on the round like a cheerful administration email.',
+      model: 'server', main: 'server-idle',
+      anims: ['server-idle', 'server-ring', 'server-half', 'server-call', 'server-hit', 'server-destroyed'],
+      extra: ['server-damaged', 'server-ring-shot'],
+      record: 'tenure.gameplay#Requirements[SERVER-LAST]',
+      row: '**SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is always visible. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning.',
+      stats: [['serverMaxHealth', '1500'], ['serverRingShots', '8'], ['serverRingDamage', '8'], ['serverRingIntervalSeconds', '3'], ['drones called', '2, once, at half health']] },
+    { key: 'spawn', title: 'Spawn effect · machines appearing',
+      intro: 'One effect for every enemy: a cyan scan pad with rising beams and a scan ring; inside it the machine is printed layer by layer from the floor up (the per-enemy "spawn" animations in each section).',
+      model: 'spawn-pad', main: 'spawn',
+      anims: ['spawn'],
+      record: '',
+      row: '', stats: [] }
+  ];
+
+  var main = K.page({
+    title: 'Enemies',
+    subtitle: 'Machines of the Server Room · grunt, drone, slide-bot, the Server, spawn',
+    current: 'enemies'
+  });
+  var D = (window.TenureAssets && window.TenureAssets.enemies) || { models: {}, animations: {} };
+
+  // Custom cards (line-up, frame sheets, Server screen) redraw on a palette change;
+  // the showAsset cards redraw themselves.
+  var redraws = [];
+  function custom(section, opts, draw) {
+    var c = K.card(section, opts);
+    if (opts.wide) c.el.classList.add('tk-wide');
+    function run() {
+      c.body.textContent = '';
+      safe(c.body, opts.title, function () { draw(c.body); });
+    }
+    run();
+    redraws.push(run);
+    return c;
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function safe(host, label, fn) {
+    try { return fn(); } catch (err) {
+      if (window.console) console.error(label, err);
+      host.appendChild(el('p', 'tk-note tk-error', label + ': ' + (err && err.message ? err.message : err)));
+    }
+  }
+
+  function statsTable(s) {
+    var t = el('table', 'en-stats');
+    s.stats.forEach(function (r) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, r[0]));
+      tr.appendChild(el('td', null, r[1]));
+      t.appendChild(tr);
+    });
+    return t;
+  }
+
+  function noteFor(s) {
+    var parts = [];
+    if (s.row) parts.push(s.row.replace(/\*\*/g, ''));
+    if (s.stats.length) parts.push(s.stats.map(function (r) { return r[0] + ' ' + r[1]; }).join(' · '));
+    return parts.join(' — ');
+  }
+
+  function figure(parent, canvas, caption) {
+    if (K.figure) return K.figure(parent, canvas, caption);
+    var f = el('div', 'en-fig'); f.appendChild(canvas); f.appendChild(el('div', 'en-cap', caption)); parent.appendChild(f); return f;
+  }
+
+  function sheets(body, list) {
+    list.forEach(function (a) {
+      var row = el('div', 'tk-row');
+      body.appendChild(row);
+      figure(row, K.sheet(a.frames, { view: 'flat', scale: 2, gap: 6 }), a.name + ' · ' + a.frames.length + ' f @ ' + a.fps + ' fps' + (a.loop ? ' · loop' : ' · once') + ' · 2D ×2');
+      if (a.note) row.appendChild(el('p', 'tk-note', a.note));
+    });
+  }
+
+  function lineup(body) {
+    var ch = window.TenureAssets && window.TenureAssets.characters;
+    var list = [];
+    if (ch && ch.models && ch.models.player) list.push(ch.models.player);
+    ['grunt', 'drone', 'slide-bot', 'server'].forEach(function (id) { if (D.models[id]) list.push(D.models[id]); });
+    var row = el('div', 'tk-row');
+    body.appendChild(row);
+    list.forEach(function (m) { figure(row, K.renderFlat(m, { scale: 1 }), m.id + ' · ×1 (game)'); });
+    var row2 = el('div', 'tk-row');
+    body.appendChild(row2);
+    list.forEach(function (m) { figure(row2, K.renderFlat(m, { scale: 2 }), m.id + ' · ×2'); });
+  }
+
+  function serverScreen(body) {
+    (D.serverComments || []).forEach(function (l) {
+      var s = el('div', 'en-screen');
+      s.style.background = K.color('outline');
+      s.style.color = K.color('machine');
+      s.style.borderColor = K.color('teal');
+      var b = el('b', null, l.when + '\n');
+      b.style.color = K.color('muted');
+      s.appendChild(b);
+      s.appendChild(document.createTextNode(l.text));
+      body.appendChild(s);
+    });
+  }
+
+  var top = K.section(main, 'Line-up', 'Machines are cyan, teal and cold white; red only on attack parts, shots and alarms (THREAT-RED). Threat reads by size: grunt < drone < slide-bot < Server. The player stands left for scale when the characters page is ready.');
+  custom(top, { title: 'All machines at game scale', record: '', note: 'Top-down 2D (the only game view): ×1 is game scale (32 px per tile), then ×2, on the floor colour.', wide: true }, lineup);
+
+  SECTIONS.forEach(function (s) {
+    var sec = K.section(main, s.title, s.intro);
+    var m = D.models[s.model];
+    if (!m) {
+      var c = K.card(sec, { title: s.title, record: s.record, note: noteFor(s) });
+      c.body.appendChild(el('div', 'en-pending', 'in progress — reload in a few minutes'));
+      return;
+    }
+    var list = s.anims.map(function (id) { return D.animations[id]; }).filter(Boolean);
+    safe(sec, s.model, function () {
+      var card = K.showAsset(sec, m, { title: m.name, record: s.record || m.record, note: noteFor(s), anim: list,
+        facings: s.key !== 'spawn' });
+      if (card && card.el) card.el.classList.add('tk-wide');
+    });
+    if (s.stats.length) {
+      safe(sec, 'stats', function () {
+        var c = K.card(sec, { title: 'Record row and stats', record: s.record, note: s.extraNote || '' });
+        c.body.appendChild(el('p', 'tk-note', s.row.replace(/\*\*/g, '')));
+        c.body.appendChild(statsTable(s));
+      });
+    }
+    (s.extra || []).forEach(function (id) {
+      var x = D.models[id];
+      if (x) safe(sec, id, function () { K.showAsset(sec, x, { title: x.name, record: x.record, note: x.note || '', facings: false }); });
+    });
+    if (s.key === 'server' && D.serverComments) {
+      custom(sec, { title: 'Server screen · comments on the round', record: 'tenure.gameplay#Requirements[SATIRE]',
+        note: 'The front screen of the Server is the text area (model.screen gives its voxels). Proposed lines in the tone of a cheerful administration email; Game Design owns the wording.' }, serverScreen);
+    }
+    var missing = s.anims.filter(function (id) { return !D.animations[id]; });
+    if (list.length) {
+      custom(sec, { title: 'Frame sheets', record: '', note: missing.length ? 'Still in progress: ' + missing.join(', ') : '', wide: true },
+        function (body) { sheets(body, list); });
+    }
+  });
+
+  if (typeof K.onPaletteChange === 'function') {
+    K.onPaletteChange(function () { redraws.forEach(function (fn) { fn(); }); });
+  }
+})();
+</script>
+</body>
+</html>

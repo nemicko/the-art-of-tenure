@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Art of Tenure — Asset preview</title>
+<link rel="stylesheet" href="kit.css">
+</head>
+<body>
+<script src="kit.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = TenureKit;
+
+  // --- demo models (looks only; the real assets live on the asset pages) -----
+  var tile = K.make('demo-tile', [16, 16, 1], { a: 'floor', e: 'floorEdge' }, function (x, y) {
+    return (x === 15 || y === 15) ? 'e' : 'a';
+  });
+  var figure = K.make('demo-figure', [8, 6, 16], { a: 'faculty', c: 'cream', s: 'skin', k: 'outline', t: 'faculty*0.7' }, function (x, y, z) {
+    if (z === 15) return 'k';                                                      // mortarboard
+    if (z >= 10) return (x >= 1 && x <= 6) ? ((y === 5 && z === 12 && (x === 2 || x === 5)) ? 'k' : 's') : '.';
+    if (z >= 4) return (x >= 1 && x <= 6 && y >= 1 && y <= 4) ? ((y === 4 && x >= 3 && x <= 4) ? 'c' : 'a') : '.';
+    return ((x === 1 || x === 2 || x === 5 || x === 6) && y >= 2 && y <= 3) ? 't' : '.';
+  });
+  var machineBox = K.make('demo-machine', [10, 10, 10], { m: 'machine', t: 'teal', k: 'outline' }, function (x, y, z) {
+    if (z < 2) return ((x < 3 || x > 6) && y > 2 && y < 7) ? 't' : '.';
+    if (y === 9 && z >= 5 && z <= 7 && x >= 2 && x <= 7) return (x === 3 || x === 6) && z === 6 ? 'm' : 'k';
+    return z === 9 ? 'm' : 't';
+  });
+  var cover = K.make('demo-cover', [16, 16, 12], { c: 'cover', s: 'signal', k: 'outline' }, function (x, y, z) {
+    return (z >= 9 && z <= 10 && ((x + y + z) % 6 < 3)) ? 's' : 'c';
+  });
+
+  /** Draw sprites onto one canvas so that their floor anchors meet at given points. */
+  function compose(w, h, items, scale) {
+    var c = document.createElement('canvas');
+    c.width = w * scale; c.height = h * scale; c.className = 'tk-px';
+    var ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    items.forEach(function (it) {
+      ctx.drawImage(it.sprite, it.x * scale - it.sprite.tkAnchor.x, it.y * scale - it.sprite.tkAnchor.y);
+    });
+    return c;
+  }
+
+  var PAGE_INFO = {
+    characters: 'Player, three Allies, glitch tell, animations.',
+    enemies: 'Grunt, drone, slide-bot and the Server.',
+    weapons: 'Red pen, chalk shotgun, citation gun, shots and effects.',
+    environment: 'Tiles, cover per room, doors, chest, props.',
+    ui: 'HUD, controls legend, repair UI, warnings.',
+    screens: 'Composed screens in both views.'
+  };
+  var loadState = {};   // page -> 'loading' | 'done'
+
+  function describe(name) {
+    var data = (window.TenureAssets || {})[name];
+    if (!data) return null;
+    var models = data.models ? Object.keys(data.models) : [];
+    var anims = data.animations ? Object.keys(data.animations) : [];
+    var other = Object.keys(data).filter(function (k) { return k !== 'models' && k !== 'animations'; });
+    var parts = [];
+    if (models.length) parts.push(models.length + ' models');
+    if (anims.length) parts.push(anims.length + ' animations');
+    if (!parts.length && other.length) parts.push(other.length + ' data groups');
+    return { text: parts.join(', ') || 'data registered', models: models.map(function (k) { return data.models[k]; }) };
+  }
+
+  function fillPageCard(name, card) {
+    card.body.textContent = '';
+    var info = describe(name), tag = document.createElement('span');
+    tag.className = 'tk-tag ' + (info ? 'tk-ok' : (loadState[name] === 'done' ? '' : 'tk-wip'));
+    tag.textContent = info ? info.text : (loadState[name] === 'done' ? 'not built yet' : 'checking …');
+    card.body.appendChild(tag);
+    if (info && info.models.length) {
+      var row = document.createElement('div');
+      row.className = 'tk-row';
+      row.style.marginTop = '10px';
+      info.models.filter(function (m) { return m && m.size && m.size[0] <= 20 && m.size[2] <= 24; }).slice(0, 5).forEach(function (m) {
+        try { K.figure(row, K.renderFlat(m, { scale: 1 })); } catch (e) { /* a broken model must not break the overview */ }
+      });
+      card.body.appendChild(row);
+    }
+    var keys = document.createElement('div');
+    keys.className = 'tk-keys';
+    var a = document.createElement('a');
+    a.className = 'tk-key';
+    a.href = name + '.html';
+    a.style.textDecoration = 'none';
+    a.textContent = 'Open ' + name;
+    keys.appendChild(a);
+    card.body.appendChild(keys);
+  }
+
+  function build() {
+    var main = K.page({
+      title: 'Overview',
+      subtitle: 'Voxel assets for the 2D top-down view of the game, in Style ServerRoom. Models name palette tokens, so the palette switch above recolours every page. Draft for review, not the final look.',
+      current: 'index'
+    });
+
+    // --- concept ---------------------------------------------------------------
+    var s1 = K.section(main, 'Concept', 'A dark, quiet university that machines have tidied up: cold rooms, warm people, amber signs, and red only when something is about to hurt you. Full art direction: CONCEPT.md.');
+    var c1 = K.card(s1, { title: 'Rules for every asset' });
+    c1.body.innerHTML = '<ul class="tk-list">' +
+      '<li><b>Silhouette first</b> — readable at game scale (×1) on the floor colour.</li>' +
+      '<li><b>Warm faculty, cold machines</b> — amber for signals, red only for threats.</li>' +
+      '<li><b>No noise</b> — at most 5 colours per model, one joke detail per asset.</li>' +
+      '<li><b>Kit does the light</b> — top face 1.0, front face 0.8, 1 px outline, contact shadow.</li>' +
+      '<li><b>Satire in props</b> — university life against AI hype, no real people.</li></ul>';
+    var c2 = K.card(s1, { title: 'Colour roles', note: 'A warm figure against cold machines and cover with a hazard stripe.' });
+    var row = document.createElement('div');
+    row.className = 'tk-row';
+    c2.body.appendChild(row);
+    K.figure(row, K.renderFlat(figure, { scale: 3 }), 'faculty');
+    K.figure(row, K.renderFlat(machineBox, { scale: 3 }), 'machine');
+    K.figure(row, K.renderFlat(cover, { scale: 3 }), 'cover + signal');
+    var c3 = K.card(s1, { title: 'Animation', note: 'All frames are full voxel models built with TenureKit.variant.' });
+    c3.body.innerHTML = '<ul class="tk-list">' +
+      '<li><b>Idle</b> 2 frames @ 2 fps · <b>Walk</b> 4 @ 8 · <b>Hover</b> 4 @ 6</li>' +
+      '<li><b>Shoot</b> 3 @ 12 · <b>Hit flash</b> 2 @ 12 · <b>Death</b> 5 @ 10</li>' +
+      '<li><b>Glitch tell</b> 6 @ 12, the same for the Impostor and a false tell</li>' +
+      '<li><b>Jam</b> 4 @ 8 · <b>Door, chest</b> 3 @ 8</li></ul>';
+
+    // --- palette ---------------------------------------------------------------
+    var s2 = K.section(main, 'Palette', 'Two sets with the same token names. ServerRoom is the binding Style and the default. Retro maps the PICO-8 colours of the closed PR #8 onto the same tokens and stays only for comparison.');
+    Object.keys(K.sets).forEach(function (setName) {
+      var card = K.card(s2, { title: setName + (setName === K.paletteSet ? ' · active' : ''), note: setName === 'serverroom' ? 'Style ServerRoom (aim/tenure/tenure.aim).' : 'PR #8, development/player-and-movement: an example of a possible look.' });
+      card.el.classList.add('tk-wide');
+      var wrap = document.createElement('div');
+      wrap.className = 'tk-swatches';
+      Object.keys(K.sets[setName]).forEach(function (token) {
+        var v = K.sets[setName][token], list = Array.isArray(v) ? v : [v];
+        var sw = document.createElement('div');
+        sw.className = 'tk-swatch';
+        var chip = document.createElement('div');
+        chip.className = 'tk-chip';
+        list.forEach(function (hex) {
+          var part = document.createElement('span');
+          part.style.background = hex;
+          chip.appendChild(part);
+        });
+        sw.appendChild(chip);
+        var b = document.createElement('b');
+        b.textContent = token;
+        sw.appendChild(b);
+        sw.appendChild(document.createTextNode(list.join(' ')));
+        wrap.appendChild(sw);
+      });
+      card.body.appendChild(wrap);
+      card.body.appendChild(K.button('Use ' + setName, function () { K.setPalette(setName); }));
+    });
+
+    // --- scale -----------------------------------------------------------------
+    var s3 = K.section(main, 'Scale and view', 'The game is 2D, seen from above, with a 2.5D look. One tile is 16 × 16 voxels = 32 × 32 px. A voxel is 2 × 2 px from above, and every voxel of height lifts the top by 1 px and shows 1 px of front face, so walls, cover and figures stand.');
+    var cs = K.card(s3, { title: 'Tiles with a figure, a machine and cover', note: 'Left: game scale (×1). Right: ×4. The figure is 8 × 6 × 16 voxels and stands on a tile centre; the cover block fills one tile.' });
+    var r3 = document.createElement('div');
+    r3.className = 'tk-row';
+    cs.body.appendChild(r3);
+    function scene(scale) {
+      var items = [], o = { scale: scale };
+      for (var ty = 0; ty < 2; ty++) for (var tx = 0; tx < 3; tx++) {
+        items.push({ sprite: K.renderFlat(tile, { outline: false, scale: scale }), x: 19 + tx * 32, y: 32 + ty * 32 });
+      }
+      items.push({ sprite: K.renderFlat(cover, o), x: 19 + 64, y: 32 });
+      items.push({ sprite: K.renderFlat(machineBox, o), x: 19 + 32, y: 32 });
+      items.push({ sprite: K.renderFlat(figure, o), x: 19, y: 64 });
+      return compose(102, 84, items, scale);
+    }
+    K.figure(r3, scene(1), '×1');
+    K.figure(r3, scene(4), '×4');
+    cs.el.classList.add('tk-wide');
+    var cf = K.card(s3, { title: 'Why the 2D view shows a front face', note: 'Strict plan view (0 px per voxel of height) turns a figure into its hat. A full front elevation (2 px) makes walls a tile tall. 1 px keeps the footprint exact and gives the "short front face" of FLAT-VIEW; Game Design accepted it.' });
+    var r4 = document.createElement('div');
+    r4.className = 'tk-row';
+    cf.body.appendChild(r4);
+    [0, 1, 2].forEach(function (zs) {
+      K.figure(r4, K.sheet([figure, machineBox, cover], { view: 'flat', scale: 2, zStep: zs, gap: 6 }), zs + ' px per voxel of height' + (zs === 1 ? ' · chosen' : ''));
+    });
+
+    // --- studies and export -----------------------------------------------------
+    var s5 = K.section(main, 'Scale and export', 'How big the assets are in the real game frame, and the PNG strips for the texture manifest of Development (PR #14).');
+    [['scale-study.html', 'Scale study', 'Lecture hall 2a in a 1280 × 720 frame in four scale options, with the review of what fails at game scale and a recommendation.'],
+     ['export.html', 'Texture export', 'Every manifest key as a PNG strip at the manifest frame size, with the manifest entries to paste.']].forEach(function (d) {
+      var card = K.card(s5, { title: d[1], note: d[2] });
+      var a = document.createElement('a');
+      a.className = 'tk-key';
+      a.href = d[0];
+      a.style.textDecoration = 'none';
+      a.textContent = 'Open ' + d[1];
+      card.body.appendChild(a);
+    });
+
+    // --- pages -----------------------------------------------------------------
+    var s4 = K.section(main, 'Pages', 'Each page is built by its own agent against CONTRACT.md and CONCEPT.md, and is updated while it is being built.');
+    K.pages.slice(1).forEach(function (name) {
+      var card = K.card(s4, { title: name, note: PAGE_INFO[name] });
+      fillPageCard(name, card);
+      if (!loadState[name]) {
+        loadState[name] = 'loading';
+        var sc = document.createElement('script');
+        sc.src = 'data/' + name + '.js';
+        sc.onload = sc.onerror = function () {
+          loadState[name] = 'done';
+          var live = document.querySelector('[data-page-card="' + name + '"]');
+          if (live) fillPageCard(name, { body: live });
+        };
+        document.head.appendChild(sc);
+      }
+      card.body.setAttribute('data-page-card', name);
+    });
+  }
+
+  build();
+  K.onPaletteChange(build);
+})();
+</script>
+</body>
+</html>
