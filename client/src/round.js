@@ -13,6 +13,7 @@ import { GENERATOR_VERSION } from '/shared/levelGenerator.js';
 import { resultFromRound } from '/shared/resultRules.js';
 import { api } from './api.js';
 import { assets } from './assets.js';
+import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 
 const VIEW_KEY = 'tenure.roundView'; // separate from the level viewer's choice
@@ -50,6 +51,7 @@ class Sound {
   constructor(button) {
     this.button = button;
     this.ctx = null;
+    this.played = [];
     let stored = null;
     try {
       stored = localStorage.getItem('tenure.sound');
@@ -69,6 +71,18 @@ class Sound {
       localStorage.setItem('tenure.sound', on ? 'on' : 'off');
     } catch {
       // Not remembered.
+    }
+  }
+
+  /** Plays a list of notes (see sounds.js); silent while sound is off. Every call is noted in `played` for tests. */
+  play(name, notes) {
+    if (!notes) return;
+    if (this.on) {
+      this.played.push(name);
+      if (this.played.length > 100) this.played.shift();
+    }
+    for (const n of notes) {
+      setTimeout(() => this.blip(n.f, n.d, n.type, n.gain), n.at * 1000);
     }
   }
 
@@ -320,15 +334,9 @@ export class RoundGame {
   /** Turns the events of the steps into feedback (HIT-FEEDBACK). */
   consume() {
     for (const ev of this.state.events.splice(0)) {
-      if (ev.type === 'fire') this.sound.blip(ev.weapon === 'chalk-shotgun' ? 110 : 520, 0.05);
-      else if (ev.type === 'hit') {
-        this.fx.flash[ev.target] = 0.12;
-        this.sound.blip(300, 0.06, 'triangle');
-      }
-      else if (ev.type === 'player-hit') {
-        this.fx.hurt = 0.4;
-        this.sound.blip(90, 0.12, 'sawtooth');
-      }
+      this.sound.play(ev.type === 'tell' ? `tell:${ev.sabotage}` : ev.type, soundFor(ev));
+      if (ev.type === 'hit') this.fx.flash[ev.target] = 0.12;
+      else if (ev.type === 'player-hit') this.fx.hurt = 0.4;
       else if (ev.type === 'pickup') this.say(`${WEAPON_LABELS[ev.weapon]} aufgenommen – Q wechselt die Waffe`);
       else if (ev.type === 'switch') this.say(`Waffe: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} erledigt`);

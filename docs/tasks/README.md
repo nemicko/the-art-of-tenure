@@ -20,7 +20,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T09](T09.md) | C Finale | Server-Raum: Server, Ringschüsse, Drohnen bei halber Gesundheit | T02 | **fertig** |
 | [T10](T10.md) | C Finale | Ergebnisse speichern und Rangliste | T03, T08 | **fertig** |
 | [T11](T11.md) | C Finale | Testmodus für Quality Control | T08, T09 | **fertig** |
-| [T12](T12.md) | C Finale | Sound und Hinweiston der Tells | T07 | offen |
+| [T12](T12.md) | C Finale | Sound und Hinweiston der Tells | T07 | **fertig** |
 | [T13](T13.md) | C Finale | Isometrische Ansicht: alle neuen Dinge auch dort | T09 | offen |
 | [T20](T20.md) | D ROOT ACCESS (Mehrspieler) | [Architect zuerst] Mehrspieler: Server entscheidet, Verbindung, Lobby | T01–T13, Entscheidung des Architects | offen |
 | [T21](T21.md) | D ROOT ACCESS (Mehrspieler) | Terminals und SI-Netz: Hacken, Körper bleibt stehen | T20 | offen |
