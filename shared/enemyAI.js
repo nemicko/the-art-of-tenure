@@ -1,9 +1,12 @@
 /**
+ * Provisional until the Architect ControllerContract (tenure.hoersaal_demo.architect)
+ * is published. Adapt this interface at the integration boundary when that contract lands.
+ *
  * Enemy Controllers consume an observation for one simulation step:
  * { step, tiles, self: { id, type, x, y }, player: { x, y } }.
  * The room grid is an array of strings. x is the column, y is the row, and
- * tile centres are (col + 0.5, row + 0.5). #, c, E, X, K, S and T are solid
- * for movement and sight. E and X represent closed doors during combat.
+ * tile centres are (col + 0.5, row + 0.5). #, c, E, X, K, S and T block
+ * movement. Only walls (#) and cover (c) block sight within the room.
  *
  * A Controller returns the same input shape as a human Controller:
  * { move: { x, y }, aim: { x, y }, attack }. move is a unit direction or
@@ -51,9 +54,16 @@ export const ENEMY = Object.freeze({
 // proposed by Quality Control in tenure.gameplay DRONE-DISTANCE / DRONE-SIGHT, pending Game Design
 export const DRONE_RULES = Object.freeze({ keepMinTiles: 4, keepMaxTiles: 6, fireRangeTiles: 8 });
 
-export function isSolid(tiles, col, row) {
+export function blocksMove(tiles, col, row) {
   const tile = tiles[row]?.[col];
   return tile === undefined || '#cEXKST'.includes(tile);
+}
+
+export const isSolid = blocksMove;
+
+export function blocksSight(tiles, col, row) {
+  const tile = tiles[row]?.[col];
+  return tile === undefined || tile === '#' || tile === 'c';
 }
 
 export function hasLineOfSight(tiles, a, b) {
@@ -68,19 +78,21 @@ export function hasLineOfSight(tiles, a, b) {
   const endRow = Math.floor(b.y);
 
   while (true) {
-    if (isSolid(tiles, col, row)) return false;
+    if (blocksSight(tiles, col, row)) return false;
     if (col === endCol && row === endRow) return true;
 
-    // At an exact corner the segment enters the diagonal cell directly.
     const tCol = col === endCol ? Infinity : (col + 1 - a.x) / dx;
     const tRow = row === endRow ? Infinity : (row + (rowStep > 0 ? 1 : 0) - a.y) / dy;
+    if (tCol === tRow && blocksSight(tiles, col + 1, row) && blocksSight(tiles, col, row + rowStep)) {
+      return false;
+    }
     if (tCol <= tRow) col++;
     if (tRow <= tCol) row += rowStep;
   }
 }
 
 function direction(x, y) {
-  const length = Math.hypot(x, y);
+  const length = Math.sqrt(x * x + y * y);
   return length === 0 ? { x: 0, y: 0 } : { x: x / length, y: y / length };
 }
 
@@ -90,7 +102,10 @@ export function nextStepToward(tiles, from, to) {
   const toCol = Math.floor(to.x);
   const toRow = Math.floor(to.y);
 
-  if (isSolid(tiles, fromCol, fromRow) || isSolid(tiles, toCol, toRow)) return { x: 0, y: 0 };
+  // Actors can already occupy movement blockers, for example in a doorway.
+  if (tiles[fromRow]?.[fromCol] === undefined || tiles[toRow]?.[toCol] === undefined) {
+    return { x: 0, y: 0 };
+  }
   if (fromCol === toCol && fromRow === toRow) return direction(to.x - from.x, to.y - from.y);
 
   // Reverse BFS. The first discovery of the origin gives its next tile.
@@ -104,10 +119,10 @@ export function nextStepToward(tiles, from, to) {
     for (const [dc, dr] of neighbours) {
       const nextCol = col + dc;
       const nextRow = row + dr;
-      if (isSolid(tiles, nextCol, nextRow) || visited[nextRow][nextCol]) continue;
       if (nextCol === fromCol && nextRow === fromRow) {
         return direction(col + 0.5 - from.x, row + 0.5 - from.y);
       }
+      if (blocksMove(tiles, nextCol, nextRow) || visited[nextRow][nextCol]) continue;
       visited[nextRow][nextCol] = 1;
       queue.push([nextCol, nextRow]);
     }
@@ -123,16 +138,41 @@ export function gruntController({ tiles, self, player }) {
   };
 }
 
+function retreatDirection(tiles, self, player, dx, dy, distance) {
+  const awayX = distance === 0 ? 1 : dx / distance;
+  const awayY = distance === 0 ? 0 : dy / distance;
+  const diagonal = Math.SQRT1_2;
+  const probeDistance = 0.5;
+  // Fixed (cos, sin) pairs ordered by decreasing distance gained at the probe.
+  // Equal gains prefer the clockwise direction in the room grid.
+  const rotations = [
+    [1, 0], [diagonal, diagonal], [diagonal, -diagonal], [0, 1],
+    [0, -1], [-diagonal, diagonal], [-diagonal, -diagonal], [-1, 0],
+  ];
+  for (const [cos, sin] of rotations) {
+    // Squared separation grows by probeDistance² + 2 * distance * probeDistance * cos.
+    if (distance * cos <= -probeDistance / 2) break;
+    const x = awayX * cos - awayY * sin;
+    const y = awayX * sin + awayY * cos;
+    const probe = { x: self.x + x * probeDistance, y: self.y + y * probeDistance };
+    if (!blocksMove(tiles, Math.floor(probe.x), Math.floor(probe.y)) &&
+        hasLineOfSight(tiles, probe, player)) {
+      return { x, y };
+    }
+  }
+  return { x: 0, y: 0 };
+}
+
 export function droneController({ tiles, self, player }) {
   const dx = self.x - player.x;
   const dy = self.y - player.y;
-  const distance = Math.hypot(dx, dy);
+  const distance = Math.sqrt(dx * dx + dy * dy);
   const visible = hasLineOfSight(tiles, self, player);
   let move = { x: 0, y: 0 };
   if (!visible || distance > DRONE_RULES.keepMaxTiles) {
     move = nextStepToward(tiles, self, player);
   } else if (distance < DRONE_RULES.keepMinTiles) {
-    move = direction(dx, dy);
+    move = retreatDirection(tiles, self, player, dx, dy, distance);
   }
   return {
     move,

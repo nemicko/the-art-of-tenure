@@ -131,7 +131,7 @@ checks: string required
   - responsible: Development
   - blocking: true
   - checks: "tenure.gameplay#Requirements[WEAPON-CHOICE]"
-- **enemy-ai** — A grunt approaches around cover and attacks on contact, a drone keeps its distance and fires only with sight, both at the attack interval of Record Enemy, and the same seed and player inputs repeat the same enemy actions; shown by automated tests and in the browser.
+- **enemy-ai** — A grunt approaches around cover and attacks on contact, a drone keeps its distance and fires only with sight, both at the attack interval of Record Enemy, and the same seed and player inputs repeat the same enemy actions; shown by automated tests.
   - stage: Build
   - responsible: QualityControl
   - blocking: true

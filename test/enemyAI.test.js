@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  CONTROLLERS, DRONE_RULES, ENEMY, droneController, gruntController,
+  CONTROLLERS, DRONE_RULES, ENEMY, blocksMove, blocksSight, droneController, gruntController,
   hasLineOfSight, isSolid, nextStepToward,
 } from '../shared/enemyAI.js';
 import { createScene, step } from './support/enemyHarness.js';
@@ -37,12 +37,16 @@ test('ENEMY matches every frozen row of tenure.gameplay Record Enemy', () => {
   for (const row of Object.values(ENEMY)) assert.ok(Object.isFrozen(row));
 });
 
-test('solid tiles include room obstacles and out-of-bounds cells', () => {
+test('movement and sight have separate blockers and both stop at the room boundary', () => {
   const tiles = ['#cEXKST.PAg'];
-  for (let col = 0; col < 7; col++) assert.equal(isSolid(tiles, col, 0), true);
-  for (let col = 7; col < 11; col++) assert.equal(isSolid(tiles, col, 0), false);
+  assert.equal(isSolid, blocksMove);
+  for (let col = 0; col < tiles[0].length; col++) {
+    assert.equal(blocksMove(tiles, col, 0), col < 7);
+    assert.equal(blocksSight(tiles, col, 0), col < 2);
+  }
   for (const [col, row] of [[-1, 0], [11, 0], [0, -1], [0, 1]]) {
-    assert.equal(isSolid(tiles, col, row), true);
+    assert.equal(blocksMove(tiles, col, row), true);
+    assert.equal(blocksSight(tiles, col, row), true);
   }
 });
 
@@ -62,6 +66,24 @@ test('sight is symmetric across floor, walls, cover and diagonal segments', () =
     assert.equal(hasLineOfSight(tiles, a, b), clear);
     assert.equal(hasLineOfSight(tiles, b, a), clear);
   }
+});
+
+test('a ray cannot pass through an exact diagonal corner between two blockers', () => {
+  const a = { x: 0.5, y: 0.5 };
+  const b = { x: 1.5, y: 1.5 };
+  assert.equal(hasLineOfSight(['.#', '#.'], a, b), false);
+  assert.equal(hasLineOfSight(['.#', 'c.'], a, b), false);
+  assert.equal(hasLineOfSight(['.#', 'c.'], b, a), false);
+  assert.equal(hasLineOfSight(['#.', '.c'], { x: 0.5, y: 1.5 }, { x: 1.5, y: 0.5 }), false);
+  assert.equal(hasLineOfSight(['.#', '..'], a, b), true);
+});
+
+test('doorways do not block sight and can be route endpoints', () => {
+  const a = { x: 0.5, y: 0.5 };
+  const b = { x: 7.5, y: 0.5 };
+  assert.equal(hasLineOfSight(['.EXKST..'], a, b), true);
+  assert.deepEqual(nextStepToward(['E..X'], a, { x: 3.5, y: 0.5 }), { x: 1, y: 0 });
+  assert.deepEqual(nextStepToward(['.E.'], a, { x: 2.5, y: 0.5 }), STAND);
 });
 
 test('pathfinding takes a deterministic shortest route around cover', () => {
@@ -93,7 +115,7 @@ test('pathfinding aims at the next tile centre or directly at a same-tile target
 test('Grunt pursues the player in the Lecture hall and deals 5 damage every 30 contact steps', () => {
   const scene = createScene({ seed: 'lecture-hall', room: 2, variant: 'a', enemies: ['grunt'] });
   const [grunt] = scene.enemies;
-  const distance = () => Math.hypot(grunt.x - scene.player.x, grunt.y - scene.player.y);
+  const distance = () => distanceBetween(grunt, scene.player);
   for (let i = 0; i < 20; i++) {
     const before = distance();
     step(scene, IDLE);
@@ -111,7 +133,7 @@ test('Grunt pursues the player in the Lecture hall and deals 5 damage every 30 c
 test('Drone retreats below 4 tiles, holds at 4–6 and approaches above 6 when it sees the player', () => {
   assert.deepEqual(DRONE_RULES, { keepMinTiles: 4, keepMaxTiles: 6, fireRangeTiles: 8 });
   assert.ok(Object.isFrozen(DRONE_RULES));
-  const self = { id: 'enemy-1', type: 'drone', x: 0.5, y: 0.5 };
+  const self = { id: 'enemy-1', type: 'drone', x: 2.5, y: 0.5 };
   for (const [distance, moveX, attack] of [
     [3, -1, true], [4, 0, true], [5, 0, true], [6, 0, true],
     [7, 1, true], [8, 1, true], [8.25, 1, false],
@@ -132,11 +154,130 @@ test('Drone routes around cover without firing when the player is hidden', () =>
   });
 });
 
-test('Drone deals 6 damage every 45 steps in sustained sight in the Lecture hall', () => {
-  const scene = createScene({ seed: 'lecture-hall', room: 2, variant: 'a', enemies: ['drone'] });
-  while (scene.step < 360) step(scene, IDLE);
-  assertAttackCadence(scene, 'drone', 'shot', 6, ENEMY.drone.attackSeconds * 30);
+test('Drone can separate from a player at the exact same position', () => {
+  const self = { id: 'enemy-1', type: 'drone', x: 2.5, y: 1.5 };
+  const tiles = ['.....', '.....', '.....'];
+  const obs = { step: 0, tiles, self, player: { x: self.x, y: self.y } };
+  const input = droneController(obs);
+  assert.deepEqual(input.move, { x: 1, y: 0 });
+  assert.equal(input.attack, true);
+  assert.deepEqual(droneController(obs), input);
 });
+
+test('Drone stays and attacks when no retreat probe can increase separation', () => {
+  const tiles = ['#####', '#...#', '##..#', '#...#', '#####'];
+  const self = { id: 'enemy-1', type: 'drone', x: 1.25, y: 1.25 };
+  const player = { x: 1.5, y: 1.5 };
+  assert.deepEqual(droneController({ step: 0, tiles, self, player }), {
+    move: STAND, aim: player, attack: true,
+  });
+});
+
+test('Drone retreat maintains sight without reversing at the reported Lecture hall cover edge', () => {
+  const scene = droneScene('a', { x: 8.5, y: 1.5 }, { x: 11.5, y: 3.5 });
+  const [drone] = scene.enemies;
+  const seesPlayer = () => hasLineOfSight(scene.tiles, drone, scene.player);
+  assert.equal(seesPlayer(), false);
+  while (scene.step < 30 && !seesPlayer()) step(scene, IDLE);
+  assert.equal(seesPlayer(), true);
+  const startDistance = distanceBetween(drone, scene.player);
+  assert.ok(startDistance < DRONE_RULES.keepMinTiles);
+  let previousMove = STAND;
+  for (let tick = 0; tick < 50; tick++) {
+    const before = { x: drone.x, y: drone.y };
+    step(scene, IDLE);
+    const move = { x: drone.x - before.x, y: drone.y - before.y };
+    assert.equal(seesPlayer(), true, `lost sight on step ${scene.step}`);
+    assert.ok(move.x * previousMove.x + move.y * previousMove.y >= 0, `reversed on step ${scene.step}`);
+    if (move.x !== 0 || move.y !== 0) previousMove = move;
+  }
+  assert.ok(distanceBetween(drone, scene.player) > startDistance);
+});
+
+for (const variant of ['a', 'b']) {
+  test(`Lecture hall ${variant}: Drone moves around seats without firing until it sees the player`, () => {
+    const scene = variant === 'a'
+      ? droneScene(variant, { x: 7.5, y: 4.5 }, { x: 5.5, y: 4.5 })
+      : droneScene(variant, { x: 7.5, y: 5.5 }, { x: 7.5, y: 7.5 });
+    const [drone] = scene.enemies;
+    const seesPlayer = () => hasLineOfSight(scene.tiles, drone, scene.player);
+    assert.equal(seesPlayer(), false);
+    while (scene.step < 120 && !seesPlayer()) {
+      const before = { x: drone.x, y: drone.y };
+      step(scene, IDLE);
+      assert.ok(distanceBetween(drone, before) > 0, `Drone stalled on step ${scene.step}`);
+      assert.equal(scene.log.length, 0);
+    }
+    assert.equal(seesPlayer(), true);
+  });
+
+  test(`Lecture hall ${variant}: Drone waits for range, settles at 4–6 tiles and fires every 45 steps`, () => {
+    const scene = droneScene(variant, { x: 15.5, y: 7.5 }, { x: 1.5, y: 7.5 });
+    const [drone] = scene.enemies;
+    const distance = () => distanceBetween(drone, scene.player);
+    assert.equal(hasLineOfSight(scene.tiles, drone, scene.player), true);
+    assert.ok(distance() > DRONE_RULES.fireRangeTiles);
+    while (scene.step < 180 && distance() > DRONE_RULES.fireRangeTiles) {
+      step(scene, IDLE);
+      assert.equal(scene.log.length, 0);
+    }
+    while (scene.step < 180 && distance() > DRONE_RULES.keepMaxTiles) step(scene, IDLE);
+    assert.ok(distance() >= DRONE_RULES.keepMinTiles && distance() <= DRONE_RULES.keepMaxTiles);
+    const holdPosition = { x: drone.x, y: drone.y };
+    for (let tick = 0; tick < 180; tick++) {
+      step(scene, IDLE);
+      assert.equal(distanceBetween(drone, holdPosition), 0);
+    }
+    assertAttackCadence(scene, 'drone', 'shot', 6, ENEMY.drone.attackSeconds * 30);
+  });
+
+  test(`Lecture hall ${variant}: Drone retreats for multiple steps when the player advances`, () => {
+    const scene = droneScene(variant, { x: 10.5, y: 7.5 }, { x: 5.5, y: 7.5 });
+    const [drone] = scene.enemies;
+    const advance = { ...IDLE, move: { x: 1, y: 0 } };
+    const initialX = scene.player.x;
+    let retreatSteps = 0;
+    for (let tick = 0; tick < 16; tick++) {
+      const before = drone.x;
+      step(scene, advance);
+      assert.ok(drone.x >= before);
+      assert.equal(hasLineOfSight(scene.tiles, drone, scene.player), true);
+      if (drone.x > before) retreatSteps++;
+    }
+    assert.ok(scene.player.x > initialX);
+    assert.ok(retreatSteps >= 3, `expected sustained retreat, observed ${retreatSteps} steps`);
+  });
+
+  test(`Lecture hall ${variant}: Grunts reach contact from every marked spawn`, () => {
+    const { tiles } = createScene({ seed: 'all-spawns', variant, enemies: [] });
+    const spawnCount = tiles.join('').split('g').length - 1;
+    assert.ok(spawnCount > 0);
+    const scene = createScene({ seed: 'all-spawns', variant, enemies: Array(spawnCount).fill('grunt') });
+    const contacted = new Set();
+    while (scene.step < 450 && contacted.size < spawnCount) {
+      const eventsBefore = scene.log.length;
+      step(scene, IDLE);
+      for (const event of scene.log.slice(eventsBefore)) {
+        assert.equal(event.kind, 'contact');
+        contacted.add(event.enemyId);
+      }
+    }
+    assert.deepEqual(contacted, new Set(scene.enemies.map((enemy) => enemy.id)));
+  });
+}
+
+function droneScene(variant, dronePosition, playerPosition) {
+  const scene = createScene({ seed: 'lecture-hall', room: 2, variant, enemies: ['drone'] });
+  Object.assign(scene.enemies[0], dronePosition);
+  Object.assign(scene.player, playerPosition);
+  return scene;
+}
+
+function distanceBetween(a, b) {
+  const dx = a.x - b.x;
+  const dy = a.y - b.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
 
 function assertAttackCadence(scene, type, kind, expectedDamage, intervalSteps) {
   const events = scene.log.filter((event) => event.type === type);

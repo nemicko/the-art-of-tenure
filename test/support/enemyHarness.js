@@ -1,6 +1,6 @@
 // Test harness, not the game simulation; replace with the shared simulation when Development delivers it.
 import { readFileSync } from 'node:fs';
-import { CONTROLLERS, ENEMY, hasLineOfSight, isSolid } from '../../shared/enemyAI.js';
+import { CONTROLLERS, DRONE_RULES, ENEMY, blocksMove, hasLineOfSight } from '../../shared/enemyAI.js';
 import { createRng } from '../../shared/rng.js';
 
 const { rooms } = JSON.parse(readFileSync(new URL('../../design/rooms/rooms.json', import.meta.url), 'utf8'));
@@ -29,7 +29,7 @@ export function createScene({ seed, room = 2, variant = 'a', enemies }) {
   // Both Lecture hall maps lack P. For these fixtures, start one tile inside
   // the first entrance (on the west edge) so the closed door stays solid.
   if (!playerStart && entrance) playerStart = { x: entrance.x + 1, y: entrance.y };
-  if (!playerStart || isSolid(tiles, Math.floor(playerStart.x), Math.floor(playerStart.y))) {
+  if (!playerStart || blocksMove(tiles, Math.floor(playerStart.x), Math.floor(playerStart.y))) {
     throw new RangeError(`No usable player start: ${room}/${variant}`);
   }
   if (enemies.length > spawnTiles.length) throw new RangeError('Not enough distinct enemy spawns');
@@ -51,7 +51,7 @@ export function createScene({ seed, room = 2, variant = 'a', enemies }) {
 function canOccupy(tiles, x, y) {
   for (let row = Math.floor(y - BODY_RADIUS); row <= Math.floor(y + BODY_RADIUS); row++) {
     for (let col = Math.floor(x - BODY_RADIUS); col <= Math.floor(x + BODY_RADIUS); col++) {
-      if (!isSolid(tiles, col, row)) continue;
+      if (!blocksMove(tiles, col, row)) continue;
       const dx = x - Math.max(col, Math.min(x, col + 1));
       const dy = y - Math.max(row, Math.min(y, row + 1));
       if (dx * dx + dy * dy < BODY_RADIUS * BODY_RADIUS) return false;
@@ -85,9 +85,12 @@ export function step(scene, playerInput) {
     const intervalSteps = Math.ceil(spec.attackSeconds * STEPS_PER_SECOND);
     if (enemy.lastAttackStep !== null && scene.step - enemy.lastAttackStep < intervalSteps) continue;
     // Harness shots hit instantly. Development owns projectile travel.
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
     const hits = spec.attack === 'contact'
-      ? Math.hypot(enemy.x - player.x, enemy.y - player.y) <= CONTACT_DISTANCE
-      : hasLineOfSight(tiles, enemy, player);
+      ? distance <= CONTACT_DISTANCE
+      : distance <= DRONE_RULES.fireRangeTiles && hasLineOfSight(tiles, enemy, player);
     if (!hits) continue;
 
     enemy.lastAttackStep = scene.step;
