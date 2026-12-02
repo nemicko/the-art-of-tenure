@@ -9,6 +9,9 @@ import { DEMO_SCENE } from '/shared/demoScene.js';
 import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, step, timeLeft } from '/shared/sim.js';
 import { randomSeed } from '/shared/rng.js';
 import { REPAIR, ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
+import { GENERATOR_VERSION } from '/shared/levelGenerator.js';
+import { resultFromRound } from '/shared/resultRules.js';
+import { api } from './api.js';
 import { assets } from './assets.js';
 import { RoundRenderer } from './roundRenderer.js';
 
@@ -34,6 +37,8 @@ const TELL_TEXT = {
   'exit-lock': 'Der Ausgang wird verriegelt!',
   'back-shot': 'Jemand zielt auf deinen Rücken!',
 };
+
+const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function formatTime(seconds) {
   const total = Math.ceil(seconds);
@@ -104,6 +109,8 @@ export class RoundGame {
     this.acc = 0;
     this.toast = { text: '', left: 0 };
     this.sound = new Sound($('sound-toggle'));
+    this.player = null; // { alias, key } of the player, set by main.js
+    this.submitted = false;
     this.bind();
     for (const b of document.querySelectorAll('[data-round-view]')) {
       b.addEventListener('click', () => this.setView(b.dataset.roundView));
@@ -148,6 +155,9 @@ export class RoundGame {
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.acc = 0;
     $('round-overlay').hidden = true;
+    this.submitted = false;
+    $('round-submit').textContent = '';
+    $('round-board').innerHTML = '';
     this.say('WASD bewegen · Maus zielen · Linksklick feuern');
     this.renderHud();
   }
@@ -332,6 +342,31 @@ export class RoundGame {
     const imposter = `Kollege ${this.state.impostorId.slice(1)}`;
     $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} Der Imposter war ${imposter}. Rundenzeit ${formatTime(roundTime(this.state))} · geräumte Räume ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
     $('round-restart').focus();
+    if (this.mode === 'run') this.submitResult();
+    else $('round-submit').textContent = 'Die Hörsaal-Demo kommt nicht in die Rangliste.';
+  }
+
+  /** Sends the finished round to the leaderboard once and shows the place and the best results (LEADERBOARD-RESULT). */
+  async submitResult() {
+    if (this.submitted || !this.player) return;
+    this.submitted = true;
+    const out = $('round-submit');
+    out.textContent = 'Ergebnis wird gespeichert …';
+    try {
+      const { version } = await (await fetch('/version.json')).json().catch(() => ({ version: 'dev' }));
+      const result = resultFromRound(this.state, { generatorVersion: GENERATOR_VERSION, version: String(version || 'dev').slice(0, 64) });
+      const id = (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replaceAll('.', '');
+      const saved = await api.submitResult({ id, alias: this.player.alias, key: this.player.key, ...result });
+      out.textContent = `Gespeichert: Platz ${saved.place} in der Rangliste.`;
+      const board = await api.leaderboard(8);
+      $('round-board').innerHTML = board.results
+        .map((r) => `<li class="${r.alias === this.player.alias && r.roundSeconds === saved.result.roundSeconds ? 'mine' : ''}"><b>${escapeHtml(r.alias)}</b> · ${r.outcome === 'win' ? 'Sieg' : 'Niederlage'} · ${formatTime(r.roundSeconds)} · Räume ${r.roomsCleared}/${FINAL_ROOM}</li>`)
+        .join('');
+    } catch (err) {
+      this.submitted = false;
+      out.textContent = `Das Ergebnis konnte nicht gespeichert werden: ${err.message}`;
+      if (/Schlüssel/.test(err.message)) this.onUnknownAlias?.();
+    }
   }
 
   // --- HUD ----------------------------------------------------------------

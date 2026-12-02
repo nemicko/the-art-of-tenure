@@ -18,7 +18,7 @@ Die Quelle der Ideen ist die Datei [`Anforderungen`](../../Anforderungen) (Game 
 | [T07](T07.md) | B Kollegen und Imposter | Sabotage 2: exit-lock und back-shot | T06 | **fertig** |
 | [T08](T08.md) | B Kollegen und Imposter | Beschuldigen: Shift, Imposter erledigen, falsche Anklage | T05 | **fertig** |
 | [T09](T09.md) | C Finale | Server-Raum: Server, Ringschüsse, Drohnen bei halber Gesundheit | T02 | **fertig** |
-| [T10](T10.md) | C Finale | Ergebnisse speichern und Rangliste | T03, T08 | offen |
+| [T10](T10.md) | C Finale | Ergebnisse speichern und Rangliste | T03, T08 | **fertig** |
 | [T11](T11.md) | C Finale | Testmodus für Quality Control | T08, T09 | offen |
 | [T12](T12.md) | C Finale | Sound und Hinweiston der Tells | T07 | offen |
 | [T13](T13.md) | C Finale | Isometrische Ansicht: alle neuen Dinge auch dort | T09 | offen |

@@ -34,10 +34,17 @@ function showScreen(screen) {
 // --- Round (lecture hall demo) ----------------------------------------------
 
 let round = null;
+let playerForRounds = null;
 
 async function openRound(mode = 'demo') {
   showScreen(roundScreen);
   round ??= new RoundGame();
+  round.player = playerForRounds;
+  round.onUnknownAlias = () => {
+    localStorage.removeItem(PLAYER_KEY);
+    round.stop();
+    showNameScreen();
+  };
   if (new URLSearchParams(location.search).has('debug')) window.tenureRound = round; // for browser tests
   round.setView(round.view);
   try {
@@ -65,7 +72,7 @@ function storedPlayer() {
 // --- Name input -------------------------------------------------------------
 
 function showNameScreen() {
-  nameInput.value = storedPlayer()?.name ?? '';
+  nameInput.value = storedPlayer()?.alias ?? '';
   nameError.textContent = '';
   showScreen(nameScreen);
   nameInput.focus();
@@ -86,7 +93,8 @@ nameForm.addEventListener('submit', async (event) => {
   const button = nameForm.querySelector('button');
   button.disabled = true;
   try {
-    const player = await api.registerPlayer(name);
+    // The browser keeps the secret key of the Alias; a lost key means a new Alias (ALIAS-KEY).
+    const player = await api.registerAlias(name);
     localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
     enterLevelScreen(player);
   } catch (err) {
@@ -121,7 +129,8 @@ for (const button of document.querySelectorAll('[data-view]')) {
 // --- Level --------------------------------------------------------------------
 
 function enterLevelScreen(player) {
-  $('current-player').textContent = player.name;
+  $('current-player').textContent = player.alias;
+  playerForRounds = player;
   showScreen(levelScreen);
   renderers ??= { iso: new IsoRenderer($('game')), flat: new FlatRenderer($('game-flat')) };
   showView(storedView());
@@ -174,15 +183,9 @@ seedForm.addEventListener('submit', (event) => {
 
 async function start() {
   const player = storedPlayer();
-  if (!player?.id) return showNameScreen();
-  try {
-    // The database may have been reset since the name was stored.
-    const current = await api.getPlayer(player.id);
-    if (current.name !== player.name) throw new Error('stale player');
-    enterLevelScreen(current);
-  } catch {
-    showNameScreen();
-  }
+  // A player stored before the Alias keys (no key) registers again.
+  if (!player?.alias || !player?.key) return showNameScreen();
+  enterLevelScreen(player);
 }
 
 async function showVersion() {

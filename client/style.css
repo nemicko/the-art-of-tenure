@@ -228,3 +228,6 @@ canvas[hidden] { display: none; }
 .repair-bar.locked { opacity: 0.5; }
 #key-shift-label { color: var(--muted); }
 .server-fill { background: #4fe0f2; }
+.submit { color: #e0a64a; margin: 0; }
+.board { margin: 0.4rem 0 0.8rem; padding-left: 1.4rem; font-size: 0.85rem; color: #cfe3e0; max-width: 90%; }
+.board .mine { color: #ffe08a; }
