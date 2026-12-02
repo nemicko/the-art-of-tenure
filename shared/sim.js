@@ -48,7 +48,7 @@ export const EFFECTS = {};
  *   chestWeapon: the weapon in every chest; otherwise the chests of rooms 2 and 3 hold the other two weapons
  *   singleRoom : the round ends when this room is cleared (the lecture hall demo)
  */
-export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false }) {
+export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
   const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen'));
@@ -57,6 +57,8 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     rng,
     roomsData,
     singleRoom,
+    testMode, // a round started by a tester (TEST-MODE); its Result is never stored
+    sabotageLog: [], // for every sabotage: id, room and the round time of its tell, effect and end or cancellation
     tick: 0,
     time: 0,
     roomTick: 0,
@@ -96,7 +98,11 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     nextEnemyId: 1,
     events: [],
   };
-  state.impostorId = rng.pick(ALLY_IDS);
+  state.impostorId = rng.pick(ALLY_IDS); // always drawn, so a chosen Impostor does not change the other random choices
+  if (impostorId) {
+    if (!ALLY_IDS.includes(impostorId)) throw new RangeError(`Unknown Ally ${impostorId}`);
+    state.impostorId = impostorId;
+  }
   enterRoom(state, roomNumber, { variant, mirror, enemies });
   return state;
 }
@@ -586,6 +592,8 @@ function cancelTell(state) {
   sab.perAction[act.id].endTime = state.time;
   sab.lastEndTime = state.time;
   sab.active = null;
+  const entry = logEntry(state, act.id);
+  if (entry) Object.assign(entry, { end: now(state), status: 'cancelled' });
   state.events.push({ type: 'sabotage-cancelled', sabotage: act.id });
 }
 
@@ -593,6 +601,8 @@ function cancelTell(state) {
 function exposeImpostor(state) {
   const sab = state.sabotage;
   if (sab.active) {
+    const entry = logEntry(state, sab.active.id);
+    if (entry) Object.assign(entry, { end: now(state), status: 'ended-by-exposure' });
     EFFECTS[sab.active.id]?.end?.(state);
     for (const id of sab.active.glitchIds ?? []) delete state.glitch[id];
     sab.perAction[sab.active.id].endTime = state.time;
@@ -638,6 +648,23 @@ export function eligibleSabotages(state) {
     .map(([id]) => id);
 }
 
+const logEntry = (state, id) => state.sabotageLog.findLast((e) => e.sabotage === id && e.end === null);
+const now = (state) => Math.round(roundTime(state) * 100) / 100;
+
+/**
+ * Starts a sabotage on demand, regardless of the pace rules (TEST-MODE). It still needs the Impostor,
+ * no other sabotage in progress and an effect that can happen now. Returns null or the reason it did not start.
+ */
+export function startSabotage(state, id) {
+  if (!SABOTAGE[id]?.firstPlayable) return 'unknown-or-not-in-first-playable';
+  if (!state.allies.some((a) => a.id === state.impostorId)) return 'no-impostor';
+  if (state.sabotage.active) return 'sabotage-in-progress';
+  if (state.outcome) return 'round-over';
+  if (!(EFFECTS[id]?.applicable?.(state) ?? true)) return 'not-applicable-now';
+  startTell(state, id);
+  return null;
+}
+
 function startTell(state, id) {
   const def = SABOTAGE[id];
   const sab = state.sabotage;
@@ -653,6 +680,7 @@ function startTell(state, id) {
     glitch(state, partner, def.tellSeconds);
     sab.active.glitchIds.push(partner.id);
   }
+  state.sabotageLog.push({ sabotage: id, room: state.roomNumber, tell: now(state), effect: null, end: null, status: 'tell' });
   state.events.push({ type: 'tell', sabotage: id, seconds: def.tellSeconds });
 }
 
@@ -663,6 +691,8 @@ function endSabotage(state) {
   sab.perAction[id].endTime = state.time;
   sab.lastEndTime = state.time;
   sab.active = null;
+  const entry = logEntry(state, id);
+  if (entry) Object.assign(entry, { end: now(state), status: 'ended' });
   state.events.push({ type: 'sabotage-end', sabotage: id });
 }
 
@@ -689,6 +719,8 @@ function impostorStep(state) {
       for (const id of act.glitchIds) delete state.glitch[id]; // the tell is over, so is the glitch
       act.phase = 'effect';
       act.left = def.endsBy === 'time' ? def.effectSeconds : 0;
+      const logged = logEntry(state, act.id);
+      if (logged) Object.assign(logged, { effect: now(state), status: 'effect' });
       handler?.begin?.(state);
       if (!handler || def.endsBy === 'instant') endSabotage(state);
     } else if (act.phase === 'effect') {

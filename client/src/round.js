@@ -6,7 +6,7 @@
 import { allyControllers } from '/shared/allyControllers.js';
 import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
-import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, step, timeLeft } from '/shared/sim.js';
+import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, startSabotage, step, timeLeft } from '/shared/sim.js';
 import { randomSeed } from '/shared/rng.js';
 import { REPAIR, ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
 import { GENERATOR_VERSION } from '/shared/levelGenerator.js';
@@ -110,6 +110,9 @@ export class RoundGame {
     this.toast = { text: '', left: 0 };
     this.sound = new Sound($('sound-toggle'));
     this.player = null; // { alias, key } of the player, set by main.js
+    this.testMode = null;
+    $('test-restart').addEventListener('click', () => this.start('run'));
+    for (const b of document.querySelectorAll('[data-sabotage]')) b.addEventListener('click', () => this.testSabotage(b.dataset.sabotage));
     this.submitted = false;
     this.bind();
     for (const b of document.querySelectorAll('[data-round-view]')) {
@@ -121,6 +124,8 @@ export class RoundGame {
 
   async load() {
     this.roomsData ??= await (await fetch('/rooms.json')).json();
+    // Test mode is offered only when the game server was started with it (TEST-MODE).
+    this.testMode ??= await fetch('/api/config').then((r) => r.json()).then((c) => Boolean(c.testMode)).catch(() => false);
     if (!assets.loaded) await assets.load();
   }
 
@@ -144,7 +149,19 @@ export class RoundGame {
 
   restart() {
     const fromUrl = new URLSearchParams(location.search).get('seed');
-    if (this.mode === 'run') {
+    $('test-panel').hidden = !this.testMode;
+    if (this.mode === 'run' && this.testMode) {
+      // A tester fixes the seed, the Impostor and the first room; the round is marked and never submitted.
+      const seed = $('test-seed').value.trim() || fromUrl || randomSeed();
+      this.state = createRound({
+        roomsData: this.roomsData,
+        seed,
+        roomNumber: Number($('test-room').value) || 1,
+        impostorId: $('test-impostor').value || undefined,
+        testMode: true,
+      });
+      $('test-seed').value = seed;
+    } else if (this.mode === 'run') {
       // A whole round: a fresh seed each time unless the URL fixes one (FRESH-ROUNDS).
       this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? randomSeed() });
     } else {
@@ -238,6 +255,19 @@ export class RoundGame {
     this.mouse.inside = true;
   }
 
+  /** TEST-MODE: starts a sabotage now, whatever the pace rules say. */
+  testSabotage(id) {
+    const why = startSabotage(this.state, id);
+    this.say(why ? `Testmodus: ${id} startet nicht (${why})` : `Testmodus: ${id} gestartet`);
+  }
+
+  renderTestLog() {
+    if (!this.testMode || !this.state) return;
+    const lines = this.state.sabotageLog.map((e) => `${e.sabotage} · Raum ${e.room} · Tell ${e.tell} s${e.effect !== null ? ` · Wirkung ${e.effect} s` : ''}${e.end !== null ? ` · ${e.status} ${e.end} s` : ` · ${e.status}`}`);
+    const text = `Impostor: Kollege ${this.state.impostorId.slice(1)} · Seed ${this.state.seed}\n${lines.join('\n')}`;
+    if ($('test-log').textContent !== text) $('test-log').textContent = text;
+  }
+
   /** The controller of the avatar: reads the devices once per simulation step. */
   humanController = () => {
     const p = this.pressed;
@@ -283,6 +313,7 @@ export class RoundGame {
     this.fx.accuse = this.accuse && this.state.sabotage.started >= 1;
     this.renderers[this.view].draw(this.state, this.fx);
     this.renderHud();
+    this.renderTestLog();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -342,7 +373,8 @@ export class RoundGame {
     const imposter = `Kollege ${this.state.impostorId.slice(1)}`;
     $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} Der Imposter war ${imposter}. Rundenzeit ${formatTime(roundTime(this.state))} · geräumte Räume ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
     $('round-restart').focus();
-    if (this.mode === 'run') this.submitResult();
+    if (this.state.testMode) $('round-submit').textContent = 'Testmodus: Das Ergebnis wird nicht gespeichert.';
+    else if (this.mode === 'run') this.submitResult();
     else $('round-submit').textContent = 'Die Hörsaal-Demo kommt nicht in die Rangliste.';
   }
 

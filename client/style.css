@@ -231,3 +231,12 @@ canvas[hidden] { display: none; }
 .submit { color: #e0a64a; margin: 0; }
 .board { margin: 0.4rem 0 0.8rem; padding-left: 1.4rem; font-size: 0.85rem; color: #cfe3e0; max-width: 90%; }
 .board .mine { color: #ffe08a; }
+
+.testpanel { position: absolute; z-index: 3; right: 8px; bottom: 8px; width: 260px; padding: 0.5rem 0.7rem; background: rgba(13, 17, 19, 0.92); border: 1px solid #e0a64a; font-size: 0.78rem; color: #cfe3e0; display: flex; flex-direction: column; gap: 0.35rem; }
+.testpanel[hidden] { display: none; }
+.testpanel strong { color: #e0a64a; }
+.testpanel label { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
+.testpanel input, .testpanel select { width: 130px; background: #161c1f; color: #f1f1ea; border: 1px solid #3b4a4f; font: inherit; padding: 0.15rem 0.3rem; }
+.test-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.testpanel button { background: #161c1f; border: 1px solid #3b4a4f; border-radius: 0; color: #cfe3e0; font: inherit; padding: 0.2rem 0.5rem; cursor: pointer; }
+#test-log { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; font-size: 0.72rem; color: #9fd4dc; }

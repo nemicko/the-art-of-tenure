@@ -105,6 +105,23 @@
             <span id="repair-mash" class="way"><b>3</b> Tastenspam (Leertaste) <i class="meter"><i id="repair-mash-fill"></i></i></span>
             <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
           </div>
+          <aside id="test-panel" class="testpanel" hidden>
+            <strong>TESTMODUS</strong> <span>Ergebnisse werden nicht gespeichert</span>
+            <label>Seed <input id="test-seed" type="text" maxlength="64" placeholder="leer = zufällig" /></label>
+            <label>Imposter
+              <select id="test-impostor"><option value="">aus dem Seed</option><option value="a1">Kollege 1</option><option value="a2">Kollege 2</option><option value="a3">Kollege 3</option></select>
+            </label>
+            <label>Start in Raum
+              <select id="test-room"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+            </label>
+            <button id="test-restart" type="button">Runde mit diesen Werten starten</button>
+            <div class="test-actions">
+              <button type="button" data-sabotage="weapon-jam">weapon-jam</button>
+              <button type="button" data-sabotage="exit-lock">exit-lock</button>
+              <button type="button" data-sabotage="back-shot">back-shot</button>
+            </div>
+            <pre id="test-log"></pre>
+          </aside>
           <canvas id="round-flat"></canvas>
           <canvas id="round-iso" hidden></canvas>
           <div id="round-overlay" class="overlay" hidden>

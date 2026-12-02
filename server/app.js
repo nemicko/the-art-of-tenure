@@ -14,13 +14,16 @@ const clientDir = fileURLToPath(new URL('../client', import.meta.url));
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
 const roomsFile = fileURLToPath(new URL('../design/rooms/rooms.json', import.meta.url));
 
-export function createApp({ db, version = 'dev' }) {
+export function createApp({ db, version = 'dev', testMode = false }) {
   const app = express();
   app.use(express.json({ limit: '16kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, version, generatorVersion: GENERATOR_VERSION });
   });
+
+  // What the browser may offer: test mode is switched on only by the environment of the server (TEST-MODE).
+  app.get('/api/config', (_req, res) => res.json({ testMode }));
 
   // --- Players (name input) ------------------------------------------------
 
@@ -62,6 +65,10 @@ export function createApp({ db, version = 'dev' }) {
 
   // SubmitResult: checked, then stored once and never changed.
   app.post('/api/results', (req, res) => {
+    if (testMode) {
+      // Rounds of a tester never reach the shared leaderboard.
+      return res.status(403).json({ error: 'Im Testmodus werden keine Ergebnisse gespeichert.', check: 'test-mode' });
+    }
     const body = req.body ?? {};
     const player = typeof body.alias === 'string' ? db.getAlias(normalizePlayerName(body.alias)) : null;
     if (!player || typeof body.key !== 'string' || !keyMatches(body.key, player.keyHash)) {
