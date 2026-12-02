@@ -190,7 +190,6 @@ export class Session {
       // The red aim line of a back shot is part of the tell (it shows where the shot comes from).
       tellLine: tellLine(s),
       sabotageStarted: s.sabotage.started, // Shift works after the first tell
-      impostorExposed: s.impostorExposed,
       impostorId: knowsImpostor ? s.impostorId : null,
       outcome: s.outcome,
     };
