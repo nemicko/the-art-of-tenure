@@ -6,14 +6,9 @@ Shared URL: **https://tenure.5-222-0-179.sslip.io** (version: `/version.json`)
 
 ## Flow
 
-```
-push to main ──▶ Build image (CI) ──▶ ghcr.io/<repo>:<12-char sha>   ◀── QC checks this image
-                                              │
-         Deploy release (CI, started by hand, needs version + QC evidence link)
-                                              ▼
-server: deploy.sh pulls the image by digest ─▶ health check ─▶ ok: GitHub Release = release record
-                                                             └▶ failed: previous version again
-```
+![Release pipeline: a merge to main is tested, built and published; Quality Control checks that image; Deploy release starts exactly that image on the server, checks the shared URL and records the release or rolls back](pipeline.png)
+
+Source: [`pipeline.html`](pipeline.html). After a change to the flow, edit it and export `pipeline.png` again at scale 2.
 
 1. **Build image** (`.github/workflows/build.yml`) runs on every push to `main`. The version identifier is the first 12 characters of the commit SHA. The run summary shows version, revision and image digest. That summary is what Quality Control receives.
    Before the push, Build image runs the tests and checks the running game container with `smoke-test.sh`. A rerun keeps an already published image. On pull requests it runs the checks without pushing. Locally: `docker build -t tenure:local --build-arg APP_VERSION=local --build-arg SOURCE_REVISION=none . && ./deploy/smoke-test.sh tenure:local local none`
