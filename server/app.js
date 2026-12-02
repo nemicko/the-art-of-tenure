@@ -7,18 +7,23 @@ import { GENERATOR_VERSION, generateLevel } from '../shared/levelGenerator.js';
 import { LEVEL_FORMATS, contentTypeFor, serializeLevel } from '../shared/levelFormat.js';
 import { normalizePlayerName, validatePlayerName } from '../shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '../shared/rng.js';
+import { checkResult, sameResult } from '../shared/resultRules.js';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 const clientDir = fileURLToPath(new URL('../client', import.meta.url));
 const sharedDir = fileURLToPath(new URL('../shared', import.meta.url));
 const roomsFile = fileURLToPath(new URL('../design/rooms/rooms.json', import.meta.url));
 
-export function createApp({ db, version = 'dev' }) {
+export function createApp({ db, version = 'dev', testMode = false }) {
   const app = express();
   app.use(express.json({ limit: '16kb' }));
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, version, generatorVersion: GENERATOR_VERSION });
   });
+
+  // What the browser may offer: test mode is switched on only by the environment of the server (TEST-MODE).
+  app.get('/api/config', (_req, res) => res.json({ testMode }));
 
   // --- Players (name input) ------------------------------------------------
 
@@ -34,6 +39,62 @@ export function createApp({ db, version = 'dev' }) {
     const player = Number.isInteger(id) ? db.getPlayer(id) : null;
     if (!player) return res.status(404).json({ error: 'Spieler nicht gefunden.' });
     res.json(player);
+  });
+
+  // --- Aliases and Results (tenure.results) ---------------------------------
+
+  const hashKey = (key) => createHash('sha256').update(String(key)).digest('hex');
+  const keyMatches = (key, hash) => {
+    const a = Buffer.from(hashKey(key));
+    const b = Buffer.from(hash);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+  const publicResult = ({ id, ...rest }) => rest; // the leaderboard shows every field except the id
+
+  // RegisterAlias: the browser receives the secret key once; the hash is never returned.
+  app.post('/api/aliases', (req, res) => {
+    const alias = normalizePlayerName(req.body?.alias);
+    const error = validatePlayerName(alias);
+    if (error) return res.status(400).json({ error });
+    const key = randomBytes(24).toString('base64url');
+    if (!db.registerAlias(alias, hashKey(key))) {
+      return res.status(409).json({ error: 'Dieser Alias ist schon vergeben.' });
+    }
+    res.status(201).json({ alias, key });
+  });
+
+  // SubmitResult: checked, then stored once and never changed.
+  app.post('/api/results', (req, res) => {
+    if (testMode) {
+      // Rounds of a tester never reach the shared leaderboard.
+      return res.status(403).json({ error: 'Im Testmodus werden keine Ergebnisse gespeichert.', check: 'test-mode' });
+    }
+    const body = req.body ?? {};
+    const player = typeof body.alias === 'string' ? db.getAlias(normalizePlayerName(body.alias)) : null;
+    if (!player || typeof body.key !== 'string' || !keyMatches(body.key, player.keyHash)) {
+      return res.status(403).json({ error: 'Alias oder Schlüssel stimmen nicht.', check: 'alias-key' });
+    }
+    if (typeof body.id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(body.id)) {
+      return res.status(400).json({ error: 'Die Ergebnis-Kennung braucht 8 bis 64 Zeichen: Buchstaben, Ziffern, - oder _.', check: 'id' });
+    }
+    const failed = checkResult(body, { generatorVersion: GENERATOR_VERSION });
+    if (failed) return res.status(400).json({ error: failed.message, check: failed.check });
+
+    const known = db.getResult(body.id);
+    if (known) {
+      // The same Result again (a retry after a lost answer) stores nothing new.
+      if (known.alias.toLowerCase() === player.alias.toLowerCase() && sameResult(known, body)) {
+        return res.status(200).json({ result: publicResult(known), place: placeOf(db, body.id) });
+      }
+      return res.status(409).json({ error: 'Diese Ergebnis-Kennung ist schon vergeben.', check: 'submit-once' });
+    }
+    const stored = db.insertResult({ ...body, alias: player.alias });
+    res.status(201).json({ result: publicResult(stored), place: placeOf(db, body.id) });
+  });
+
+  app.get('/api/leaderboard', (req, res) => {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    res.json({ results: db.leaderboard(limit).map(publicResult) });
   });
 
   // --- Levels ---------------------------------------------------------------
@@ -93,6 +154,12 @@ export function createApp({ db, version = 'dev' }) {
   });
 
   return app;
+}
+
+/** The place of a Result in the leaderboard, starting at 1. */
+function placeOf(db, id) {
+  const index = db.leaderboard(100000).findIndex((r) => r.id === id);
+  return index + 1;
 }
 
 function seedError(seed) {

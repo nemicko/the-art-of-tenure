@@ -60,6 +60,7 @@
         </div>
       </section>
 
+
       <!-- Screen 3: the playable round (lecture hall demo) -->
       <section id="round-screen" class="screen" hidden>
         <header class="game-header">
@@ -93,21 +94,41 @@
             </div>
           </div>
           <div class="hud-block"><span class="hud-label">Kollegen</span><span id="hud-allies" class="allies"></span></div>
+          <div id="hud-server-block" class="hud-block" style="visibility:hidden"><span class="hud-label">Server</span><div class="bar"><div id="hud-server-fill" class="bar-fill server-fill"></div></div><span id="hud-server-text"></span></div>
           <div class="hud-block"><span id="hud-enemies"></span><span id="hud-time"></span></div>
         </div>
-        <div id="repair-panel" class="repair" hidden>
-          <strong>Waffe blockiert</strong>
-          <span id="repair-minigame" class="way"><b>1</b> Minigame <i class="meter"><i id="repair-minigame-fill"></i></i></span>
-          <span id="repair-wait" class="way active"><b>2</b> Warten <i class="meter"><i id="repair-wait-fill"></i></i></span>
-          <span id="repair-mash" class="way"><b>3</b> Tastenspam (Leertaste) <i class="meter"><i id="repair-mash-fill"></i></i></span>
-          <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
-        </div>
         <div class="stage">
+          <div id="repair-panel" class="repair" hidden>
+            <strong>Waffe blockiert</strong>
+            <span id="repair-minigame" class="way"><b>1</b> Minigame <i class="meter"><i id="repair-minigame-fill"></i></i></span>
+            <span id="repair-wait" class="way active"><b>2</b> Warten <i class="meter"><i id="repair-wait-fill"></i></i></span>
+            <span id="repair-mash" class="way"><b>3</b> Tastenspam (Leertaste) <i class="meter"><i id="repair-mash-fill"></i></i></span>
+            <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
+          </div>
+          <aside id="test-panel" class="testpanel" hidden>
+            <strong>TESTMODUS</strong> <span>Ergebnisse werden nicht gespeichert</span>
+            <label>Seed <input id="test-seed" type="text" maxlength="64" placeholder="leer = zufällig" /></label>
+            <label>Imposter
+              <select id="test-impostor"><option value="">aus dem Seed</option><option value="a1">Kollege 1</option><option value="a2">Kollege 2</option><option value="a3">Kollege 3</option></select>
+            </label>
+            <label>Start in Raum
+              <select id="test-room"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+            </label>
+            <button id="test-restart" type="button">Runde mit diesen Werten starten</button>
+            <div class="test-actions">
+              <button type="button" data-sabotage="weapon-jam">weapon-jam</button>
+              <button type="button" data-sabotage="exit-lock">exit-lock</button>
+              <button type="button" data-sabotage="back-shot">back-shot</button>
+            </div>
+            <pre id="test-log"></pre>
+          </aside>
           <canvas id="round-flat"></canvas>
           <canvas id="round-iso" hidden></canvas>
           <div id="round-overlay" class="overlay" hidden>
             <h2 id="round-outcome"></h2>
             <p id="round-detail"></p>
+            <p id="round-submit" class="submit"></p>
+            <ol id="round-board" class="board"></ol>
             <button id="round-restart" type="button">Nochmal (R)</button>
           </div>
         </div>
@@ -117,6 +138,7 @@
           <span class="key">Linksklick</span> Feuern
           <span id="key-e" class="key">E</span> Aufnehmen
           <span class="key">Q</span> Wechseln
+          <span id="key-shift" class="key shift-key">Shift halten</span> <span id="key-shift-label" class="shift-key">Beschuldigen</span>
           <span class="key">Leertaste</span> Reparieren (1 · 2 · 3 wählt)
           <span class="key">R</span> Neustart
           <span id="round-status" class="status"></span>

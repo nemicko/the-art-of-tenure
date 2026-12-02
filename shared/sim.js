@@ -11,7 +11,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
-import { ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
+import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -23,6 +23,7 @@ export const ALLY_IDS = Object.freeze(['a1', 'a2', 'a3']);
 export const SHOT_SPEED = 20; // tiles per second, player shots
 export const ENEMY_SHOT_SPEED = 9;
 export const ENEMY_SHOT_RANGE = 14;
+export const SERVER_ID = 'server';
 export const PICKUP_DISTANCE = 1.6;
 const SPREAD = { 'red-pen': 0, 'chalk-shotgun': 0.18, 'citation-gun': 0.03 };
 export const ENTER_GRACE_TICKS = 60; // one second
@@ -47,7 +48,7 @@ export const EFFECTS = {};
  *   chestWeapon: the weapon in every chest; otherwise the chests of rooms 2 and 3 hold the other two weapons
  *   singleRoom : the round ends when this room is cleared (the lecture hall demo)
  */
-export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false }) {
+export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
   const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen'));
@@ -56,12 +57,15 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     rng,
     roomsData,
     singleRoom,
+    testMode, // a round started by a tester (TEST-MODE); its Result is never stored
+    sabotageLog: [], // for every sabotage: id, room and the round time of its tell, effect and end or cancellation
     tick: 0,
     time: 0,
     roomTick: 0,
     roomNumber,
     room: null,
     exitOpen: false,
+    exitLocked: false, // closed again by the exit-lock sabotage
     cleared: false,
     roomsCleared: 0,
     phase: 'playing', // playing | cleared (single room) | won | lost
@@ -80,10 +84,13 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       jam: null, // a jammed weapon (WEAPON-JAM): the progress of each repair way
     },
     chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    impostorExposed: false, // the player destroyed the Impostor
+    genuineAlliesDestroyed: 0, // wrong accusations
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
     glitch: {}, // Ally id -> seconds left of a glitch; a tell and a false tell look the same
     sabotage: { active: null, started: 0, perAction: {}, lastEndTime: -Infinity, nextFalseTell: TUNING.falseTellIntervalSeconds },
     allies: ALLY_IDS.map((id) => ({ id, x: 0, y: 0, hp: TUNING.allyMaxHealth, cooldown: 0, aimX: 0, aimY: 0 })),
+    server: null, // the Server of the final room (SERVER-LAST)
     enemies: [],
     chests: [],
     shots: [],
@@ -91,7 +98,11 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     nextEnemyId: 1,
     events: [],
   };
-  state.impostorId = rng.pick(ALLY_IDS);
+  state.impostorId = rng.pick(ALLY_IDS); // always drawn, so a chosen Impostor does not change the other random choices
+  if (impostorId) {
+    if (!ALLY_IDS.includes(impostorId)) throw new RangeError(`Unknown Ally ${impostorId}`);
+    state.impostorId = impostorId;
+  }
   enterRoom(state, roomNumber, { variant, mirror, enemies });
   return state;
 }
@@ -137,6 +148,24 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
     const cell = room.allyStarts[i % Math.max(1, room.allyStarts.length)] ?? startCell;
     Object.assign(a, { ...tileCenter(cell), aimX: start.x, aimY: start.y });
   });
+  state.server = null;
+  if (number === FINAL_ROOM) {
+    const cells = [];
+    room.tiles.forEach((row, y) => [...row].forEach((c, x) => c === TILE_CHARS.SERVER && cells.push({ x, y })));
+    const minX = Math.min(...cells.map((c) => c.x));
+    const minY = Math.min(...cells.map((c) => c.y));
+    const maxX = Math.max(...cells.map((c) => c.x)) + 1;
+    const maxY = Math.max(...cells.map((c) => c.y)) + 1;
+    state.server = {
+      x: (minX + maxX) / 2,
+      y: (minY + maxY) / 2,
+      box: { minX, minY, maxX, maxY },
+      hp: TUNING.serverMaxHealth,
+      ringCooldown: TUNING.serverRingIntervalSeconds,
+      rings: 0,
+      dronesCalled: false,
+    };
+  }
   state.events.push({ type: 'room-entered', room: number, variant: chosen, mirror: flip });
 }
 
@@ -181,6 +210,7 @@ export function observe(state) {
     exitOpen: state.exitOpen,
     room: { number: state.room.number, width: state.room.width, height: state.room.height, tiles: state.room.tiles },
     player: { ...state.player, weapons: [...state.player.weapons], jam: state.player.jam ? JSON.parse(JSON.stringify(state.player.jam)) : null },
+    server: state.server ? { x: state.server.x, y: state.server.y, hp: state.server.hp } : null,
     allies: state.allies.map((a) => ({ ...a })),
     enemies: state.enemies.map((e) => ({ ...e })),
     chests: state.chests.map((c) => ({ ...c })),
@@ -210,6 +240,7 @@ const clean = (input = {}) => ({
   switchWeapon: Boolean(input.switchWeapon),
   repairWay: REPAIR_WAYS.includes(input.repairWay) ? input.repairWay : null,
   repairPress: Boolean(input.repairPress),
+  accuse: Boolean(input.accuse),
 });
 
 function clamp(v, lo, hi) {
@@ -231,7 +262,10 @@ export function step(state, controllers = {}) {
   actPlayer(state, inputs[PLAYER_ID]);
   for (const ally of state.allies) actAlly(state, ally, inputs[ally.id]);
   // Nobody fights until the player is in and the entrance has closed (LEVEL-CURVE).
-  if (state.roomTick >= ENTER_GRACE_TICKS) for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
+  if (state.roomTick >= ENTER_GRACE_TICKS) {
+    for (const enemy of state.enemies) actEnemy(state, enemy, inputs[enemy.id]);
+    if (state.server) actServer(state);
+  }
   moveShots(state);
   settle(state);
   passExit(state);
@@ -274,9 +308,11 @@ function actPlayer(state, input) {
     p.cooldown = 1 / weapon.shotsPerSecond;
     const base = Math.atan2(p.aimY - p.y, p.aimX - p.x);
     const spread = SPREAD[p.weapons[p.held]] ?? 0;
+    // Shift only works once the first tell has begun (ACCUSE-UNLOCK); then the shots may hit Allies (TARGETS).
+    const accuse = input.accuse && state.sabotage.started >= 1;
     for (let i = 0; i < weapon.pellets; i++) {
       const angle = base + (weapon.pellets > 1 || spread > 0 ? (state.rng.next() * 2 - 1) * spread : 0);
-      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles);
+      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse);
     }
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
   }
@@ -333,6 +369,7 @@ function repairStep(state, input) {
 }
 
 EFFECTS['weapon-jam'] = {
+  applicable: (state) => !state.player.jam,
   begin(state) {
     state.player.jam = newJam();
     state.events.push({ type: 'jammed' });
@@ -341,6 +378,36 @@ EFFECTS['weapon-jam'] = {
     state.player.jam = null; // also when the Impostor is destroyed (T08)
   },
 };
+
+// --- Exit lock, back shot and the closed exit to the final room (FRIENDLY-RISK) ---
+
+EFFECTS['exit-lock'] = {
+  applicable: (state) => state.exitOpen && !state.exitLocked && state.roomNumber < FINAL_ROOM,
+  begin(state) {
+    state.exitLocked = true;
+    state.exitOpen = false; // the open exit closes and cannot be passed for the effect time
+    state.events.push({ type: 'exit-locked' });
+  },
+  end(state) {
+    state.exitLocked = false;
+    if (state.cleared && !exitHeldByImpostor(state)) state.exitOpen = true;
+    state.events.push({ type: 'exit-unlocked' });
+  },
+};
+
+EFFECTS['back-shot'] = {
+  begin(state) {
+    const imp = state.allies.find((a) => a.id === state.impostorId);
+    damagePlayer(state, BACK_SHOT_DAMAGE, imp?.x ?? state.player.x, imp?.y ?? state.player.y);
+    state.events.push({ type: 'back-shot', damage: BACK_SHOT_DAMAGE });
+  },
+};
+
+/** The exit to the final room stays closed while the Impostor lives and has started too few sabotages. */
+export function exitHeldByImpostor(state) {
+  const imp = state.allies.find((a) => a.id === state.impostorId);
+  return state.roomNumber === FINAL_ROOM - 1 && Boolean(imp) && state.sabotage.started < TUNING.minSabotagesBeforeFinal;
+}
 
 /** An Ally acts through its controller like every actor: it moves, aims and shoots (ALLIES). */
 function actAlly(state, ally, input) {
@@ -402,7 +469,7 @@ function actEnemy(state, enemy, input) {
   }
 }
 
-function addShot(state, owner, x, y, angle, speed, damage, range) {
+function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false) {
   state.shots.push({
     id: state.nextShotId++,
     owner,
@@ -413,6 +480,7 @@ function addShot(state, owner, x, y, angle, speed, damage, range) {
     speed,
     damage,
     left: range,
+    accuse,
   });
 }
 
@@ -430,13 +498,22 @@ function moveShots(state) {
       shot.y += shot.dy * d;
       shot.left -= d;
       travel -= d;
-      if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen)) {
+      const srv = state.server;
+      const insideServer = Boolean(srv) && inBox(shot, srv.box);
+      if (insideServer && (shot.owner === PLAYER_ID || shot.owner.startsWith('a'))) {
+        hitServer(state, srv, shot);
+        ended = true;
+      } else if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen) && !(insideServer && shot.owner === SERVER_ID)) {
         state.events.push({ type: 'wall', x: shot.x, y: shot.y });
         ended = true;
       } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
         const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
+        const ally = shot.accuse ? state.allies.find((a) => Math.hypot(a.x - shot.x, a.y - shot.y) <= ALLY_RADIUS) : null;
         if (target) {
           hitEnemy(state, target, shot);
+          ended = true;
+        } else if (ally) {
+          hitAlly(state, ally, shot);
           ended = true;
         }
       } else if (Math.hypot(state.player.x - shot.x, state.player.y - shot.y) <= PLAYER_RADIUS) {
@@ -450,9 +527,90 @@ function moveShots(state) {
   state.shots = alive;
 }
 
+const inBox = (p, b) => p.x >= b.minX && p.x <= b.maxX && p.y >= b.minY && p.y <= b.maxY;
+
+/** A Hit on the Server; at half health it calls two drones, once (SERVER-LAST). */
+function hitServer(state, srv, shot) {
+  srv.hp = Math.max(0, srv.hp - shot.damage);
+  state.events.push({ type: 'server-hit', damage: shot.damage, hp: srv.hp, x: shot.x, y: shot.y });
+  if (!srv.dronesCalled && srv.hp <= TUNING.serverMaxHealth / 2 && srv.hp > 0) {
+    srv.dronesCalled = true;
+    const spawns = state.room.spawns.slice(0, 2);
+    for (const cell of spawns) {
+      const { x, y } = tileCenter(cell);
+      state.enemies.push({ id: `e${state.nextEnemyId++}`, type: 'drone', x, y, hp: ENEMIES.drone.health, cooldown: ENEMIES.drone.attackSeconds, aimX: x, aimY: y });
+    }
+    state.events.push({ type: 'server-calls-drones', count: spawns.length });
+  }
+}
+
+/** The Server fires a ring of shots at the stated interval (SERVER-LAST, Record Tuning). */
+function actServer(state) {
+  const srv = state.server;
+  if (srv.hp <= 0 || state.outcome) return;
+  srv.ringCooldown -= DT;
+  if (srv.ringCooldown > 0) return;
+  srv.ringCooldown += TUNING.serverRingIntervalSeconds;
+  const n = TUNING.serverRingShots;
+  const turn = (srv.rings % 2) * (Math.PI / n); // every second ring is turned, so there is a gap to step through
+  for (let i = 0; i < n; i++) {
+    const angle = turn + (i * 2 * Math.PI) / n;
+    addShot(state, SERVER_ID, srv.x, srv.y, angle, ENEMY_SHOT_SPEED, TUNING.serverRingDamage, ENEMY_SHOT_RANGE);
+  }
+  srv.rings += 1;
+  state.events.push({ type: 'server-ring', x: srv.x, y: srv.y });
+}
+
 function hitEnemy(state, enemy, shot) {
   enemy.hp = Math.max(0, enemy.hp - shot.damage);
   state.events.push({ type: 'hit', target: enemy.id, enemy: enemy.type, damage: shot.damage, hp: enemy.hp, x: shot.x, y: shot.y });
+}
+
+/** A shot of an accusing player hits an Ally (STRATEGIC-DECISION, IMPOSTOR-EXPOSE). */
+function hitAlly(state, ally, shot) {
+  ally.hp = Math.max(0, ally.hp - shot.damage);
+  state.events.push({ type: 'ally-hit', target: ally.id, damage: shot.damage, hp: ally.hp, x: shot.x, y: shot.y });
+  const isImpostor = ally.id === state.impostorId;
+  // A damaging Hit on the Impostor during a tell cancels the sabotage; it still counts as started.
+  if (isImpostor && state.sabotage.active?.phase === 'tell') cancelTell(state);
+  if (ally.hp > 0) return; // a Hit that does not destroy an Ally has no other consequence
+  state.allies = state.allies.filter((a) => a.id !== ally.id);
+  delete state.glitch[ally.id];
+  if (isImpostor) exposeImpostor(state);
+  else {
+    state.genuineAlliesDestroyed += 1;
+    state.penaltySeconds += TUNING.wrongAccusationSeconds;
+    damagePlayer(state, TUNING.wrongAccusationDamage, ally.x, ally.y);
+    state.events.push({ type: 'wrong-accusation', ally: ally.id, damage: TUNING.wrongAccusationDamage, seconds: TUNING.wrongAccusationSeconds });
+  }
+}
+
+function cancelTell(state) {
+  const sab = state.sabotage;
+  const act = sab.active;
+  for (const id of act.glitchIds) delete state.glitch[id];
+  sab.perAction[act.id].endTime = state.time;
+  sab.lastEndTime = state.time;
+  sab.active = null;
+  const entry = logEntry(state, act.id);
+  if (entry) Object.assign(entry, { end: now(state), status: 'cancelled' });
+  state.events.push({ type: 'sabotage-cancelled', sabotage: act.id });
+}
+
+/** Destroying the Impostor ends its sabotages and is announced (IMPOSTOR-EXPOSE). */
+function exposeImpostor(state) {
+  const sab = state.sabotage;
+  if (sab.active) {
+    const entry = logEntry(state, sab.active.id);
+    if (entry) Object.assign(entry, { end: now(state), status: 'ended-by-exposure' });
+    EFFECTS[sab.active.id]?.end?.(state);
+    for (const id of sab.active.glitchIds ?? []) delete state.glitch[id];
+    sab.perAction[sab.active.id].endTime = state.time;
+    sab.active = null;
+  }
+  state.player.jam = null;
+  state.impostorExposed = true;
+  state.events.push({ type: 'exposed', ally: state.impostorId });
 }
 
 function damagePlayer(state, damage, x, y) {
@@ -483,10 +641,28 @@ export function eligibleSabotages(state) {
         def.firstRoom <= state.roomNumber &&
         (!def.finalRoomOnly || state.roomNumber === FINAL_ROOM) &&
         used.count < def.maxPerRound &&
-        state.time - used.endTime >= def.cooldownSeconds
+        state.time - used.endTime >= def.cooldownSeconds &&
+        (EFFECTS[id]?.applicable?.(state) ?? true)
       );
     })
     .map(([id]) => id);
+}
+
+const logEntry = (state, id) => state.sabotageLog.findLast((e) => e.sabotage === id && e.end === null);
+const now = (state) => Math.round(roundTime(state) * 100) / 100;
+
+/**
+ * Starts a sabotage on demand, regardless of the pace rules (TEST-MODE). It still needs the Impostor,
+ * no other sabotage in progress and an effect that can happen now. Returns null or the reason it did not start.
+ */
+export function startSabotage(state, id) {
+  if (!SABOTAGE[id]?.firstPlayable) return 'unknown-or-not-in-first-playable';
+  if (!state.allies.some((a) => a.id === state.impostorId)) return 'no-impostor';
+  if (state.sabotage.active) return 'sabotage-in-progress';
+  if (state.outcome) return 'round-over';
+  if (!(EFFECTS[id]?.applicable?.(state) ?? true)) return 'not-applicable-now';
+  startTell(state, id);
+  return null;
 }
 
 function startTell(state, id) {
@@ -504,6 +680,7 @@ function startTell(state, id) {
     glitch(state, partner, def.tellSeconds);
     sab.active.glitchIds.push(partner.id);
   }
+  state.sabotageLog.push({ sabotage: id, room: state.roomNumber, tell: now(state), effect: null, end: null, status: 'tell' });
   state.events.push({ type: 'tell', sabotage: id, seconds: def.tellSeconds });
 }
 
@@ -514,6 +691,8 @@ function endSabotage(state) {
   sab.perAction[id].endTime = state.time;
   sab.lastEndTime = state.time;
   sab.active = null;
+  const entry = logEntry(state, id);
+  if (entry) Object.assign(entry, { end: now(state), status: 'ended' });
   state.events.push({ type: 'sabotage-end', sabotage: id });
 }
 
@@ -525,6 +704,10 @@ function impostorStep(state) {
     if (state.glitch[id] <= 0) delete state.glitch[id];
   }
   const imp = state.allies.find((a) => a.id === state.impostorId);
+  if (state.cleared && !state.exitOpen && !state.exitLocked && !exitHeldByImpostor(state) && state.phase === 'playing') {
+    state.exitOpen = true;
+    state.events.push({ type: 'exit-opened' });
+  }
   if (!imp || state.outcome) return;
 
   const act = sab.active;
@@ -536,6 +719,8 @@ function impostorStep(state) {
       for (const id of act.glitchIds) delete state.glitch[id]; // the tell is over, so is the glitch
       act.phase = 'effect';
       act.left = def.endsBy === 'time' ? def.effectSeconds : 0;
+      const logged = logEntry(state, act.id);
+      if (logged) Object.assign(logged, { effect: now(state), status: 'effect' });
       handler?.begin?.(state);
       if (!handler || def.endsBy === 'instant') endSabotage(state);
     } else if (act.phase === 'effect') {
@@ -579,10 +764,11 @@ function settle(state) {
   for (const e of state.enemies.filter((x) => x.hp <= 0)) state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
+  if (state.server && state.server.hp <= 0) finish(state, 'win', 'serverDestroyed'); // a win beats a loss in the same step
   // The final room is cleared by destroying the Server (docs/tasks/T09), not by its enemies.
   if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared && state.roomNumber !== FINAL_ROOM) {
     state.cleared = true;
-    state.exitOpen = true;
+    state.exitOpen = !state.exitLocked && !exitHeldByImpostor(state);
     state.roomsCleared += 1;
     if (state.singleRoom) finish(state, 'win', 'roomCleared');
     p.hp = Math.min(TUNING.playerMaxHealth, p.hp + TUNING.roomClearHeal);
@@ -600,8 +786,6 @@ function passExit(state) {
   const next = state.roomNumber + 1;
   state.events.push({ type: 'room-left', room: state.roomNumber });
   enterRoom(state, next);
-  // TODO(T09): the Server and its destruction decide the final room; until then reaching it ends the round.
-  if (next === FINAL_ROOM) finish(state, 'win', 'serverRoomReached');
 }
 
 /** Runs the round for `ticks` steps with the given controllers; returns the state. */

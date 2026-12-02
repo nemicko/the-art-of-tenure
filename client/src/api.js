@@ -12,6 +12,9 @@ async function request(path, options = {}) {
 
 export const api = {
   registerPlayer: (name) => request('/api/players', { method: 'POST', body: JSON.stringify({ name }) }),
+  registerAlias: (alias) => request('/api/aliases', { method: 'POST', body: JSON.stringify({ alias }) }),
+  submitResult: (body) => request('/api/results', { method: 'POST', body: JSON.stringify(body) }),
+  leaderboard: (limit = 10) => request(`/api/leaderboard?limit=${limit}`),
   getPlayer: (id) => request(`/api/players/${encodeURIComponent(id)}`),
   createLevel: (seed) => request('/api/levels', { method: 'POST', body: JSON.stringify({ seed }) }),
   levelUrl: (seed, format) => `/api/levels/${encodeURIComponent(seed)}?format=${format}&download=1`,

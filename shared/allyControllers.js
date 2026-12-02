@@ -15,7 +15,7 @@ export function allyController(view, id) {
   // Aim at the nearest enemy in sight and fire; otherwise look where the player looks.
   let target = null;
   let best = Infinity;
-  for (const e of view.enemies) {
+  for (const e of [...view.enemies, ...(view.server ? [view.server] : [])]) {
     const d = Math.hypot(e.x - me.x, e.y - me.y);
     if (d < best && d <= 9 && hasLineOfSight(tiles, me, e)) {
       best = d;

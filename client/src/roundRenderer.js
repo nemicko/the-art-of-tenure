@@ -39,6 +39,10 @@ const SPRITES = {
     rows: ['..hhhh..', '.hhhhhh.', '.hdhhdh.', '..hhhh..', '.oooooo.', 'oooooooo', 'oo.oo.oo', '.bb..bb.'],
     colors: { h: '#f3dcc0', d: '#3a2418', o: '#e8913a', b: '#6b4a2a' },
   },
+  server: {
+    rows: ['cccccccc', 'cddddddc', 'cdwddwdc', 'cddddddc', 'cllllllc', 'cddddddc', 'clllllc.', 'cccccccc'],
+    colors: { c: '#2d6f7c', d: '#0d2a30', w: '#e8f6ff', l: '#4fe0f2' },
+  },
   ally: {
     rows: ['..hhhh..', '.hhhhhh.', '.hdhhdh.', '..hhhh..', '.yyyyyy.', 'yyyyyyyy', 'yy.yy.yy', '.bb..bb.'],
     colors: { h: '#f3dcc0', d: '#3a2418', y: '#e8c24a', b: '#6b4a2a' },
@@ -194,6 +198,7 @@ export class RoundRenderer {
       }
     }
     for (const c of state.chests.filter((x) => !x.taken)) items.push({ depth: this.depth(c.x, c.y), kind: 'chest', c });
+    if (state.server) items.push({ depth: this.depth(state.server.box.maxX - 0.5, state.server.box.maxY - 0.5) + 0.2, kind: 'server', srv: state.server });
     for (const e of state.enemies) items.push({ depth: this.depth(e.x, e.y), kind: 'enemy', e });
     for (const a of state.allies) items.push({ depth: this.depth(a.x, a.y), kind: 'ally', a });
     items.push({ depth: this.depth(state.player.x, state.player.y), kind: 'player' });
@@ -204,14 +209,19 @@ export class RoundRenderer {
       else if (it.kind === 'chest') this.chest(it.c);
       else if (it.kind === 'enemy') this.enemy(it.e, fx);
       else if (it.kind === 'ally') this.allyIso(it.a, fx);
+      else if (it.kind === 'server') this.serverIso(it.srv);
       else this.player(state.player, fx);
     }
+
+    // The sign hangs on the back wall; drawn after the wall blocks so that the blocks next to it do not cover it.
+    this.isoSign(1, 1, WALL_H);
 
     // Outlines behind blocks: nobody is hidden by the view (WALL-CUTAWAY).
     if (this.view === 'iso') for (const a of actors) this.outline(a);
 
+    this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
-    if (fx.aimLine !== false) this.aimLine(state);
+    if (fx.aimLine !== false) this.aimLine(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.35, fx.hurt)})`;
       ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
@@ -295,6 +305,7 @@ export class RoundRenderer {
       }
     }
 
+    if (state.server) this.flatServer(state.server, fx);
     for (const c of state.chests.filter((x) => !x.taken)) this.chest(c);
     const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
     for (const a of order) this.flatActor(a, fx);
@@ -306,12 +317,36 @@ export class RoundRenderer {
       const [x, y] = this.pt(a.x, a.y);
       this.healthBar(x, y - T * 0.62, TUNING.allyMaxHealth, a.hp, '#e8c24a', T * 0.7);
     }
+    this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
-    this.flatCrosshair(state);
+    this.flatCrosshair(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;
       ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
     }
+  }
+
+  /** The Server: a 2 x 2 tile machine with its health bar (SERVER-LAST). */
+  flatServer(srv, fx) {
+    const { ctx } = this;
+    const T = 32 * this.zoom;
+    const b = srv.box;
+    const [x, y] = this.pt((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
+    const w = (b.maxX - b.minX) * T;
+    const h = (b.maxY - b.minY) * T;
+    if (!assets.draw(ctx, 'server', 'flat', x, y, this.zoom)) {
+      const sprite = SPRITES.server;
+      const px = Math.max(2, Math.round(Math.min(w, h) / 8));
+      sprite.rows.forEach((row, ry) =>
+        [...row].forEach((ch, rx) => {
+          if (ch === '.') return;
+          const blink = ch === 'l' && Math.floor(performance.now() / 400 + rx) % 3 === 0;
+          ctx.fillStyle = (fx.flash?.server ?? 0) > 0 ? '#ffffff' : blink ? '#e8f6ff' : sprite.colors[ch];
+          ctx.fillRect(Math.round(x - w / 2 + rx * px * (w / (8 * px))), Math.round(y - h / 2 + ry * px * (h / (8 * px))), Math.ceil(px * (w / (8 * px))), Math.ceil(px * (h / (8 * px))));
+        }),
+      );
+    }
+    this.healthBar(x, y - h / 2 - 10, TUNING.serverMaxHealth, srv.hp, '#4fe0f2', w);
   }
 
   /** Draws the texture of a tile of the flat view, if the texture team delivered one. */
@@ -363,10 +398,18 @@ export class RoundRenderer {
     this.ctx.fillRect(Math.round(x + ((ax - x) / len) * T * 0.5) - px / 2, Math.round(y + ((ay - y) / len) * T * 0.5) - px / 2, px, px);
   }
 
-  flatCrosshair(state) {
+  flatCrosshair(state, fx = {}) {
     const { ctx } = this;
     const [x, y] = this.pt(state.player.aimX, state.player.aimY);
-    ctx.strokeStyle = '#d9f4ff';
+    if (fx.accuse) {
+      // Accusing: shots may hit Allies now, so the crosshair gets an amber ring.
+      ctx.strokeStyle = '#e0a64a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x, y, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = fx.accuse ? '#ffe08a' : '#d9f4ff';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(x - 10, y);
@@ -374,6 +417,26 @@ export class RoundRenderer {
     ctx.moveTo(x, y - 10);
     ctx.lineTo(x, y + 10);
     ctx.stroke();
+  }
+
+  /** The red aim line of a back shot during its tell: from the Impostor to the player (threats are red). */
+  backShotLine(state) {
+    const act = state.sabotage?.active;
+    if (!act || act.id !== 'back-shot' || act.phase !== 'tell') return;
+    const imp = state.allies.find((a) => a.id === state.impostorId);
+    if (!imp) return;
+    const { ctx } = this;
+    const lift = this.view === 'iso' ? 8 : 0;
+    const [x0, y0] = this.pt(imp.x, imp.y, lift);
+    const [x1, y1] = this.pt(state.player.x, state.player.y, lift);
+    ctx.strokeStyle = Math.floor(performance.now() / 120) % 2 ? '#ff5c5c' : '#ffb1b1';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   depth(x, y) {
@@ -399,6 +462,27 @@ export class RoundRenderer {
       this.poly([this.pt(tx, ty + 1 - face), this.pt(tx + 1, ty + 1 - face), this.pt(tx + 1, ty + 1), this.pt(tx, ty + 1)], s1);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /** The room sign on the back wall, drawn on the south face of the wall (ROOM-NAMES). */
+  isoSign(tx, faceY, wallH) {
+    const { ctx } = this;
+    const [ox, oy] = this.pt(tx + 0.15, faceY, wallH * 0.28);
+    ctx.save();
+    // Along the face one pixel to the right is half a pixel down (the 2:1 diamond), up stays up.
+    ctx.transform(this.zoom, 0.5 * this.zoom, 0, this.zoom, ox, oy);
+    const width = 4.6 * 32;
+    const height = wallH * 0.55;
+    ctx.fillStyle = '#1c2a2f';
+    ctx.fillRect(0, -height, width, height);
+    ctx.strokeStyle = '#9fd4dc';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(0.5, -height + 0.5, width - 1, height - 1);
+    ctx.fillStyle = '#e0a64a';
+    ctx.font = `bold ${Math.round(height * 0.62)}px "Courier New", monospace`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText((this.signText ?? '').toUpperCase(), 6, -height / 2);
+    ctx.restore();
   }
 
   chest(c) {
@@ -439,6 +523,16 @@ export class RoundRenderer {
     ctx.lineWidth = 2;
     ctx.stroke();
     this.healthBar(x, y - r - 8, ENEMIES[e.type].health, e.hp, C.hpEnemy, r * 2);
+  }
+
+  serverIso(srv) {
+    const b = srv.box;
+    const h = 40;
+    this.poly([this.pt(b.minX, b.maxY), this.pt(b.maxX, b.maxY), this.pt(b.maxX, b.maxY, h), this.pt(b.minX, b.maxY, h)], '#2d6f7c');
+    this.poly([this.pt(b.maxX, b.minY), this.pt(b.maxX, b.maxY), this.pt(b.maxX, b.maxY, h), this.pt(b.maxX, b.minY, h)], '#1f4f5a');
+    this.poly([this.pt(b.minX, b.minY, h), this.pt(b.maxX, b.minY, h), this.pt(b.maxX, b.maxY, h), this.pt(b.minX, b.maxY, h)], '#4fe0f2', '#0d2a30');
+    const [x, y] = this.pt((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, h + 6);
+    this.healthBar(x, y - 10, TUNING.serverMaxHealth, srv.hp, '#4fe0f2', 90);
   }
 
   allyIso(a, fx = {}) {
@@ -517,7 +611,7 @@ export class RoundRenderer {
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
 
-  aimLine(state) {
+  aimLine(state, fx = {}) {
     const { ctx } = this;
     const p = state.player;
     const w = heldWeapon(state);
@@ -536,5 +630,13 @@ export class RoundRenderer {
     ctx.beginPath();
     ctx.arc(x1, y1, 6, 0, Math.PI * 2);
     ctx.stroke();
+    if (fx.accuse) {
+      // Accusing: shots may hit Allies now, so the crosshair gets an amber ring.
+      ctx.strokeStyle = '#e0a64a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(x1, y1, 14, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 }

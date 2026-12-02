@@ -214,7 +214,7 @@ canvas[hidden] { display: none; }
 .ally-hp i { display: block; height: 100%; background: #e8c24a; }
 
 .weapon.jammed { border-color: #ff5c5c; color: #ff9b9b; text-decoration: line-through; }
-.repair { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: 0 1.2rem 0.4rem; padding: 0.4rem 0.8rem; border: 1px solid #ff5c5c; color: #ffb1b1; font-size: 0.85rem; }
+.repair { position: absolute; z-index: 2; top: 8px; left: 8px; right: 8px; background: rgba(13, 17, 19, 0.88); display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; padding: 0.4rem 0.8rem; border: 1px solid #ff5c5c; color: #ffb1b1; font-size: 0.85rem; }
 .repair[hidden] { display: none; }
 .way { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.15rem 0.5rem; border: 1px solid #3b4a4f; color: #cfe3e0; }
 .way.active { border-color: #e0a64a; background: rgba(224, 166, 74, 0.15); }
@@ -226,3 +226,17 @@ canvas[hidden] { display: none; }
 .repair-bar .marker { position: absolute; top: -2px; bottom: -2px; width: 4px; margin-left: -2px; background: #f1f1ea; }
 .repair-bar .marker.ok { background: #7ad07a; }
 .repair-bar.locked { opacity: 0.5; }
+#key-shift-label { color: var(--muted); }
+.server-fill { background: #4fe0f2; }
+.submit { color: #e0a64a; margin: 0; }
+.board { margin: 0.4rem 0 0.8rem; padding-left: 1.4rem; font-size: 0.85rem; color: #cfe3e0; max-width: 90%; }
+.board .mine { color: #ffe08a; }
+
+.testpanel { position: absolute; z-index: 3; right: 8px; bottom: 8px; width: 260px; padding: 0.5rem 0.7rem; background: rgba(13, 17, 19, 0.92); border: 1px solid #e0a64a; font-size: 0.78rem; color: #cfe3e0; display: flex; flex-direction: column; gap: 0.35rem; }
+.testpanel[hidden] { display: none; }
+.testpanel strong { color: #e0a64a; }
+.testpanel label { display: flex; justify-content: space-between; gap: 0.4rem; align-items: center; }
+.testpanel input, .testpanel select { width: 130px; background: #161c1f; color: #f1f1ea; border: 1px solid #3b4a4f; font: inherit; padding: 0.15rem 0.3rem; }
+.test-actions { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+.testpanel button { background: #161c1f; border: 1px solid #3b4a4f; border-radius: 0; color: #cfe3e0; font: inherit; padding: 0.2rem 0.5rem; cursor: pointer; }
+#test-log { margin: 0; max-height: 120px; overflow: auto; white-space: pre-wrap; font-size: 0.72rem; color: #9fd4dc; }

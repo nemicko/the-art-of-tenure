@@ -5,7 +5,7 @@ import { botPlayer, idleController, scriptedController } from '../shared/control
 import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
-import { DT, PLAYER_ID, createRound, eligibleSabotages, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
+import { DT, PLAYER_ID, createRound, eligibleSabotages, exitHeldByImpostor, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
 import { REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
@@ -272,13 +272,15 @@ test('the exit stays closed while enemies are alive', () => {
 test('the rooms follow the room plan up to the server room', () => {
   const s = createRound({ roomsData, seed: 'all-rooms' });
   const seen = [s.roomNumber];
-  for (let guard = 0; guard < 20 && s.phase === 'playing'; guard++) {
+  for (let guard = 0; guard < 5 && s.phase === 'playing' && s.roomNumber < 5; guard++) {
     s.enemies = [];
+    if (s.roomNumber === 4) s.sabotage.started = 2; // the closed exit of FRIENDLY-RISK is tested on its own
     for (let i = 0; i < 1500 && s.phase === 'playing' && s.roomNumber === seen.at(-1); i++) step(s, { [PLAYER_ID]: walkToExit });
     if (s.roomNumber !== seen.at(-1)) seen.push(s.roomNumber);
   }
   assert.deepEqual(seen, [1, 2, 3, 4, 5]);
-  assert.equal(s.phase, 'won'); // until the server of T09 decides the final room
+  assert.equal(s.phase, 'playing', 'the Server decides the final room, not reaching it');
+  assert.ok(s.server);
 });
 
 test('the chests of rooms 2 and 3 hold the two other weapons', () => {
@@ -380,23 +382,6 @@ test('clearing the room of the demo wins with the reason roomCleared', () => {
   step(s, {});
   assert.deepEqual(s.outcome, { result: 'win', reason: 'roomCleared' });
 });
-
-test('reaching the server room ends a whole round for now (until T09)', () => {
-  const s = createRound({ roomsData, seed: 'final' });
-  s.roomNumber = 4;
-  s.enemies = [];
-  s.exitOpen = true;
-  s.cleared = true;
-  const exit = s.room;
-  // jump the player onto an exit tile of this room
-  exit.tiles.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && !s.__ex && (s.__ex = { x: x + 0.5, y: y + 0.5 })));
-  s.player.x = s.__ex.x; s.player.y = s.__ex.y;
-  step(s, {});
-  assert.equal(s.roomNumber, 5);
-  assert.deepEqual(s.outcome, { result: 'win', reason: 'serverRoomReached' });
-});
-
-// --- T04: the Allies -------------------------------------------------------------
 
 test('three Allies start at the ally starts of the room with the stated health', () => {
   const s = createRound({ roomsData, seed: 'allies' });
@@ -678,4 +663,315 @@ test('the next sabotage waits for the gap after the repair', () => {
   const endedAt = s.sabotage.lastEndTime;
   assert.ok(endedAt >= jamSecond + REPAIR.wait.waitSeconds - 0.1);
   assert.equal(s.sabotage.active, null);
+});
+
+// --- T07: exit lock, back shot and the closed exit to the final room ------------------------
+
+/** A quiet round in which only `only` may be used; steps until its tell begins. */
+function onlySabotage(only, { roomNumber = 3, seed = 'only' } = {}) {
+  const s = quiet({ seed, roomNumber });
+  for (const id of Object.keys(SABOTAGE)) if (id !== only) s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  for (let i = 0; i < 60 * 60 && s.sabotage.active?.id !== only; i++) step(s, {});
+  assert.equal(s.sabotage.active?.id, only, `${only} begins`);
+  return s;
+}
+
+test('exit-lock: the open exit closes for 8 seconds after the tell and cannot be passed', () => {
+  const s = quiet({ seed: 'lock', roomNumber: 3 });
+  for (const id of Object.keys(SABOTAGE)) if (id !== 'exit-lock') s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  step(s, {});
+  assert.equal(s.exitOpen, true, 'the cleared room has an open exit');
+  for (let i = 0; i < 60 * 60 && !s.exitLocked; i++) step(s, {});
+  assert.equal(s.exitLocked, true);
+  assert.equal(s.exitOpen, false);
+  // Standing on the exit does not take the player on while it is locked.
+  s.room.tiles.forEach((row, y) => [...row].forEach((c, x) => c === 'X' && !s.__t && (s.__t = { x: x + 0.5, y: y + 0.5 })));
+  s.player.x = s.__t.x; s.player.y = s.__t.y;
+  const room = s.roomNumber;
+  run(s, {}, 60 * 4);
+  assert.equal(s.roomNumber, room);
+  const lockedFor = (() => { let n = 0; while (s.exitLocked && n < 60 * 20) { step(s, {}); n++; } return n; })();
+  assert.equal(s.exitOpen, true, 'the exit opens again');
+  assert.ok(lockedFor < 60 * 5, 'the rest of the 8 seconds');
+});
+
+test('exit-lock is not used while the exit is closed', () => {
+  const s = createRound({ roomsData, seed: 'closed-exit', roomNumber: 3 });
+  s.time = 100;
+  assert.equal(s.exitOpen, false);
+  assert.ok(!eligibleSabotages(s).includes('exit-lock'));
+});
+
+test('back-shot: the tell lasts 1.5 seconds, then one shot takes 15 health points', () => {
+  const s = onlySabotage('back-shot');
+  const hp = s.player.hp;
+  const tellSteps = Math.round(SABOTAGE['back-shot'].tellSeconds * 60);
+  run(s, {}, tellSteps - 3);
+  assert.equal(s.player.hp, hp, 'no damage during the tell');
+  assert.equal(s.sabotage.active?.id, 'back-shot');
+  run(s, {}, 6);
+  assert.equal(s.player.hp, hp - 15);
+  assert.equal(s.sabotage.active, null);
+  run(s, {}, 60 * 5);
+  assert.equal(s.player.hp, hp - 15, 'one shot only');
+});
+
+test('FRIENDLY-RISK: the exit to the final room stays closed until the Impostor has started two sabotages', () => {
+  const s = quiet({ seed: 'risk', roomNumber: 4 });
+  step(s, {});
+  assert.equal(s.cleared, true);
+  assert.equal(s.exitOpen, false, 'cleared, but held closed');
+  assert.equal(exitHeldByImpostor(s), true);
+  let openedAt = null;
+  for (let i = 0; i < 60 * 120 && openedAt === null; i++) {
+    step(s, {});
+    if (s.exitOpen) openedAt = s.sabotage.started;
+  }
+  assert.equal(openedAt, TUNING.minSabotagesBeforeFinal);
+  assert.ok(s.time >= TUNING.firstSabotageSecond);
+});
+
+test('FRIENDLY-RISK does not apply to other rooms or without an Impostor', () => {
+  const a = quiet({ seed: 'free', roomNumber: 3 });
+  step(a, {});
+  assert.equal(a.exitOpen, true);
+  const b = quiet({ seed: 'free2', roomNumber: 4 });
+  b.allies = b.allies.filter((x) => x.id !== b.impostorId); // the Impostor is gone
+  step(b, {});
+  assert.equal(b.exitOpen, true);
+});
+
+test('a jam and an exit lock never run at the same time', () => {
+  const s = quiet({ seed: 'serial', roomNumber: 3 });
+  let both = 0;
+  for (let i = 0; i < 60 * 300; i++) {
+    step(s, hold({ repairWay: 'wait' }));
+    if (s.player.jam && s.exitLocked) both += 1;
+  }
+  assert.equal(both, 0);
+  assert.ok(s.sabotage.started >= 3);
+});
+
+// --- T08: accusing -----------------------------------------------------------------------
+
+/** A quiet round with the player and one Ally on a free row, ready to shoot: Shift is unlocked. */
+function accuseScene({ target = 'genuine', unlocked = true, seed = 'accuse' } = {}) {
+  const s = quiet({ seed, roomNumber: 3 });
+  const free = (c) => '.A'.includes(c);
+  let found = null;
+  s.room.tiles.forEach((row, y) => {
+    for (let x = 1; x + 9 < row.length && !found; x++) if ([...row.slice(x, x + 9)].every(free)) found = { x, y };
+  });
+  assert.ok(found, 'a free row in the room');
+  const y = found.y + 0.5;
+  s.player.x = found.x + 1.5; s.player.y = y;
+  const imp = s.allies.find((a) => a.id === s.impostorId);
+  const genuine = s.allies.find((a) => a.id !== s.impostorId);
+  const victim = target === 'impostor' ? imp : genuine;
+  const park = found.y < 8 ? 16.5 : 1.5; // park the Allies far from the line of fire
+  s.allies.forEach((a, i) => { a.x = 1.5 + i; a.y = park; });
+  victim.x = found.x + 4.5; victim.y = y;
+  if (unlocked) s.sabotage.started = 1;
+  s.sabotage.nextFalseTell = 1e9;
+  for (const id of Object.keys(SABOTAGE)) s.sabotage.perAction[id] = { count: 99, endTime: 0 }; // no new sabotage meanwhile
+  return { s, victim, aim: { aimX: victim.x, aimY: victim.y } };
+}
+const shoot = (s, aim, accuse, ticks = 20) => run(s, hold({ ...aim, fire: true, accuse }), ticks);
+
+test('Shift does nothing before the first tell: shots pass through the Ally', () => {
+  const { s, victim, aim } = accuseScene({ unlocked: false });
+  shoot(s, aim, true);
+  assert.equal(victim.hp, TUNING.allyMaxHealth);
+});
+
+test('without Shift shots pass through Allies even after the first tell', () => {
+  const { s, victim, aim } = accuseScene();
+  shoot(s, aim, false);
+  assert.equal(victim.hp, TUNING.allyMaxHealth);
+});
+
+test('with Shift a Hit damages the Ally by the weapon damage, with no other consequence', () => {
+  const { s, victim, aim } = accuseScene();
+  const hp = s.player.hp;
+  shoot(s, aim, true, 12); // one shot of the red pen arrives
+  assert.equal(victim.hp, TUNING.allyMaxHealth - WEAPONS['red-pen'].damage);
+  assert.equal(s.player.hp, hp);
+  assert.equal(s.penaltySeconds, 0);
+  assert.equal(s.allies.length, 3);
+});
+
+test('destroying a genuine Ally removes it, costs 40 health and adds 60 seconds', () => {
+  const { s, victim, aim } = accuseScene();
+  const id = victim.id;
+  const hp = s.player.hp;
+  shoot(s, aim, true, 60 * 3);
+  assert.ok(!s.allies.some((a) => a.id === id));
+  assert.equal(s.player.hp, hp - TUNING.wrongAccusationDamage);
+  assert.equal(s.penaltySeconds, TUNING.wrongAccusationSeconds);
+  assert.equal(s.genuineAlliesDestroyed, 1);
+  assert.equal(s.impostorExposed, false);
+  assert.ok(s.allies.some((a) => a.id === s.impostorId));
+});
+
+test('destroying the Impostor ends its sabotages and is announced, without a penalty', () => {
+  const { s, victim, aim } = accuseScene({ target: 'impostor' });
+  s.player.jam = { way: 'wait', wait: { left: 5 }, minigame: { t: 0, dir: 1, hits: 0, lock: 0 }, mash: { progress: 0 } };
+  s.sabotage.active = { id: 'weapon-jam', phase: 'effect', left: 0, glitchIds: [] };
+  s.sabotage.perAction['weapon-jam'] = { count: 1, endTime: -Infinity };
+  s.events.length = 0;
+  run(s, { [PLAYER_ID]: () => ({ ...aim, accuse: true }) }, 1);
+  s.player.jam = s.player.jam; // the jam blocks the weapon: repair it first
+  s.player.jam = null;
+  shoot(s, aim, true, 60 * 3);
+  assert.equal(s.impostorExposed, true);
+  assert.equal(s.penaltySeconds, 0);
+  assert.equal(s.genuineAlliesDestroyed, 0);
+  assert.ok(s.events.some((e) => e.type === 'exposed'));
+  assert.equal(s.sabotage.active, null);
+  assert.equal(s.player.jam, null);
+  assert.equal(s.exitLocked, false);
+});
+
+test('after the Impostor is destroyed there is no sabotage and no tell any more', () => {
+  const { s, aim } = accuseScene({ target: 'impostor' });
+  shoot(s, aim, true, 60 * 3);
+  assert.equal(s.impostorExposed, true);
+  for (const id of Object.keys(SABOTAGE)) s.sabotage.perAction[id] = { count: 0, endTime: -Infinity };
+  s.sabotage.nextFalseTell = 0;
+  const started = s.sabotage.started;
+  run(s, {}, 60 * 120);
+  assert.equal(s.sabotage.started, started);
+});
+
+test('a damaging Hit on the Impostor during the tell cancels the sabotage, which still counts as started', () => {
+  const { s, victim, aim } = accuseScene({ target: 'impostor' });
+  s.sabotage.perAction['back-shot'] = { count: 0, endTime: -Infinity };
+  s.sabotage.active = null;
+  s.time = 100; // past the first sabotage second
+  step(s, {});
+  assert.equal(s.sabotage.active?.id, 'back-shot');
+  assert.equal(s.sabotage.active.phase, 'tell');
+  const started = s.sabotage.started;
+  const hp = s.player.hp;
+  shoot(s, aim, true, 12);
+  assert.equal(s.sabotage.active, null, 'the sabotage is cancelled');
+  assert.ok(victim.hp < TUNING.allyMaxHealth, 'the Hit did damage but did not destroy it');
+  assert.equal(s.sabotage.started, started);
+  run(s, {}, 60 * 3);
+  assert.equal(s.player.hp, hp, 'the cancelled back shot never happened');
+});
+
+test('a wrong accusation can end the round: health or time', () => {
+  const a = accuseScene();
+  a.s.player.hp = 10;
+  shoot(a.s, a.aim, true, 60 * 3);
+  assert.deepEqual(a.s.outcome, { result: 'loss', reason: 'health' });
+  const b = accuseScene({ seed: 'late-accuse' });
+  b.s.time = TUNING.timeLimitSeconds - 30;
+  b.s.tick = Math.round(b.s.time * 60);
+  shoot(b.s, b.aim, true, 60 * 3);
+  assert.deepEqual(b.s.outcome, { result: 'loss', reason: 'timeLimit' });
+});
+
+// --- T09: the Server room ---------------------------------------------------------------------
+
+const serverRoom = (extra = {}) => {
+  const s = createRound({ roomsData, seed: 'server', roomNumber: 5, ...extra });
+  s.sabotage.started = 2;
+  for (const id of Object.keys(SABOTAGE)) s.sabotage.perAction[id] = { count: 99, endTime: 0 };
+  s.sabotage.nextFalseTell = 1e9;
+  return s;
+};
+
+test('the Server stands in the final room with its health, and the room starts without enemies', () => {
+  const s = serverRoom();
+  assert.equal(s.enemies.length, 0);
+  assert.equal(s.server.hp, TUNING.serverMaxHealth);
+  const { minX, minY, maxX, maxY } = s.server.box;
+  assert.equal((maxX - minX) * (maxY - minY), 4, 'the Server is 2 by 2 tiles');
+  assert.equal(createRound({ roomsData, seed: 'x', roomNumber: 3 }).server, null);
+  step(s, {});
+  assert.equal(s.cleared, false, 'the final room is not cleared by its enemies');
+});
+
+test('player and Ally shots damage the Server and end at it', () => {
+  const s = serverRoom();
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 30);
+  assert.ok(s.server.hp < TUNING.serverMaxHealth);
+  assert.equal((TUNING.serverMaxHealth - s.server.hp) % WEAPONS['red-pen'].damage, 0);
+  const hp = s.server.hp;
+  s.allies[0].x = s.server.x - 3; s.allies[0].y = s.server.y;
+  run(s, { ...allyControllers(s), [PLAYER_ID]: () => ({ aimX: 1, aimY: 1 }) }, 60);
+  assert.ok(s.server.hp < hp, 'an Ally shoots at the Server');
+});
+
+test('the Server fires a ring of 8 shots every 3 seconds, which hurt only the player', () => {
+  const s = serverRoom();
+  s.player.x = s.server.x - 6; s.player.y = s.server.y + 4;
+  s.allies.forEach((a) => { a.x = s.server.x + 4; a.y = s.server.y; });
+  const rings = [];
+  let hurt = 0;
+  for (let i = 0; i < 60 * 10; i++) {
+    step(s, {});
+    for (const e of s.events.splice(0)) {
+      if (e.type === 'server-ring') rings.push(s.time);
+      if (e.type === 'player-hit') hurt += 1;
+    }
+  }
+  assert.ok(rings.length >= 2 && rings.length <= 3, `${rings.length} rings`);
+  assert.ok(Math.abs(rings[1] - rings[0] - TUNING.serverRingIntervalSeconds) < 0.05);
+  assert.equal(TUNING.playerMaxHealth - s.player.hp, hurt * TUNING.serverRingDamage, 'every hit is 8');
+  for (const a of s.allies) assert.equal(a.hp, TUNING.allyMaxHealth);
+});
+
+test('a ring has 8 shots', () => {
+  const s = serverRoom();
+  s.server.ringCooldown = 0.001;
+  s.roomTick = 999;
+  s.player.x = 2.5; s.player.y = 2.5;
+  step(s, {});
+  assert.equal(s.shots.filter((x) => x.owner === 'server').length, TUNING.serverRingShots);
+});
+
+test('at half health the Server calls two drones, once', () => {
+  const s = serverRoom();
+  s.server.hp = TUNING.serverMaxHealth / 2 + 5;
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 20);
+  assert.equal(s.enemies.filter((e) => e.type === 'drone').length, 2);
+  assert.equal(s.server.dronesCalled, true);
+  const before = s.enemies.length;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 40);
+  assert.ok(s.enemies.length <= before, 'no more drones');
+});
+
+test('destroying the Server wins the round, even in the same step as a loss', () => {
+  const s = serverRoom();
+  s.server.hp = 5;
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 30);
+  assert.deepEqual(s.outcome, { result: 'win', reason: 'serverDestroyed' });
+  assert.equal(s.phase, 'won');
+
+  const t = serverRoom({ seed: 'same-moment' });
+  t.server.hp = 0;
+  t.player.hp = 0;
+  step(t, {});
+  assert.equal(t.outcome.result, 'win', 'a win beats a loss in the same moment');
+});
+
+test('a whole round can be won: through the rooms to the Server', () => {
+  const s = createRound({ roomsData, seed: 'whole' });
+  let guard = 0;
+  while (s.roomNumber < 5 && guard++ < 10) {
+    s.enemies = [];
+    s.sabotage.started = 2;
+    for (let i = 0; i < 1500 && s.roomNumber === (s.roomNumber) && i < 1500; i++) { const r = s.roomNumber; step(s, { [PLAYER_ID]: walkToExit }); if (s.roomNumber !== r) break; }
+  }
+  assert.equal(s.roomNumber, 5);
+  s.server.hp = 1;
+  s.player.x = s.server.x - 4; s.player.y = s.server.y;
+  run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 40);
+  assert.equal(s.outcome?.reason, 'serverDestroyed');
 });
