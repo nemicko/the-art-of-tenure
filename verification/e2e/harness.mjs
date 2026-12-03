@@ -260,7 +260,9 @@ export async function installHarness() {
     const busy = new Set(bodies.map((b) => `${Math.floor(b.x)},${Math.floor(b.y)}`));
     busy.delete(`${fc},${fr}`);
     busy.delete(`${tc},${tr}`);
-    const solid = (c, r) => '#cEXKST'.includes(tiles[r]?.[c] ?? '#') || busy.has(`${c},${r}`);
+    // An exit tile is no wall for the route: with an Ally on the tile in front of one exit tile the
+    // route goes in through the other one beside it.
+    const solid = (c, r) => '#cEKST'.includes(tiles[r]?.[c] ?? '#') || busy.has(`${c},${r}`);
     const seen = new Set([`${tc},${tr}`]);
     const queue = [[tc, tr]];
     for (let i = 0; i < queue.length; i++) {
