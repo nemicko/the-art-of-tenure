@@ -212,7 +212,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: all
   - area: "aim/tenure/verification/**, verification/**"
   - done: "Record QualityGate holds every adopted gate; `verification/HANDOFF.md` names `668e2e12323c` or newer and a status per gate"
-  - status: Open
+  - status: Done
 - **Q2** — `verification/smoke.sh <image-ref>`: start the image by digest with `--memory 192m --cap-drop ALL`. Then check image-contract, version-visible, name-entry (alias with key), result-case (one won and one lost result via `/api/results` in test mode, order checked), container-health and results-kept (recreate the container). It prints `Passed`/`Failed` per gate id and exits 1 on any failed blocking gate.
   - role: QualityControl
   - gates: image-contract, version-visible, name-entry, result-case, results-kept, container-health
@@ -224,20 +224,20 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: e2e-smoke, controls, room-flow, weapons, allies, win-case, loss-case, jam-case, impostor-case, assets-complete, assets-scale
   - area: "verification/**, test/e2e/**"
   - done: "`npm run verify:e2e -- <url>` runs every case, names seed and test-mode settings (REPEATABLE) and writes a JSON report with one CaseResult per gate; it passes against `668e2e12323c` for every gate whose Record Decision is not pending"
-  - status: Open
+  - status: Done
 - **Q4** — Fix finding D4 in `shared/enemyAI.js` after Decision M1, and confirm the chest in `blocksSight` (Development's change in PR #18).
   - role: QualityControl
   - gates: enemy-ai
   - depends: M1
   - area: "shared/enemyAI.js, test/enemyAI.test.js"
   - done: "`test/enemyAI.test.js` has a D4 test that passes; same seed and inputs give the same actions twice (test)"
-  - status: Open
+  - status: Done
 - **Q5** — Fix the Windows test: `test/tuning.test.js` line 55 turns `\r\n` into `\r\r\n` on a CRLF checkout. Normalise first: `aim.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')`.
   - role: QualityControl
   - gates: unit-tests
   - area: "test/tuning.test.js"
   - done: "`npm test` passes with `core.autocrlf=true` on Windows and on Linux in CI"
-  - status: Open
+  - status: Done
 - **Q6** — First Evidence. Run every gate on the candidate that Management names in CloseRotation. Record one `qc-evidence` issue with the template, then a `qc-delivery` issue after the delivery. Create the labels `qc-evidence`, `qc-delivery`, `qc-finding` and one label per role (they are missing today).
   - role: QualityControl
   - gates: all Candidate and Delivery gates
@@ -396,7 +396,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`npm run verify:e2e -- <url>` with a JSON report and an exit code"
   - for_package: E1
   - ready_when: "the command runs against a locally started image and exits 0 on a good image and 1 on a broken one"
-  - status: Waiting
+  - status: Ready
 - **H11** — The Evidence for the first delivery. Deployment asks Quality Control.
   - giver: QualityControl
   - receiver: Deployment
