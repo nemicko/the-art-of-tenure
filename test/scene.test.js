@@ -155,12 +155,9 @@ test('D3: a drone too far away flies to the player, fires on the way in range 8 
   near(s.enemies[0].x - s.player.x, 6, 0.1, 'distance 6');
 });
 
-// OPEN FINDING (Quality Control and Game Design): with Quality Control's drone controller the drone of this example
-// reaches the edge of the cover at (12, 3) nearer than 4 tiles, where "retreat only in a direction with sight" and
-// "approach without sight" alternate every few steps. Sight never lasts the 0.5 s of the aim, so it never fires.
-// The retreat probe of enemyAI.js (0.5 tiles) is tuned by QC's own tests for exactly this edge. Until QC and
-// GD agree on the behaviour, the example runs as a todo: it is reported, and it does not fail the build.
-test('D4: behind cover a drone neither aims nor fires, goes round without entering cover, and shots stop at the cover', { todo: 'open finding: the drone dithers at the cover edge, see the comment above' }, () => {
+// D4 (finding closed by tenure.rotation_4 M1, sight wins over distance): the drone gains sight at the edge of the
+// cover (12, 3) nearer than 4 tiles, holds its position there because no retreat step keeps sight, aims and fires.
+test('D4: behind cover a drone neither aims nor fires, goes round without entering cover, and shots stop at the cover', () => {
   const s = setup(['drone'], { player: [10, 3], enemyTiles: [[14, 3]] });
   const drone = s.enemies[0];
   assert.equal(hasLineOfSight(s.room.tiles, s.player, drone), false, 'the line crosses the cover (12, 3)');

@@ -1,162 +1,156 @@
-# Quality Control handoff: rotation 2 → rotation 3
+# Quality Control handoff: rotation 4
 
-Written by **Quality Control** in rotation 2 (2026-12-02). This page is the to-do list for **every role** in rotation 3, so that the next merge can pass the quality gates.
+Written by **Quality Control** in rotation 4 (2026-12-03), work package Q1 of [`tenure.rotation_4`](../aim/tenure/rotation_4/tenure.rotation_4.aim). It replaces the rotation 2 page, whose status table was taken on `66afce094275`.
 
 - **What must hold** is in [`aim/tenure/verification/tenure.verification.aim`](../aim/tenure/verification/tenure.verification.aim): the requirements, the gate list (Record `QualityGate`) and the check processes. Gate ids below (`one-game`, `version-visible`, …) are the row keys there.
-- **Who does what next, and the status today**, is on this page. Roles are named, not group numbers, because the groups rotate.
-- **Agents:** read the section of your role, then the AIM addresses it names. Every item says when it counts as done.
-- Quality Control writes no requirements into other roles' intents. Where an item asks a role to add a requirement, it is a proposal: the role decides the wording.
+- **Who answers for a gate in rotation 4** is in `tenure.rotation_4` Record GateOwner (existing gates) and Record NewGate (gates adopted in Q1). `tenure.verification` names only the role, so Development · Assets and Development · Online both appear there as `Development`.
+- **The status today and the open work per role** are on this page. Roles are named, not group numbers.
+- Quality Control writes no requirements into other roles' intents. Where an item asks a role to change its intent, it is a question or a proposal; that role decides the wording.
 
-## Status of `main` at review time
+## Gates adopted in Q1
 
-Reviewed: `main` at `66afce094275`. The image was built locally from that commit with `APP_VERSION=66afce094275` and run with `--memory 192m --cap-drop ALL`, so the Candidate checks below ran against that image, not against the source. The shared URL `https://tenure.5-222-0-179.sslip.io/version.json` answered `{"version":"bootstrap-1",…}` on 2026-12-02 at 09:00 UTC.
+Every row of `tenure.rotation_4#Record:NewGate` is adopted into `tenure.verification#Record:QualityGate`. None is rejected. Each adopted row names the NewGate row it came from in its words.
 
-| Gate | Stage | Responsible | Status | Seen |
+| Gate | Stage | Blocking | Adopted as | Change against NewGate, and why |
 | --- | --- | --- | --- | --- |
-| `one-game` | Definition | Game Design | **Failed** | `tenure.gameplay` = one player with computer-controlled Allies, loss only at zero health; `Anforderungen` = 4–10 online players, 20-minute limit, terminals, votes |
-| `stated-values` | Definition | Game Design | **Failed** | No weapon list or damage, no rooms per round, no enemy types beside the grunt; Tuning gives `moveSpeedPxPerSec` with "one tile is 32 pixels" without saying whether that is world or screen pixels (the view draws a tile as a 64 × 32 diamond) |
-| `rules-consistent` | Definition | Game Design | **Failed** | FRIENDLY-RISK (≥ 2 sabotages before the final room, must) can collide with SABOTAGE-PACE (first after 20 s, 10 s gap, one at a time, must) when a player reaches the final room early |
-| `result-contract` | Definition | Development | **Open** | RESULT-CONTENT and RESULT-RANK were proposed by Game Design in the results intent and not yet accepted by its owner; the order of losses and of equal times is not stated |
-| `test-mode` | Definition | Architect | **Failed** | Not in the model |
-| `unit-tests` | Build | Deployment | **Failed** (not blocking) | `build.yml` builds the image without running `npm test`; 12 tests exist and pass locally |
-| `image-contract` | Build | Deployment | **Passed** | Port 8080, user `node`, `/version.json` = `{"version":"66afce094275","revision":"66afce0942…"}`, data only in `/data`, 23 MiB of 192 MiB |
-| `version-visible` | Candidate | Development | **Failed** | The game shows no version; `/api/health` says `0.1.0`; `server/index.js` reads `package.json` and ignores `TENURE_VERSION` |
-| `name-entry` | Candidate | Development | **Partial** | In the image: alias `QC Test` accepted (201) and kept; `x`, 25 characters, `<b>hi</b>`, empty and `null` refused with a message (400). No round can be played under it yet |
-| `controls`, `room-flow`, `weapons`, `allies`, `win-case`, `loss-case`, `impostor-case`, `jam-case`, `result-case`, `fresh-rounds` | Candidate | Development | **Not run** | No round can be played: the client only shows the generated level |
-| `sabotage-case`, `sabotage-pace` | Candidate | Development | **Not run** (not blocking) | Need test mode |
-| `same-digest`, `live-version`, `results-kept` | Delivery | Deployment | **Not run** | Nothing has been delivered |
+| `assets-complete` | Build | no | as proposed | `responsible: Development` (the QualityGate schema names roles; Development · Assets stays the owner in NewGate) |
+| `assets-scale` | Build | no | as proposed | same; the words say the 24/32, 36/48 and 48/64 px thresholds are Management's proposal until Game Design states them in `tenure.gameplay` |
+| `e2e-smoke` | Build | **yes** | as proposed | the words name who builds what: the checks are Quality Control's (Q3), the workflow step is Deployment's (E1) |
+| `latest-tag` | Build | no | as proposed | the words say that only "no workflow delivers by `latest`" follows from SAME-BUILD; "`:latest` follows main" is stated in no requirement of `tenure.release` |
+| `container-health` | Build | **yes** | as proposed | the words say the 30 s are Management's proposal until Deployment states a time in `tenure.release` |
+| `online-round` | Candidate | **yes** | as proposed | `responsible: Development`; names ONLINE-RESULT beside SERVER-AUTHORITY in the words |
+| `online-visible-state` | Candidate | **yes** | as proposed | adds "neither by a field nor by the order of fields", the leak PR #24 found and fixes |
+| `online-reconnect` | Candidate | no | as proposed | the words say `tenure.online` states no reconnect time yet; the 30 s are the value built in T20d |
+| `online-store` | Candidate | no | as proposed | "not ready" written as "`/api/health` answers 503", and "in the order of the leaderboard", both as ONLINE-STORE says |
+| `online-load` | Candidate | no | **changed** | `checks` is `tenure.online#Requirements[STATE-BUDGET]`, not SERVER-AUTHORITY: Decision M7 is now that requirement |
 
-**Verdict for `66afce094275`: Failed.** It must not be delivered as a checked version. This is expected at this point: the game is a scaffold.
+Existing rows changed in Q1:
 
-## Work on open branches (not yet in `main`)
-
-Seen on 2026-12-02 after the review. These branches likely close several items below. They are **not checked** until they are merged; re-run the affected gates then.
-
-| Branch | Likely closes | Re-check after merge |
+| Gate | Change | Reason |
 | --- | --- | --- |
-| `game-design/first-playable` | `one-game` (`Anforderungen` is marked as an idea collection for a later multiplayer version; the gameplay intent is the first playable version), `stated-values` (Records Weapon, Enemy, RoomPlan; speed in tiles per second), `rules-consistent` (FRIENDLY-RISK now keeps the exit to the final room closed until enough sabotages started) | Read the new gameplay intent for new collisions and unstated values; add gates for the new requirements (TARGETS, HIT-RULE, ROOM-ORDER, ROOM-MAPS, FALSE-TELL, ACCUSE-UNLOCK, ROUND-TIME, VERSION-PLACE, EASTER-EGG). Question for Game Design: EASTER-EGG shows a portrait of a real person; does that person agree? |
-| `deployment/pipeline` | `unit-tests` (tests and a container smoke test run before the image is pushed; new requirement TESTED-BUILD, so the gate can become blocking), `version-visible` in part (the client shows the version from `/version.json`) | `/api/health` still reports `0.1.0` unless `server/index.js` reads `TENURE_VERSION`; VERSION-PLACE asks for the version on the start and outcome screens |
+| `unit-tests` | `blocking: true`; `checks: "tenure.release#Requirements[TESTED-BUILD]"` (was the file `build.yml`) | TESTED-BUILD exists in `tenure.release`, which was the stated condition |
+| `sabotage-case` | `blocking: true` | Its stated condition "once test mode exists" holds (`tenure` TEST-MODE, `test/testMode.test.js`) |
+| `sabotage-pace` | `blocking: true` | Its stated condition "once test mode logs these times" holds (sabotage log in test mode) |
 
-## Requirement coverage
+Consistency with open pull requests (seen 2026-12-03, 10:20):
 
-Every requirement in the model, the gate that checks it, and its state on `66afce094275`.
+- **PR #24** (`development/O3-online-gates`, Development · Online, O3): its tests are named `online-round: …`, `online-visible-state: …` and `online-reconnect: …`, matching the adopted gate ids (Handoff row H8). It also fixes a VISIBLE-STATE leak (the order of the `glitch` keys named the Impostor); `online-visible-state` now says that order counts. It changes no `aim/` file.
+- **PR #25** (`management/handoff-rows`) is merged into `main` (`16557bdc9400`): it adds Record Handoff and Process RoleSwitch to `tenure.rotation_4`. It touches no gate. This branch has not merged it yet.
 
-| Requirement | Gate | State | Note |
-| --- | --- | --- | --- |
-| `tenure` BROWSER-GAME | `win-case`, `loss-case` | Not met | No round yet |
-| `tenure` SHOOTER | `controls` | Not met | |
-| `tenure` DESTROY-SERVER | `room-flow`, `win-case` | Not met | No Server in the level |
-| `tenure` FRESH-ROUNDS | `fresh-rounds` | Not met | Layouts already differ per seed; no Allies or enemies yet |
-| `tenure` IMPOSTOR-KEPT | `allies`, `impostor-case` | Not met | |
-| `tenure.gameplay` ROUND-OUTCOME | `win-case`, `loss-case` | Not met | Conflicts with the time limit in `Anforderungen` (`one-game`) |
-| `tenure.gameplay` MOVE-AIM-FIRE | `controls` | Not met | |
-| `tenure.gameplay` HIT-FEEDBACK | `controls` | Not met; not checkable | Weapon damage not stated (`stated-values`) |
-| `tenure.gameplay` ROOM-LOCK | `room-flow` | Not met | Generator has no doors |
-| `tenure.gameplay` SERVER-LAST | `room-flow` | Not met | |
-| `tenure.gameplay` WEAPON-CHOICE | `weapons` | Not met; not checkable | No weapon list; generator has no chests |
-| `tenure.gameplay` ALLIES | `allies` | Not met | |
-| `tenure.gameplay` IMPOSTOR-ONE | `allies` | Not met | |
-| `tenure.gameplay` IMPOSTOR-SABOTAGE | `sabotage-case` | Not met | Needs test mode |
-| `tenure.gameplay` SABOTAGE-PACE | `sabotage-pace` | Not met | Collides with FRIENDLY-RISK (`rules-consistent`) |
-| `tenure.gameplay` WEAPON-JAM | `jam-case` | Not met | |
-| `tenure.gameplay` JAM-REPAIR | `jam-case` | Not met | |
-| `tenure.gameplay` REPAIR-TRADEOFF | `jam-case` | Not met | |
-| `tenure.gameplay` IMPOSTOR-EXPOSE | `impostor-case` | Not met | |
-| `tenure.gameplay` FRIENDLY-RISK | `sabotage-pace` | Not met | See `rules-consistent` |
-| `tenure.results` LEADERBOARD-RESULT | `name-entry`, `result-case` | Partly met | Alias entry works; no result submission or leaderboard |
-| `tenure.results` RESULT-CONTENT | `result-case` | Not met | No results table; "how the Impostor ended" has no rule for a round where a genuine Ally was destroyed and the Impostor was exposed too |
-| `tenure.results` RESULT-RANK | `result-case` | Not met | Order of losses and ties not stated |
-| `tenure.release` RELEASE-URL | `live-version` | Not met | Shared URL serves the placeholder |
-| `tenure.release` RELEASE-ID | `image-contract` | Met | 12-character commit identifier in tag, `/version.json` and run summary |
-| `tenure.release` CHECKED-ONLY | – (human step of DeliverRelease) | At risk | `deploy.yml` checks only that `qc_evidence` is a link, not that it passed for this version |
-| `tenure.release` SAME-BUILD | `same-digest` | At risk | Build image can be started by hand for the same commit and pushes the same tag again; Deploy resolves the digest from the tag, so a rebuild could go live instead of the checked image |
-| `tenure.release` CONTAINER | `image-contract` | Met | |
-| `tenure.release` VERSION-VISIBLE | `version-visible` | Not met | |
-| `tenure.release` RELEASE-RECORD | – | Not run | Deploy writes a GitHub Release with every field; nothing delivered yet |
-| `tenure.release` RESULTS-KEPT | `results-kept` | Not run | Data is on the named volume `game-data`, which survives `compose up` |
-| `tenure.release` ROLLBACK | – | Not run | Implemented in `deploy.sh` and `deploy.yml`; its health check asks for `/version.json` and `/`, not for a startable round |
-| `tenure.release` NO-SECRETS | – | Met | No keys or tokens in the repository; workflows use secrets |
+## Status
 
-## To-do per role for rotation 3
+Reviewed on 2026-12-03:
 
-### Game Design
+- **Source:** `qa/rotation-4` at `205160cc043f` (`main` at `01f18cc4ec84` plus Q2, Q4 and Q5). `npm test` in `node:22-alpine`: **192 tests, 192 pass, 0 todo, 0 fail**. On `main` (`01f18cc4ec84`) in `node:24-alpine`: 188 tests, 187 pass, 1 todo (D4), 0 fail. The host has Node 20, which has no `node:sqlite`, so the tests ran in a container.
+- **Image:** `ghcr.io/nemicko/the-art-of-tenure:01f18cc4ec84` = `@sha256:4f363c059d627f6cdc18ab605fb32c0687232690eca6fda54b1472a50ccb9f2c`, run with `verification/smoke.sh` (Q2) and by hand with `--memory 192m --cap-drop ALL`. The coordinator's run of `smoke.sh` on `668e2e12323c` gave the same outcomes. The newest `main`, `16557bdc9400`, has an image too (`sha256:5caf80c7…`); it changes only `aim/tenure/rotation_4`, `AGENTS.md` and an issue template, so the outcomes below hold for it.
+- **Shared URL:** `https://tenure.5-222-0-179.sslip.io/version.json` did not answer within 10 s (curl exit 28).
 
-1. **Decide which game it is** (gate `one-game`). Either the gameplay intent (one player, computer-controlled Allies, one Impostor, loss only at zero health) or the document `Anforderungen` (online, 4–10 players, terminals, votes, 20-minute limit). Change the other one so they agree, or mark `Anforderungen` as replaced.
-   - Why: every round case, the architecture (online play needs a real-time server) and the result contract depend on it. It blocks a release through the Candidate gates.
-   - Done when: `tenure.gameplay` and `Anforderungen` describe the same game.
-2. **State the missing values** (gate `stated-values`): weapons with damage and rate of fire, rooms per round, enemy types with health and damage, and whether pixel values (`moveSpeedPxPerSec`, blackout radius) are world or screen pixels.
-   - Done when: every number a case in `tenure.verification` compares against is in a Record of `tenure.gameplay`.
-3. **Resolve FRIENDLY-RISK against SABOTAGE-PACE** (gate `rules-consistent`). Example: the player enters the final room 25 s into the round; the pace rules allow at most one sabotage by then, FRIENDLY-RISK demands two. Either write the exception into one of them or make one a `(should)`.
-   - Done when: no two "must" requirements of `tenure.gameplay` can collide.
-4. **Tolerance:** Quality Control measures stated times with ±0.25 s or ±10 % (`TIME-TOLERANCE`, a should). Accept it by stating a tolerance in `tenure.gameplay`, or state a different one.
-   - Done when: `tenure.gameplay` states how exact its times must be.
-5. Small: the delay of `ally-jam` is stated twice (Sabotage `effectSeconds: 10` and Tuning `allyJamRepairSeconds: 10`). Keep it in one place.
-   - Done when: the value is stated once.
+This is a status review, not an Evidence: no Evidence issue was recorded (that is Q6).
 
-### Architect
+**Work in progress on this branch:** Quality Control builds the cases at the same time: Q2 `verification/smoke.sh` (done, `5df58e4`), Q3 browser checks `npm run verify:e2e` (in progress), Q4 D4 fix (done, `205160c`), Q5 CRLF fix (done, `205160c`). A gate that only Q3 will cover is marked "Not run (case in progress: Q3)".
 
-1. **Define the test mode** (gate `test-mode`) in the root intent or a child of it: start a round with a fixed seed, choose the Impostor, start any sabotage on demand, log tell, effect and end times; not reachable by normal players.
-   - Why: without it the Impostor and sabotage cases are random and cannot be repeated (`tenure.verification` REPEATABLE).
-   - Done when: the requirement exists with a stable label that Development can build and Quality Control can cite.
-2. **Settle where round state and results are owned** (open since Phase 1), including whether the server checks a submitted result or trusts the browser.
-   - Done when: the root intent states it as a requirement.
-3. **Decide alias protection:** today anyone who types an existing alias becomes that player and could submit results under it.
-   - Done when: the root or results intent states whether an alias is protected and how.
-4. Clarify the root summary: it says "top-down", while the level view and `Anforderungen` are isometric. Probably both are meant (a top-down shooter seen from an isometric camera); say so.
-   - Done when: the root summary names the camera view.
-5. Suggestion: write `owner:` in the `.aim` files as the role (`"Development"`) instead of `"Group 4 — Development"`, since groups rotate. `tenure.verification` already does.
+| Gate | Stage | Responsible (rotation 4) | Blocking | Status | Seen |
+| --- | --- | --- | --- | --- | --- |
+| `one-game` | Definition | Management | yes | **Failed** | Root intent summary still says "drawn either in the isometric …"; README line 65 and `tenure.hoersaal_demo` step 3 name ISO-VIEW/Isometrie; `AGENTS.md` "Look" names ISO-VIEW and VIEW-SWITCH. Management M2 |
+| `stated-values` | Definition | Management | yes | **Passed** | The five values of M2/M3 are rows of `tenure.gameplay` Record Tuning and `shared/tuning.js`, marked proposed by Management; Game Design confirms. M4 (repair keys) is open but states keys, not values a case compares |
+| `rules-consistent` | Definition | Management | yes | **Not run** | Not re-checked after M1 changed DRONE-DISTANCE; Quality Control to review |
+| `result-contract` | Definition | Development · Online | yes | **Pending decision** | RESULT-CONTENT, IMPOSTOR-END and RESULT-RANK state every field and the full order and are realized (`server/db.js` RANK_ORDER), but their sources still say "for the owner of this intent to confirm" |
+| `test-mode` | Definition | Quality Control | yes | **Passed** | `tenure` TEST-MODE stated; `TENURE_TEST_MODE=1` realized; 6 tests in `test/testMode.test.js` pass |
+| `unit-tests` | Build | Deployment | yes | **Passed** | `build.yml` runs `npm ci` and `npm test` before the build step; Linux green. The Windows CRLF failure is fixed on this branch (Q5), not yet on `main` |
+| `image-contract` | Build | Deployment | yes | **Passed** | `smoke.sh`: port 8080, uid 1000 (node), `/version.json` with version and revision, no writes outside `/data`, 22.5 MiB of 192 MiB, capabilities `ALL` dropped |
+| `assets-complete` | Build | Development · Assets | no | **Failed** | 26 of 45 manifest keys have `file: null`: `*-walk`, `*-shoot`, `*-logout` of 7 figures (21, slide-bot included) and `cover-1` to `cover-5`. The rotation baseline says 20 |
+| `assets-scale` | Build | Development · Assets | no | **Not run (case in progress: Q3)** | |
+| `e2e-smoke` | Build | Quality Control | yes | **Failed** | `build.yml` has no browser step yet. Q3 builds the command, Deployment adds it (E1) |
+| `latest-tag` | Build | Deployment | no | **Failed** | No `:latest` is pushed. The other half holds: `deploy.yml` uses no `latest` image |
+| `container-health` | Build | Deployment | yes | **Failed** | The image has no `HEALTHCHECK` (no health state in `docker inspect`). `/api/health` answers `ok`, but with `"version":"0.1.0"`, not the version identifier (E2) |
+| `enemy-ai` | Build | Quality Control | yes | **Passed** on this branch; **Failed** on `main` | `205160c`: D4 is no longer `todo` and passes; the chest blocks sight; the same seed and inputs give the same actions (`test/enemyAI.test.js`). On `main` D4 is still a `todo` |
+| `version-visible` | Candidate | Development · Online | yes | **Passed** | `smoke.sh`: `/version.json` = `01f18cc4ec84` = image label = `TENURE_VERSION`; the start page shows it in `#app-version` |
+| `name-entry` | Candidate | Development · Online | yes | **Passed** | `smoke.sh`: alias registered with a key (201), other letter case refused (409), 3 invalid aliases refused (400). Playing a round under it: Q3 |
+| `controls`, `room-flow`, `weapons`, `allies`, `win-case`, `loss-case`, `jam-case`, `impostor-case` | Candidate | Development · Online | yes | **Not run (case in progress: Q3)** | Covered by unit tests in `test/sim.test.js` and `test/scene.test.js` (pass), but no case in the running game yet |
+| `sabotage-case`, `sabotage-pace` | Candidate | Development · Online | yes (since Q1) | **Not run** | Test mode exists; no case yet. GateOwner names Q3, but Q3's `gates` do not list them (open question for Management) |
+| `fresh-rounds` | Candidate | Development · Online | yes | **Not run** | No case yet; GateOwner names Q3, Q3's `gates` do not list it |
+| `result-case` | Candidate | Development · Online | yes | **Passed** | `smoke.sh`: wrong key refused (403); loss and win under one alias with seeds `qc-smoke-loss`/`qc-smoke-win`, every field present, win before loss. Run without test mode, because test mode stores no results (TEST-MODE) |
+| `online-round` | Candidate | Development · Online | yes | **Not run** | Named test in PR #24, not on `main` |
+| `online-visible-state` | Candidate | Development · Online | yes | **Failed** | On `main` the order of the `glitch` keys sent to every browser names the Impostor (`server/session.js`, found and fixed in PR #24, not merged) |
+| `online-reconnect` | Candidate | Development · Online | no | **Not run** | Named test in PR #24, not on `main` |
+| `online-store` | Candidate | Development · Online | no | **Failed** | Not realized: no PostgreSQL adapter, `DATABASE_URL` is not read (O1) |
+| `online-load` | Candidate | Development · Online | no | **Not run** | O2 |
+| `same-digest` | Delivery | Deployment | yes | **Not run** | Nothing delivered. `build.yml` now keeps an existing `:<version>` tag, so a rerun cannot replace the image |
+| `live-version` | Delivery | Deployment | yes | **Failed** | Shared URL does not answer |
+| `results-kept` | Delivery | Deployment | yes | **Not run** | Nothing delivered. The image keeps results across a recreated container (`smoke.sh` results-kept: Passed), which is what TESTED-BUILD asks before handover |
 
-### Development
+**Overall:** `01f18cc4ec84` must not be delivered as a checked version. Blocking gates that fail: `one-game`, `e2e-smoke`, `container-health`, `enemy-ai` (on `main`), `online-visible-state`; most round gates have no case yet.
 
-1. **Show the version** (gate `version-visible`). Read `TENURE_VERSION` in `server/index.js` before `package.json` (the Dockerfile and `compose.yml` set it), and show the version in the client on every screen.
-   - Done when: the game, `/version.json` and `/api/health` show the same 12-character identifier in the built image.
-2. **Accept or change the result contract** (gate `result-contract`) in `tenure.results`: state the order of losses and of equal times, and how "how the Impostor ended" is decided when both a genuine Ally was destroyed and the Impostor was exposed.
-   - Done when: `tenure.results` states every field and the full order, and its owner has confirmed the requirements.
-3. **Build result submission and the leaderboard** (gates `result-case`, `name-entry`). The database has no results table yet.
-   - Done when: a won and a lost round can be submitted under one alias and appear in the leaderboard in the stated order.
-4. **Build the round** once Game Design has decided `one-game` (gates `controls`, `room-flow`, `weapons`, `allies`, `win-case`, `loss-case`). The level generator (`shared/levelGenerator.js`) is a placeholder: it has no final room, no Server, no doors, no chests and no Allies.
-   - Done when: Quality Control can play a round to a win and to a loss in the built image.
-5. **Build the test mode** once the Architect has defined it (gates `impostor-case`, `jam-case`, `sabotage-case`, `sabotage-pace`).
-   - Done when: Quality Control can start these cases with a fixed seed and read the logged times.
-6. Keep `npm test` green and add tests for every new rule. Bump `GENERATOR_VERSION` when a change alters the level for an existing seed.
-   - Done when: `npm test` passes on every commit to main.
-7. Robustness (should): `POST /api/levels` stores every generated level, including random seeds, and `POST /api/players` creates a row for every new alias. Nothing limits either, and the server has 1 GB. Limit the number of stored levels or do not store levels of random seeds.
-   - Done when: repeated calls cannot grow the database without limit.
+### Requirements with no gate
+
+Found while adopting the gates. They are not checked before a delivery today:
+
+- `tenure.online` CONTROLLER-HIDDEN (Decision M5), SAME-RULES, SINGLE-STAYS
+- `tenure.release` RELEASE-RECORD, NO-SECRETS, CHECKED-ONLY (a human step of DeliverRelease)
+- `tenure.results` RESULT-PLAUSIBLE, SUBMIT-ONCE (`smoke.sh` checks a part of both)
+- `tenure.gameplay` HUD, WALL-CUTAWAY, ROOM-NAMES, SOUND-TOGGLE, CONTROLS-LEGEND, VERSION-PLACE, ROUND-TIME (a loss by the time limit)
+
+Quality Control proposes gates for CONTROLLER-HIDDEN and SUBMIT-ONCE in a later pull request, after Online's tests for O4 exist.
+
+## Open items per role
+
+### Management (for Game Design and Architect in rotation 4)
+
+1. **M2: remove the isometric leftovers** (gate `one-game`). Done when the grep in M2 finds only history notes.
+2. **Assign cases for `sabotage-case`, `sabotage-pace` and `fresh-rounds`.** They are blocking now. Record GateOwner names Q3, but Q3's `gates` lists none of them. Either add them to Q3, or Quality Control runs them by hand in Q6.
+   - Done when one work package lists each of the three gates.
+3. **Fix the Q2 wording**: "result-case (… via `/api/results` in test mode …)" contradicts TEST-MODE, which stores no results in test mode. `smoke.sh` runs it without test mode.
+   - Done when Q2 no longer says "in test mode".
+4. **Values to place in the owning intents** (AGENTS.md: values as written): the 30 s of `container-health` (`tenure.release`), the 30 s of `online-reconnect` (`tenure.online` REMOTE-CONTROLLER), and the frame-fill thresholds of `assets-scale` (`tenure.gameplay` FLAT-VIEW).
+   - Done when the gates can cite a requirement that states each value.
+5. Update the baseline: 26, not 20, manifest keys have `file: null`.
+
+### Development · Online
+
+1. **Merge PR #24** (`online-round`, `online-visible-state`, `online-reconnect`; H8). `online-visible-state` fails on `main` until then.
+2. **Confirm or change RESULT-CONTENT, IMPOSTOR-END and RESULT-RANK** in `tenure.results` (gate `result-contract`): change their source from "for the owner of this intent to confirm" to a confirmed one.
+3. **`/api/health` reports the version identifier.** `server/index.js` passes the `package.json` version (`0.1.0`) to `createApp`; only the online part reads `TENURE_VERSION`. E2's health check expects the version. Not part of `version-visible`, but it contradicts RELEASE-ID.
+   - Done when `/api/health` and `/version.json` name the same identifier in the image.
+4. O1 (`online-store`), O2 (`online-load`), O4 (CONTROLLER-HIDDEN), O6 (D4 behaviour now on `qa/rotation-4`, H7).
+
+### Development · Assets
+
+1. A1, A2, A4: the 26 keys without a file (gate `assets-complete`, H9).
+2. A3: figures fill their frame (gate `assets-scale`); Q3 adds the check.
 
 ### Deployment
 
-1. **Run the tests before building the image** (gate `unit-tests`). In `.github/workflows/build.yml`, add `actions/setup-node` with Node 24 (`node:sqlite` needs ≥ 22.5), then `npm ci` and `npm test` before the build step. Proposal: add a requirement to `tenure.release` saying no image is built when a test fails; the gate becomes blocking then.
-   - Done when: a commit with a failing test produces no image.
-2. **Make sure the checked image is the one delivered** (gate `same-digest`, SAME-BUILD). Today a manual rerun of Build image for the same commit pushes the same tag with a new digest, and Deploy resolves the digest from the tag. Either refuse to push a tag that exists, or let Deploy take the digest from the Evidence and refuse a mismatch.
-   - Done when: a rebuild of a checked commit cannot be delivered in place of the checked image.
-3. **Check the Evidence before delivering** (CHECKED-ONLY). `deploy.yml` only checks that `qc_evidence` is a link. Once Quality Control uses the issue template, check that the link is a `qc-evidence` issue of this repository whose title names the version and whose verdict is Passed.
-   - Done when: Deploy release refuses a failed Evidence or one for another version.
-4. Keep `image-contract` passing (it passes today).
-   - Done when: Quality Control sees it pass on every candidate.
-5. For the first delivery: let Quality Control record a result before it, so `results-kept` can be checked after it. Consider letting the health check in `deploy.sh` also start a round once rounds exist (ROLLBACK says "does not serve a playable round").
-   - Done when: the first DeliveryCheck has run.
+1. **E2: `HEALTHCHECK`** in the `Dockerfile` (gate `container-health`, blocking). `smoke.sh` waits up to 30 s for `healthy`.
+2. **E1: the e2e step** (gate `e2e-smoke`, blocking) once Q3 hands over `npm run verify:e2e` (H10); and `:latest` (gate `latest-tag`).
+3. **State the health time** (30 s) in `tenure.release` ROLLBACK or a new requirement, or tell Management another value.
+4. E3, then E4: the first delivery (gates `same-digest`, `live-version`, `results-kept`). The shared URL does not answer today.
 
 ### Quality Control
 
-1. **Create the GitHub labels** `qc-evidence`, `qc-delivery`, `qc-finding`, `game-design`, `architect`, `development`, `deployment`, `quality-control`. The issue templates use them.
-   - Done when: the labels exist in the repository.
-2. **Evidence:** for every candidate, run all cases first, then open one issue with the template *QC evidence* (`.github/ISSUE_TEMPLATE/qc-evidence.md`) and do not edit its cases or verdict afterwards. A new check is a new issue. Its link is the `qc_evidence` for the Deployer.
-   - Done when: the first candidate has an Evidence issue.
-3. **Findings:** report each failed gate with the template *QC finding*, labelled with the responsible role. Start with the failed gates in the status table above.
-   - Done when: every failed gate above has an open finding issue.
-4. **Delivery check:** after every delivery, open an issue with the template *QC delivery check*.
-   - Done when: the first delivery has one.
-5. **Automate the smoke checks** in `verification/` (for example `verification/smoke.sh`): start the image by digest, check `/version.json`, the version in the game, name entry and level export, so that only the round cases are played by hand.
-   - Done when: one command checks a candidate image and prints Passed or Failed per gate.
-6. Re-run this review on the first candidate with a playable round, and update the status table and the requirement coverage.
-   - Done when: this page names the newer version.
+1. **Q3**: browser checks for the round gates, `assets-complete` and `assets-scale`; hand `npm run verify:e2e` to Deployment (H10).
+2. **Merge `origin/main` into `qa/rotation-4`** (PR #25 is merged) and open the pull request for Q1, Q2, Q4, Q5 after the human agreed (AGENTS.md rule 9). After it is merged, set H7 to `Ready` (GIVE-ON-DONE).
+3. **Re-check `rules-consistent`** against the gameplay intent after M1 to M3.
+4. **Q6**: labels, first Evidence issue, then the `qc-delivery` issue after E4.
+5. Re-run this review on the candidate Management names in CloseRotation, and update this page.
 
 ## Open questions
 
 | Question | For |
 | --- | --- |
-| Which game: one player with computer Allies, or online with 4–10 players? | Game Design |
-| Is the tolerance in TIME-TOLERANCE (0.25 s or 10 %) acceptable? | Game Design |
-| Does the server check a submitted result, or is the browser trusted? | Architect |
-| May anyone use an existing alias? | Architect |
-| Should `unit-tests`, `sabotage-case` and `sabotage-pace` become blocking? | Deployment, Quality Control |
+| Which work package builds the cases of `sabotage-case`, `sabotage-pace` and `fresh-rounds`? | Management |
+| Should `:latest` be a requirement of `tenure.release`, or stay a convenience (gate `latest-tag` non-blocking)? | Deployment |
+| What time must a started container take to report healthy (proposed 30 s)? | Deployment |
+| How long may a browser be away and still get its role back (built: 30 s)? | Management for the Architect, `tenure.online` |
+| Are the frame-fill thresholds of `assets-scale` right, and where are they stated? | Management for Game Design |
+| Is the tolerance in TIME-TOLERANCE (0.25 s or 10 %) accepted? TIME-EXACT refers to it, so it is used | Management for Game Design |
+
+## Handoff
+
+**Changed AIM addresses** (all in `tenure.verification`, owned by Quality Control):
+
+- `tenure.verification#Record:QualityGate`: Summary (how adopted gates and split roles are named); new rows `assets-complete`, `assets-scale`, `e2e-smoke`, `latest-tag`, `container-health`, `online-round`, `online-visible-state`, `online-reconnect`, `online-store`, `online-load`; changed rows `unit-tests` (blocking, checks TESTED-BUILD), `sabotage-case` and `sabotage-pace` (blocking).
+- Impact set: the Evidence constraint ("every blocking gate of Build and Candidate passed") now includes `e2e-smoke`, `container-health`, `online-round`, `online-visible-state`, `unit-tests`, `sabotage-case` and `sabotage-pace`. Process VerifyCandidate is unchanged and still holds: its step 3 runs every gate of the stage Candidate. `tenure.rotation_4` Record GateOwner and Record NewGate stay true as written; NewGate's summary ("until then … no release verdict") no longer applies, which Management may note there.
+
+**Example of the expected outcome:** `verification/smoke.sh ghcr.io/nemicko/the-art-of-tenure@sha256:4f363c05…` prints `Passed` for `image-contract`, `version-visible`, `name-entry`, `result-case` and `results-kept`, and `Failed container-health (blocking)` until E2 adds a `HEALTHCHECK`. Once E2, Q3/E1, PR #24 and M2 are in `main`, the next image should pass every blocking gate of Build, and the round gates are decided by `npm run verify:e2e`.
+
+**Open decisions:** see the table above. Management decides the case assignment and places the proposed values; Deployment decides the health time and the `:latest` policy; Development · Online confirms the result contract.

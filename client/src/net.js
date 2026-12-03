@@ -1,5 +1,7 @@
 // The connection of the browser to the game server for online rounds (shared/protocol.js).
 
+import { stateDecoder } from '/shared/protocol.js';
+
 export class Net {
   constructor() {
     this.ws = null;
@@ -13,9 +15,11 @@ export class Net {
       const ws = new WebSocket(`${protocol}://${location.host}/ws`);
       this.ws = ws;
       let welcomed = false;
+      const decode = stateDecoder(); // a new connection starts with the full state
       ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', alias, key }));
       ws.onmessage = (event) => {
-        const msg = JSON.parse(event.data);
+        let msg = JSON.parse(event.data);
+        if (msg.t === 'state') msg = decode(msg);
         if (!welcomed) {
           if (msg.t === 'welcome') {
             welcomed = true;
