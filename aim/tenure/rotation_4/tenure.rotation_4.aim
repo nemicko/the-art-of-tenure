@@ -322,7 +322,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "aim/tenure/verification/**, verification/**, test/e2e/**"
   - done: "each gate named here checks what G4 states, no gate demands a computer Ally in single player, and `node scripts/rotation-status.js --check` passes"
   - status: Blocked
-- **Q10** — Fix the finding of GitHub issue 58: two grunts that meet at a cover corner of map 1a stand still for good, far from the player (4 of 100 simulated rounds; observed grunts at (12.97, 4.66) and (12.39, 4.11), player at (5.88, 4.62), map 1a, not mirrored). GRUNT-CHASE states that a grunt moves towards the player on a shortest route, so standing still for good is a defect. Reproduce it first as a test in `test/enemyAI.test.js` with the observed positions, then fix `shared/enemyAI.js` (the likely place, not verified, is `nextStepToward`, which aims at tile centres and does not see other bodies). The fix adds no behaviour that no intent states: how enemies treat each other's bodies is Decision M16, and a fix that needs a rule beyond GRUNT-CHASE waits for it. It must also respect Decision M9 (corners next to cover) once that is decided.
+- **Q10** — Fix the finding of GitHub issue 58: two grunts that meet at a cover corner of map 1a stand still for good, far from the player (4 of 100 simulated rounds; observed grunts at (12.97, 4.66) and (12.39, 4.11), player at (5.88, 4.62), map 1a, not mirrored). GRUNT-CHASE states that a grunt moves towards the player on a shortest route, so standing still for good is a defect. Reproduce it first as a test in `test/enemyAI.test.js` with the observed positions, then fix `shared/enemyAI.js` (the likely place, not verified, is `nextStepToward`, which aims at tile centres and does not see other bodies). The fix adds no behaviour that no intent states: GRUNT-CHASE now also states the corner rule of Decision M9 (no diagonal step past a cover corner) and the rule between grunts of Decision M16 (they do not pass through each other and take the next best free step), both proposed by Management, and the fix builds exactly these.
   - role: QualityControl
   - gates: enemy-ai, stated-values
   - area: "shared/enemyAI.js, test/enemyAI.test.js"
@@ -958,12 +958,12 @@ status: enum(open, decided) required
   - owner: "tenure ACTOR-CONTROL"
   - by: "day 3"
   - recommendation: "Confirm it and move it into ACTOR-CONTROL."
-  - status: open
+  - status: decided
 - **M9** — How a shortest path treats corners next to cover (open in SCENE.md).
   - owner: "tenure.gameplay GRUNT-CHASE"
   - by: "day 3"
   - recommendation: "No diagonal step past a cover corner."
-  - status: open
+  - status: decided
 
 - **M10** — The start flow: what a player sees first after the Alias (finding of 2026-12-03).
   - owner: "tenure.rotation_4 LANDING"
@@ -994,7 +994,7 @@ status: enum(open, decided) required
   - owner: "tenure.gameplay GRUNT-CHASE, BODY"
   - by: "before Q10 needs a rule beyond GRUNT-CHASE; blocks nothing else"
   - recommendation: "Grunts do not pass through each other, and a grunt that cannot step towards the player because another grunt is in the way takes the next best free step towards the player, so that none of them stands still for good while the player can be reached. Game Design confirms or changes this."
-  - status: open
+  - status: decided
 - **M15** — How does the player destroy the boss at the end?
   - owner: "tenure.gameplay BOSS-DETONATE, BOSS-FINALE"
   - by: "decided by the human, 2026-12-03; blocks G2"
