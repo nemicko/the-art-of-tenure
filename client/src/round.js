@@ -17,6 +17,7 @@ import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 import { Roulette } from './roulette.js';
+import { renderOutcome, renderOutcomeDetail } from './ui/outcome.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -511,7 +512,8 @@ export class RoundGame {
     $('round-overlay').hidden = false;
     $('round-outcome').textContent = o.result === 'win' ? 'Done' : 'The faculty is finished';
     const imposter = this.state.impostorId ? `colleague ${this.state.impostorId.slice(1)}` : 'still unknown';
-    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} The Impostor was ${imposter}. Round time ${formatTime(roundTime(this.state))} · rooms cleared ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
+    renderOutcomeDetail($('round-detail'), { reason: REASONS[o.reason] ?? o.reason, impostor: imposter, time: formatTime(roundTime(this.state)), cleared: this.state.roomsCleared, total: FINAL_ROOM - 1 });
+    renderOutcome(this.state, { seconds: roundTime(this.state), alias: this.player?.alias });
     $('round-restart').focus();
     if (this.mode === 'online') $('round-submit').textContent = `The game server stores the result of the round.${this.controllersText()}`;
     else if (this.state.testMode) $('round-submit').textContent = 'Test mode: the result is not stored.';
