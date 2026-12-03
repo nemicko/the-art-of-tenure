@@ -57,7 +57,7 @@ test('the demo scene of the client is the scene file of Game Design', () => {
   assert.deepEqual({ ...demo, enemies: demo.enemies.map((e) => [e.type, e.tile]).sort() }, { seed: file.seed, room: file.room, variant: file.variant, mirrored: file.mirrored, player: { tile: file.player.tile }, allies: file.allies, chest: { tile: file.chest.tile, weapon: file.chest.weapon }, enemies: file.enemies.map((e) => [e.type, e.tile]).sort() });
 });
 
-test('G1: a grunt 10 tiles away touches the player after 3.07 s and hits every 1.0 s; at 10 s the player has 65 health', () => {
+test('G1: a grunt 10 tiles away touches the player after 3.07 s and hits every 0.8 s; at 10 s the player has 46 health', () => {
   const hits = [];
   const y0 = 8.5;
   let x = 16.5;
@@ -71,9 +71,9 @@ test('G1: a grunt 10 tiles away touches the player after 3.07 s and hits every 1
     last = st.player.hp;
   });
   near(hits[0], (10 - 0.8) / 3, TOL, 'first contact');
-  near(hits[1] - hits[0], 1.0, 0.03, 'every 1.0 s');
-  assert.equal(hits.length, 7);
-  assert.equal(s2.player.hp, 65);
+  near(hits[1] - hits[0], 0.8, 0.03, 'every 0.8 s');
+  assert.equal(hits.length, 9);
+  assert.equal(s2.player.hp, 46);
   assert.equal(movedAfterContact, 0, 'the grunt stands still in contact');
   near(s2.enemies[0].y, y0, 0.01, 'straight along row 8');
 });
@@ -94,7 +94,7 @@ test('G2: a grunt without sight goes round the row of seats, never enters cover,
   assert.ok(firstHit !== null && firstHit < 8, `it reached the player (${firstHit})`);
 });
 
-test('D1: a drone 5 tiles away with sight stays, aims 0.5 s, fires every 1.5 s; shots hit after 0.77 s; at 10 s the player has 64', () => {
+test('D1: a drone 5 tiles away with sight stays, aims 0.5 s, fires every 1.2 s; shots hit after 0.77 s; at 10 s the player has 44', () => {
   const s = setup(['drone'], { player: [6, 7], enemyTiles: [[11, 7]] });
   const d0 = { x: s.enemies[0].x, y: s.enemies[0].y };
   const fired = [];
@@ -107,11 +107,11 @@ test('D1: a drone 5 tiles away with sight stays, aims 0.5 s, fires every 1.5 s; 
     hp = st.player.hp;
   });
   assert.deepEqual([s.enemies[0].x, s.enemies[0].y], [d0.x, d0.y], 'it stays where it is');
-  [0.5, 2.0, 3.5, 5.0, 6.5, 8.0].forEach((t, i) => near(fired[i], t, TOL, `shot ${i + 1} fired`));
+  [0.5, 1.7, 2.9, 4.1, 5.3, 6.5, 7.7, 8.9].forEach((t, i) => near(fired[i], t, TOL, `shot ${i + 1} fired`));
   near(hits[0], 0.5 + 4.6 / 6, TOL, 'first hit');
-  near(hits[1], 2.0 + 4.6 / 6, TOL, 'second hit');
-  assert.equal(hits.length, 6);
-  assert.equal(s.player.hp, 64);
+  near(hits[1], 1.7 + 4.6 / 6, TOL, 'second hit');
+  assert.equal(hits.length, 8);
+  assert.equal(s.player.hp, 44);
 });
 
 test('D2: a drone too near flies straight away, stops at distance 4 after 0.8 s and still fires at 0.5 s', () => {
@@ -228,7 +228,7 @@ test('W1: the shotgun fires 6 pellets at once at -15, -9, -3, 3, 9 and 15 degree
   }
 });
 
-test('W1: the red pen fires single shots, 14 tiles/s, range 12, damage 10; a grunt (20) falls after 2 hits', () => {
+test('W1: the red pen fires single shots, 14 tiles/s, range 12, damage 10; a grunt (24) falls after 3 hits', () => {
   const s = setup(['grunt'], { player: [6, 7], enemyTiles: [[12, 7]] });
   s.enemies[0].x = 12.5;
   let hits = 0;
@@ -238,7 +238,7 @@ test('W1: the red pen fires single shots, 14 tiles/s, range 12, damage 10; a gru
     st.events.length = 0;
     if (defeatedAt === null && !st.enemies.length) defeatedAt = hits;
   }, (view) => ({ aimX: 12.5, aimY: 7.5, fire: true }));
-  assert.equal(defeatedAt, 2);
+  assert.equal(defeatedAt, 3);
   assert.equal(WEAPONS['red-pen'].pellets, 1);
   assert.equal(WEAPONS['red-pen'].rangeTiles, 12);
 });

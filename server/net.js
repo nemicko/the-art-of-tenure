@@ -46,7 +46,12 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
     };
     const login = setTimeout(() => ws.readyState === ws.OPEN && fail('No login.', 'login-timeout'), 5000);
 
-    ws.on('message', (data) => {
+    let queue = null; // messages that arrive while the login asks the store
+    const receive = (data) => {
+      if (queue) {
+        if (queue.length < MAX_MESSAGES_PER_SECOND) queue.push(data);
+        return;
+      }
       const now = Date.now();
       if (now - window.start >= 1000) window = { start: now, count: 0 };
       if (++window.count > MAX_MESSAGES_PER_SECOND) return; // too many: dropped, not answered
@@ -59,20 +64,36 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
       if (!client) {
         // The first message logs in with the Alias and its secret key.
         if (msg?.t !== 'hello') return fail('Log in first.', 'login-first');
-        const row = typeof msg.alias === 'string' ? db.getAlias(normalizePlayerName(msg.alias)) : null;
-        if (!row || typeof msg.key !== 'string' || !keyMatches(msg.key, row.keyHash)) return fail('Alias or key do not match.', 'alias-key');
-        clearTimeout(login);
-        // A new login of the same Alias takes over: it is the same player coming back (or a stale connection).
-        const previous = online.get(row.alias);
-        client = { alias: row.alias, send, ws };
-        online.set(row.alias, client);
-        previous?.ws.terminate();
-        send({ t: 'welcome', alias: row.alias });
-        lobby.reconnect(client);
+        queue = [];
+        void logIn(msg);
         return undefined;
       }
       lobby.handle(client, msg);
-    });
+    };
+
+    async function logIn(msg) {
+      let row;
+      try {
+        row = typeof msg.alias === 'string' ? await db.getAlias(normalizePlayerName(msg.alias)) : null;
+      } catch {
+        return fail('The game server cannot check the login right now.', 'store');
+      }
+      if (ws.readyState !== ws.OPEN) return;
+      if (!row || typeof msg.key !== 'string' || !keyMatches(msg.key, row.keyHash)) return fail('Alias or key do not match.', 'alias-key');
+      clearTimeout(login);
+      // A new login of the same Alias takes over: it is the same player coming back (or a stale connection).
+      const previous = online.get(row.alias);
+      client = { alias: row.alias, send, ws };
+      online.set(row.alias, client);
+      previous?.ws.terminate();
+      send({ t: 'welcome', alias: row.alias });
+      lobby.reconnect(client);
+      const waiting = queue;
+      queue = null;
+      for (const data of waiting) receive(data);
+    }
+
+    ws.on('message', receive);
 
     ws.on('close', () => {
       clearTimeout(login);

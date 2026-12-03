@@ -343,31 +343,31 @@
   // pose: hz (bob -1..1), lights, eye, bubble (0..3), dots (red dots 0..3), flash
   function droneGrid(p) {
     p = p || {};
-    var g = new Grid(14, 8, 8);
+    var g = new Grid(14, 10, 8);
     var o = 1 + (p.hz || 0);
     function oval(z, rx, ry, c) {
-      for (var y = 0; y < 8; y++) for (var x = 0; x < 14; x++) {
-        var dx = (x - 6.5) / rx, dy = (y - 3.5) / ry;
+      for (var y = 0; y < 10; y++) for (var x = 0; x < 14; x++) {
+        var dx = (x - 6.5) / rx, dy = (y - 4.5) / ry;
         if (dx * dx + dy * dy <= 1.0) g.set(x, y, z, c);
       }
     }
-    oval(o, 4.6, 2.6, 'd');
-    g.box(6, 3, o, 7, 4, o, 'a');                                       // thruster
-    oval(o + 1, 7.2, 4.2, 'b');                                         // rim
-    oval(o + 2, 7.2, 4.2, 'b');
-    oval(o + 3, 6.4, 3.6, 'w');                                         // top plate
+    oval(o, 4.6, 3.4, 'd');
+    g.box(6, 4, o, 7, 5, o, 'a');                                       // thruster
+    oval(o + 1, 7.2, 5.2, 'b');                                         // rim
+    oval(o + 2, 7.2, 5.2, 'b');
+    oval(o + 3, 6.4, 4.6, 'w');                                         // top plate
     // rim lights blink in turn (2 voxels each)
-    [[1, 2], [11, 2], [1, 5], [11, 5]].forEach(function (q, i) {
+    [[1, 3], [11, 3], [1, 6], [11, 6]].forEach(function (q, i) {
       if ((i + (p.lights || 0)) % 2 === 0) g.box(q[0], q[1], o + 1, q[0] + 1, q[1], o + 1, 'a');
     });
     // the eye on the front, 2 x 2 in a dark socket
-    g.box(5, 7, o + 1, 8, 7, o + 2, 'k');
-    g.box(6, 7, o + 1, 7, 7, o + 2, p.eye || 'a');
-    if (p.flash) { g.box(5, 7, o + 1, 8, 7, o + 2, 'r'); g.box(6, 7, o + 1, 7, 7, o + 2, 'i'); }
+    g.box(5, 9, o + 1, 8, 9, o + 2, 'k');
+    g.box(6, 9, o + 1, 7, 9, o + 2, p.eye || 'a');
+    if (p.flash) { g.box(5, 9, o + 1, 8, 9, o + 2, 'r'); g.box(6, 9, o + 1, 7, 9, o + 2, 'i'); }
     // the speech bubble on top, with a tail and three 2-voxel typing dots
     var b = p.bubble === undefined ? 1 : p.bubble;
     if (b > 0) {
-      var x0 = 3 - b, x1 = 10 + b, y0 = b >= 3 ? 0 : 1, y1 = b >= 2 ? 5 : 4;
+      var x0 = 3 - b, x1 = 10 + b, y0 = b >= 3 ? 1 : 2, y1 = b >= 2 ? 6 : 5;
       g.box(x0, y0, o + 4, x1, y1, o + 4, 'i');
       [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].forEach(function (q) { g.set(q[0], q[1], o + 4, '.'); });
       g.box(x0 + 1, y1 + 1, o + 4, x0 + 2, y1 + 1, o + 4, 'i');        // tail
