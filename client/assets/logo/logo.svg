@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 220" width="720" height="220">
+  <title>The Art of Tenure</title>
+  <!--
+    Logo of The Art of Tenure in Style ServerRoom (aim/tenure/tenure.aim):
+    the reticle mark, "THE ART OF" as a pixel label in signal amber and "TENURE"
+    in the heavy condensed title face, in ink. A cyan slice cuts through the word:
+    the machines are already in it. The fonts are in client/assets/fonts/.
+  -->
+  <defs>
+    <style>
+      @font-face { font-family: 'Barlow Condensed'; font-weight: 800; src: url('../fonts/barlow-condensed-800-latin.woff2') format('woff2'); }
+      @font-face { font-family: 'VT323'; src: url('../fonts/vt323-latin.woff2') format('woff2'); }
+      .title { font-family: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif; font-weight: 800; font-size: 168px; letter-spacing: -3px; }
+      .label { font-family: 'VT323', 'Courier New', monospace; font-size: 38px; letter-spacing: 9px; }
+    </style>
+    <clipPath id="slice-a"><rect x="0" y="118" width="720" height="14"/></clipPath>
+    <clipPath id="slice-b"><rect x="0" y="160" width="720" height="7"/></clipPath>
+  </defs>
+
+  <!-- mark -->
+  <g transform="translate(8 44)">
+    <rect x="1" y="1" width="142" height="142" fill="#1f2326" stroke="#3d4a4c" stroke-width="2"/>
+    <circle cx="72" cy="72" r="32" fill="none" stroke="#f2b632" stroke-width="9"/>
+    <g fill="#f2b632" shape-rendering="crispEdges">
+      <rect x="67" y="17" width="10" height="28"/>
+      <rect x="67" y="99" width="10" height="28"/>
+      <rect x="17" y="67" width="28" height="10"/>
+      <rect x="99" y="67" width="28" height="10"/>
+      <rect x="65" y="65" width="14" height="14"/>
+    </g>
+  </g>
+
+  <!-- wordmark -->
+  <text class="label" x="176" y="70" fill="#f2b632">THE ART OF</text>
+  <text class="title" x="170" y="200" fill="#ece8df">TENURE</text>
+  <!-- the glitch: two slices of the word shifted and recoloured in machine cyan -->
+  <text class="title" x="184" y="200" fill="#4fd1d9" clip-path="url(#slice-a)">TENURE</text>
+  <text class="title" x="160" y="200" fill="#2a9ca4" clip-path="url(#slice-b)">TENURE</text>
+  <rect x="176" y="84" width="512" height="4" fill="#f2b632" shape-rendering="crispEdges"/>
+</svg>
