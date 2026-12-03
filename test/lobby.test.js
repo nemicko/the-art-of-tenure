@@ -348,3 +348,30 @@ test('single player stays: a round with only the host runs with computer Allies'
   assert.ok(s.player.x > p0 + 1, 'the player moved');
   assert.notDeepEqual({ x: s.allies[0].x, y: s.allies[0].y }, a, 'the computer Allies follow');
 });
+
+test('online-round: the guests are told when the host leaves, in the lobby, in the round and after being away too long', () => {
+  for (const how of ['lobby', 'round', 'away']) {
+    const { lobby, host } = setup();
+    const g = client('G');
+    lobby.handle(g, { t: 'join', code: 'ABCD' });
+    if (how !== 'lobby') lobby.handle(host, { t: 'start' });
+    if (how === 'away') {
+      lobby.drop(host);
+      for (let i = 0; i < 31 * 60; i++) {
+        const s = lobby.sessions.get('ABCD')?.state;
+        if (s) s.player.hp = 100;
+        lobby.tick();
+      }
+    } else lobby.handle(host, { t: 'leave' });
+    assert.match(g.last('ended')?.message ?? '', /host has left/, how);
+    assert.equal(lobby.sessions.size, 0);
+  }
+});
+
+test('online-round: the view holds the health packs of the room', () => {
+  const { lobby, host, session } = setup();
+  lobby.handle(host, { t: 'start' });
+  session().state.packs.push({ id: 'h1-e1', x: 3, y: 4 });
+  lobby.broadcast();
+  assert.deepEqual(host.last('state').view.packs, [{ id: 'h1-e1', x: 3, y: 4 }]);
+});

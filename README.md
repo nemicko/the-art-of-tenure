@@ -24,7 +24,8 @@ https://the-art-of-tenure-druw3.ondigitalocean.app/
 
 1. Fetch and merge `origin/main`, then read `AGENTS.md`.
 2. Find your role in the table and read the page in its last column.
-3. Run [`tenure.rotation_4#Process:TakeOverRole`](aim/tenure/rotation_4/tenure.rotation_4.aim). It ends in `RoleSwitch`, which tells you what to ask for, what to hand over and what to wait for.
+3. Read the open GitHub issues of your role: `gh issue list --state open --label <role label>` with `development-assets`, `development-online`, `quality-control`, `deployment`, `management` or `game-design`, and the issue "Management overview", which lists them per role (`tenure.rotation_4` ISSUES-FOR-ROLE).
+4. Run [`tenure.rotation_4#Process:TakeOverRole`](aim/tenure/rotation_4/tenure.rotation_4.aim). It ends in `RoleSwitch`, which tells you what to ask for, what to hand over and what to wait for.
 
 | Role | Work packages | Read first |
 | --- | --- | --- |
