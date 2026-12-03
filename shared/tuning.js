@@ -35,9 +35,8 @@ export const TUNING = Object.freeze({
   droneShotRangeTiles: 8,
   droneShotSpeedTilesPerSec: 6,
   droneAimSeconds: 0.5,
-  // Proposed by Management, 2026-12-03 (tenure.rotation_4 M2 and M3). Not yet read by
-  // shared/sim.js, which still uses SERVER_SHOT_SPEED, SERVER_SHOT_RANGE and bodyRadiusTiles
-  // (work package O6 of Development · Online).
+  // Proposed by Management, 2026-12-03 (tenure.rotation_4 M2 and M3).
+  // serverBodyRadiusTiles is not read yet: the Server stands on solid 2 x 2 tiles, which hold its body.
   serverShotSpeedTilesPerSec: 9,
   serverShotRangeTiles: 14,
   allyShotSpeedTilesPerSec: 14,
