@@ -21,6 +21,12 @@ Five roles work at the same time: **Development · Assets**, **Development · On
 - Textures: the 19 single frames are drawn in the game. 20 manifest keys have `file: null`: `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5`.
 - The store is SQLite (`server/db.js`, migrations 1 and 2). ONLINE-STORE (PostgreSQL) is not realized.
 
+**Findings from playing the app**, by Management on 2026-12-03, read in the code, not yet confirmed in a browser by Quality Control (Q7 does that):
+- **Start.** After the Alias is entered the first screen is the scaffold's level viewer (`level-screen` in `client/index.html`, `enterLevelScreen` in `client/src/main.js`): a drawn map on which nothing happens, a seed field with "Generate level", JSON and XML downloads, and in the toolbar the buttons "Lecture hall demo", "Play a round (rooms 1–5)" and "Play online". A player does not see that there are two ways to play.
+- **Seeds.** `loadLevel` writes the seed of the viewer's map into the URL as `?seed=` on every page load. `client/src/round.js` (line 179) then takes that seed for every normal round and for "Again (R)". So every round after a page load has the same Seed, which breaks RANDOM-FROM-SEED and FRESH-ROUNDS. The seed field and the map of the viewer come from the scaffold generator `shared/levelGenerator.js` (48 × 48, up to 10 rooms), not from the five rooms of the round, so the seed that a player types does not give the map that the round plays.
+- **What works.** `createRound` in `shared/sim.js` draws variant, mirror, enemy spawns and the Impostor from the Seed. Four different seeds gave four different rounds, and the same seed gave the same round (checked by Management with `node`). The fault is in the client's start flow, not in the simulation.
+- **Multiplayer** is built (T20) but sits as the third button in a toolbar above a map, so it looks unfinished.
+
 Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`, `verification/HANDOFF.md` and `docs/tasks/README.md`. This intent decides who does what in rotation 4 and when it counts as done. Where it disagrees with those pages, this intent wins for rotation 4 only.
 
 ## Requirements
@@ -32,6 +38,8 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **NO-UNSTATED-GAMEPLAY** — No role builds gameplay that no intent states. T21 to T23 (terminals, scanner, airlock vote, director, items) stay blocked in rotation 4 unless Management writes their requirements into `tenure.gameplay` or `tenure.online` first. — from: AGENTS.md "Game design rules", 2026-12-03
 - **DECISION-FIRST** — A work package that depends on a row of Record Decision starts only when that row is `decided`. Management decides each row by the `by` it states, writes the decision into the owning intent and links the pull request in the row. — from: Management, 2026-12-03
 - **DAILY-SYNC** — Every role fetches `origin/main`, merges it into its branch and reads this intent before every pull request (AGENTS.md rule 1). Management checks open pull requests at least twice a day. It updates the statuses here and names the merge order of open pull requests in its own pull request. — from: Management, 2026-12-03
+- **LANDING** — After the Alias is entered, the first screen is a landing with two main choices, Single player and Multiplayer, and no map. Single player starts a whole round (rooms 1 to 5) with one click. Multiplayer opens the lobby of `tenure.online`. The level viewer (seed field, "Generate level", the JSON and XML downloads and the drawn map) is on no screen. The lecture hall demo is no main choice: it is reached by `?demo=1` and by one small secondary link on the landing (Decision M10). The landing wears Style ServerRoom and the logo, and every text on it is English. — from: Management, 2026-12-03, from playing the app
+- **SEED-EVERY-ROUND** — Every normal single-player round and every restart ("Again") draws a new random Seed. Outside test mode no URL parameter and no input field fixes the Seed. In test mode the field of the test panel wins over the URL parameter `seed`, and that over a random Seed (`tenure#Requirements[TEST-MODE]`, `tenure#Requirements[RANDOM-FROM-SEED]`, `tenure#Requirements[FRESH-ROUNDS]`). The same Seed with the same inputs gives the same round, as `shared/sim.js` already does. — from: Management, 2026-12-03, from playing the app
 - **HANDOFF-ROWS** — Every dependency of a work package on a package or decision of another role is a row of Record Handoff: who gives, who receives, what is handed over, and the check that says it is ready. A `depends` entry of Record WorkPackage that crosses roles and has no row there is a gap that Management closes at the next DAILY-SYNC. — from: Management, 2026-12-03
 - **ROLE-SWITCH** — At the start of a session, and again before the end of it or before the agent takes another role, every agent runs Process RoleSwitch for its role. The process says what to hand over, what to ask for and what to wait for, using only Record Handoff and Record WorkPackage. An agent never needs to be told these by a human. — from: Management, 2026-12-03
 - **ASK-EARLY** — A receiver whose package has a Handoff row in status `Waiting` asks the giver in its first session, not when its own work is finished: it opens one request issue (template `handoff-request`, labels `handoff` and the giver's role) that names the row id, and sets the row to `Requested` in its pull request. A row is never requested twice. — from: Management, 2026-12-03
@@ -119,7 +127,7 @@ status: enum(Open, InProgress, Done, Blocked) required
 - **O5** — Remove the scaffold endpoints `/api/players` and `/api/levels` and the level viewer (LEVEL-FROM-SEED: levels are not stored). The tables stay, because migrations only add (STORE-LOCAL).
   - role: Online
   - gates: image-contract
-  - depends: E3
+  - depends: E3, L1
   - area: "server/app.js, client/**/level*, test/api.test.js"
   - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
   - status: Blocked
@@ -130,6 +138,33 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "shared/sim.js, shared/tuning.js, shared/enemyControllers.js, test/sim.test.js, test/scene.test.js"
   - done: "`test/tuning.test.js` passes with the new rows; the D4 test in `test/scene.test.js` is no longer `todo` and passes"
   - status: Blocked
+- **L1** — Landing flow. Replace the level screen by a landing with the two choices Single player and Multiplayer (LANDING). Single player starts `openRound('run')`; Multiplayer opens the lobby (`Lobby.open`). Remove the seed form, the map canvas, the JSON and XML links and the `createLevel` call from `client/src/main.js` and `client/src/api.js`. Keep the lecture hall demo at `?demo=1` and as one secondary link. Give the markup stable ids and classes for L2.
+  - role: Online
+  - gates: landing, fresh-rounds
+  - depends: M10
+  - area: "client/index.html, client/src/main.js, client/src/lobby.js, client/src/api.js, test/clientHtml.test.js"
+  - done: "after the Alias, `client/index.html` shows two buttons, `Single player` and `Multiplayer`, and no `<canvas id=\"game-flat\">`; `grep -n \"createLevel\\|seed-form\\|download-json\" client` finds nothing; `test/clientHtml.test.js` asserts the two buttons and the missing viewer; `npm test` passes; one click on Single player starts a round and one click on Multiplayer shows the lobby (two screenshots in the PR)"
+  - status: Open
+- **L2** — Landing look. Dress the landing of L1 in Style ServerRoom: the logo (the draft is on the branch `game-design/logo-start-screen`; read `git diff origin/main...origin/game-design/logo-start-screen` first), two large choice panels with a short line each, the version in the footer (VERSION-PLACE), and a layout that fits a 1280 × 720 window and a phone width without scrolling. The logo is a manifest key with a fallback to text.
+  - role: Assets
+  - gates: landing, assets-complete
+  - depends: L1
+  - area: "client/style.css, client/assets/**, test/assets.test.js"
+  - done: "the manifest has a key `logo` with `file` set and `test/assets.test.js` checks it and its fallback; with the PNG deleted the landing shows the title as text; screenshots at 1280 × 720 and 390 px wide are in the PR; no red outside THREAT-RED"
+  - status: Open
+- **S1** — Fresh seeds. Move the choice of the Seed into one pure function `roundSeed({ testMode, field, urlSeed })` in `shared/roundSeed.js` and use it in `client/src/round.js` for the whole round, for "Again (R)" and for the lecture hall scene. Outside test mode it returns a new `randomSeed()` and ignores `field` and `urlSeed`; in test mode the field wins over the URL parameter and that over a random Seed. The demo scene keeps its fixed seed unless test mode fixes another.
+  - role: Online
+  - gates: fresh-rounds
+  - area: "shared/roundSeed.js, client/src/round.js, client/src/main.js, test/roundSeed.test.js"
+  - done: "`test/roundSeed.test.js` covers both modes and passes; `grep -n \"get('seed')\" client/src/round.js` finds the parameter only in the test-mode branch or in `roundSeed`; with `?debug`, three starts of Single player and one \"Again\" show four different `window.tenureRound.state.seed` (values in the PR)"
+  - status: Open
+- **Q7** — Browser checks for the landing and the seeds, added to Q3: after the Alias the page shows exactly the two choices and no map; three starts of Single player give three different Seeds; in test mode the same Seed twice gives the same Impostor and the same first room; Multiplayer opens the lobby.
+  - role: QualityControl
+  - gates: landing, fresh-rounds
+  - depends: L1, S1
+  - area: "verification/**, test/e2e/**"
+  - done: "`npm run verify:e2e -- <url>` has a case per gate `landing` and `fresh-rounds` and prints Passed on a candidate with L1 and S1 and Failed on `668e2e12323c` (the CaseResult of that failure is in the PR)"
+  - status: Open
 - **Q1** — Adopt the gates. Write the rows of Record NewGate into `tenure.verification#Record:QualityGate`, or reject each one with a reason. Set `unit-tests` to blocking, because TESTED-BUILD now exists in `tenure.release`. Bring `verification/HANDOFF.md` up to `main` (its status table is from `66afce094275`).
   - role: QualityControl
   - gates: all
@@ -346,6 +381,30 @@ status: enum(Waiting, Requested, Ready, Received) required
   - for_package: M3
   - ready_when: "`gh release list` shows the release of the candidate named in CloseRotation"
   - status: Waiting
+- **H15** — The landing markup. Assets asks Online.
+  - giver: Online
+  - receiver: Assets
+  - from_package: "L1"
+  - gives: "`client/index.html` with the landing section, its stable ids and classes, and the two buttons"
+  - for_package: L2
+  - ready_when: "`test/clientHtml.test.js` checks the landing section and passes on `main`"
+  - status: Waiting
+- **H16** — The new start flow and the seed function. Quality Control asks Online.
+  - giver: Online
+  - receiver: QualityControl
+  - from_package: "L1, S1"
+  - gives: "the landing with two choices and `shared/roundSeed.js` in use, on `main`"
+  - for_package: Q7
+  - ready_when: "`test/clientHtml.test.js` and `test/roundSeed.test.js` pass on `main`, and `?debug` shows a new seed per start"
+  - status: Waiting
+- **H17** — Decision M10: the shape of the landing.
+  - giver: Management
+  - receiver: Online
+  - from_package: "decision M10"
+  - gives: "`LANDING` in this intent and the rule for the lecture hall demo"
+  - for_package: L1
+  - ready_when: "LANDING exists in this intent and Decision M10 is `decided`"
+  - status: Ready
 
 ## Process: RoleSwitch
 
@@ -487,10 +546,10 @@ packages: string required
   - owner: Online
   - seen: "realized, not run"
   - packages: Q2, O1
-- **fresh-rounds**
+- **fresh-rounds** — The simulation draws everything from the Seed, but the client fixes the Seed through `?seed=` in the URL (finding of 2026-12-03).
   - owner: Online
-  - seen: "realized, not run"
-  - packages: Q3
+  - seen: "simulation met, client failed"
+  - packages: S1, L1, Q3, Q7
 - **same-digest**
   - owner: Deployment
   - seen: "not run, nothing delivered"
@@ -547,6 +606,11 @@ checks: string required
   - owner: Deployment
   - blocking: true
   - checks: "tenure.release#Requirements[ROLLBACK]"
+- **landing** — After the Alias, the page shows a landing with the choices Single player and Multiplayer, and no map; Single player starts a round with one click and Multiplayer opens the lobby; the level viewer is on no screen.
+  - stage: Candidate
+  - owner: Online
+  - blocking: true
+  - checks: "tenure.rotation_4#Requirements[LANDING]"
 - **online-round** — Two browsers join one round by its code and see the same room. The game server decides every Hit and the outcome, and stores the Result itself.
   - stage: Candidate
   - owner: Online
@@ -635,6 +699,22 @@ status: enum(open, decided) required
   - owner: "tenure.gameplay GRUNT-CHASE"
   - by: "day 3"
   - recommendation: "No diagonal step past a cover corner."
+  - status: open
+
+- **M10** — The start flow: what a player sees first after the Alias (finding of 2026-12-03).
+  - owner: "tenure.rotation_4 LANDING"
+  - by: "decided with LANDING"
+  - recommendation: "A landing with two choices, Single player and Multiplayer. The lecture hall demo stays reachable at `?demo=1` and as one small secondary link. The level viewer goes."
+  - status: decided
+- **M11** — May a player type a Seed for a normal round, for example to challenge a friend?
+  - owner: "tenure RANDOM-FROM-SEED, TEST-MODE"
+  - by: "day 3; blocks nothing: S1 fixes the fault whichever way this goes"
+  - recommendation: "No. A normal round always draws a fresh Seed, as RANDOM-FROM-SEED states. The outcome screen shows the Seed of the round that ended, so a tester or a curious player can read it; typing a Seed stays a test-mode function."
+  - status: open
+- **M12** — Each room has only two map variants (and a mirror) in `design/rooms/rooms.json`, so rounds can feel alike even with fresh Seeds.
+  - owner: "tenure.gameplay ROOM-MAPS, Record RoomPlan"
+  - by: "rotation 5; blocks nothing"
+  - recommendation: "Not in this rotation. Add two more variants per room (check with `node design/rooms/check.js`) when Game Design is staffed again."
   - status: open
 
 ## Record: ProposedValue

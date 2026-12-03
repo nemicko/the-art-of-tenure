@@ -18,9 +18,9 @@ https://the-art-of-tenure-druw3.ondigitalocean.app/
 
 | Role | Work packages | Read first |
 | --- | --- | --- |
-| Development · Assets | A1 to A4 | [`design/HANDOFF.md`](design/HANDOFF.md) (Textures), [`client/assets/README.md`](client/assets/README.md) |
-| Development · Online | O1 to O6 | [`development/HANDOFF.md`](development/HANDOFF.md), [`docs/tasks/T20.md`](docs/tasks/T20.md) |
-| Quality Control | Q1 to Q6 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
+| Development · Assets | A1 to A4, L2 | [`design/HANDOFF.md`](design/HANDOFF.md) (Textures), [`client/assets/README.md`](client/assets/README.md) |
+| Development · Online | O1 to O6, L1, S1 | [`development/HANDOFF.md`](development/HANDOFF.md), [`docs/tasks/T20.md`](docs/tasks/T20.md) |
+| Quality Control | Q1 to Q7 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
 | Deployment | E1 to E4 | [`deploy/README.md`](deploy/README.md), section Deployment of [`development/HANDOFF.md`](development/HANDOFF.md) |
 | Management | M1 to M3, Record Decision | [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim) itself |
 
