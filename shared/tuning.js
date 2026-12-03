@@ -87,9 +87,9 @@ export const WEAPON_LABELS = Object.freeze({
 });
 
 export const ENEMIES = Object.freeze({
-  grunt: Object.freeze({ attack: 'contact', health: 20, damage: 5, attackSeconds: 1.0, speedTilesPerSec: 3, threat: 1, firstRoom: 1 }),
-  drone: Object.freeze({ attack: 'shot', health: 30, damage: 6, attackSeconds: 1.5, speedTilesPerSec: 2.5, threat: 2, firstRoom: 2 }),
-  'slide-bot': Object.freeze({ attack: 'contact', health: 100, damage: 15, attackSeconds: 1.5, speedTilesPerSec: 1.5, threat: 4, firstRoom: 3 }),
+  grunt: Object.freeze({ attack: 'contact', health: 24, damage: 6, attackSeconds: 0.8, speedTilesPerSec: 3, threat: 1, firstRoom: 1 }),
+  drone: Object.freeze({ attack: 'shot', health: 36, damage: 7, attackSeconds: 1.2, speedTilesPerSec: 2.5, threat: 2, firstRoom: 2 }),
+  'slide-bot': Object.freeze({ attack: 'contact', health: 120, damage: 18, attackSeconds: 1.2, speedTilesPerSec: 1.5, threat: 4, firstRoom: 3 }),
 });
 
 export const ENEMY_LABELS = Object.freeze({
