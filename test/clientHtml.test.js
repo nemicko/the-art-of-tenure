@@ -62,3 +62,18 @@ test('every property a client class reads through `this` is defined somewhere in
     assert.deepEqual(missing, [], `${file} reads this.${missing.join(', this.')} but never defines it`);
   }
 });
+
+test('landing: the start screen has the two choices and no level viewer (LANDING)', () => {
+  const start = html.slice(html.indexOf('<section id="name-screen"'), html.indexOf('<section id="round-screen"'));
+  const mains = [...start.matchAll(/<button id="([^"]+)"[^>]*class="[^"]*start-main[^"]*"[^>]*>([^<]+)</g)].map((m) => [m[1], m[2].trim()]);
+  assert.deepEqual(mains, [['start-run', 'Single player'], ['start-online', 'Multiplayer']]);
+  for (const id of ['game-flat', 'level-screen', 'seed-form', 'download-json', 'download-xml']) assert.ok(!ids.includes(id), `#${id} is gone`);
+  const main = readFileSync(new URL('../client/src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /\$\('start-run'\)\.addEventListener\('click', \(\) => openRound\('run'\)\)/);
+  assert.match(main, /\$\('start-online'\)\.addEventListener\([\s\S]*?lobby\.open\(\)/);
+  assert.match(main, /\$\('start-round'\)\.addEventListener\('click', \(\) => openRound\('demo'\)\)/, 'the lecture hall demo stays a secondary link');
+  for (const file of ['main.js', 'api.js', 'lobby.js']) {
+    const code = readFileSync(new URL(`../client/src/${file}`, import.meta.url), 'utf8');
+    assert.ok(!/createLevel|seed-form|download-json|level-screen|api\/levels|api\/players/.test(code), `${file} has no level viewer`);
+  }
+});
