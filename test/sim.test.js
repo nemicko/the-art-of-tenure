@@ -6,7 +6,8 @@ import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
 import { DT, PLAYER_ID, createRound, eligibleSabotages, exitHeldByImpostor, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
-import { REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
+import { circleBlocked } from '../shared/room.js';
+import { ENEMIES, REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
 const demo = (extra = {}) => createRound({ roomsData, seed: 'hoersaal-demo', roomNumber: 2, variant: 'a', enemies: ['grunt', 'grunt', 'drone'], singleRoom: true, ...extra });
@@ -987,4 +988,56 @@ test('a whole round can be won: through the rooms to the Server', () => {
   s.player.x = s.server.x - 4; s.player.y = s.server.y;
   run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 40);
   assert.equal(s.outcome?.reason, 'serverDestroyed');
+});
+
+// --- tenure.rotation_4 O6: the values of decisions M2 and M3 ---
+
+test('M2: ring shots and Ally shots fly with the speed and range of Record Tuning', () => {
+  const s = serverRoom();
+  s.server.ringCooldown = 0.001;
+  s.roomTick = 999;
+  s.player.x = 2.5; s.player.y = 2.5;
+  s.allies.forEach((a) => { a.cooldown = 99; });
+  step(s, {});
+  const ring = s.shots.filter((x) => x.owner === 'server');
+  assert.ok(ring.length > 0);
+  for (const x of ring) assert.ok(x.speed === TUNING.serverShotSpeedTilesPerSec && Math.abs(x.left - TUNING.serverShotRangeTiles) < 0.5);
+  const a = s.allies[0];
+  a.cooldown = 0;
+  step(s, { [a.id]: () => ({ aimX: a.x + 1, aimY: a.y, fire: true }) });
+  assert.equal(s.shots.find((x) => x.owner === a.id).speed, TUNING.allyShotSpeedTilesPerSec);
+});
+
+test('M3: the slide-bot has its own radius for walls, contact and shots', () => {
+  const s = createRound({ roomsData, seed: 'bot', roomNumber: 3, variant: 'b', enemies: ['slide-bot'], singleRoom: true, allies: 0 });
+  const bot = s.enemies[0];
+  const touch = TUNING.slideBotBodyRadiusTiles + TUNING.bodyRadiusTiles;
+  for (let i = 0; i < 60 * 40 && s.player.hp === TUNING.playerMaxHealth; i++) {
+    step(s, enemyControllers(s));
+    assert.ok(!circleBlocked(s.room, bot.x, bot.y, TUNING.slideBotBodyRadiusTiles), 'never inside a wall or cover');
+    assert.ok(Math.hypot(bot.x - s.player.x, bot.y - s.player.y) >= touch - 1e-6, 'never inside the player');
+  }
+  assert.equal(TUNING.playerMaxHealth - s.player.hp, ENEMIES['slide-bot'].damage);
+  assert.ok(Math.abs(Math.hypot(bot.x - s.player.x, bot.y - s.player.y) - touch) < 1e-3, 'it hits when the bodies touch');
+  // A shot passing 0.55 tiles beside its centre hits it (0.4 would miss).
+  const hp = bot.hp;
+  s.shots = [{ id: 1, owner: PLAYER_ID, x: bot.x, y: bot.y + 0.55, dx: 1, dy: 0, speed: 0.001, left: 1, damage: 5 }];
+  step(s, {});
+  assert.equal(bot.hp, hp - 5);
+});
+
+test('M3: in every map of rooms 3 and 4 and from every spawn the slide-bot fits and reaches the player', () => {
+  for (const room of [3, 4]) {
+    for (const variant of roomsData.rooms.filter((r) => r.room === room).map((r) => r.variant)) {
+      for (const mirror of [false, true]) {
+        for (let seed = 0; seed < 12; seed++) {
+          const s = createRound({ roomsData, seed: `fit${seed}`, roomNumber: room, variant, mirror, enemies: ['slide-bot'], singleRoom: true, allies: 0 });
+          const bot = s.enemies[0];
+          assert.ok(!circleBlocked(s.room, bot.x, bot.y, TUNING.slideBotBodyRadiusTiles), `${room}${variant} spawn ${bot.x},${bot.y}`);
+          for (let i = 0; i < 60 * 40 && s.player.hp === TUNING.playerMaxHealth; i++) step(s, enemyControllers(s));
+          assert.ok(s.player.hp < TUNING.playerMaxHealth, `${room}${variant} mirror ${mirror} seed ${seed}: stuck at ${bot.x},${bot.y}`);
+        }
+      }
+    }
+  }
 });

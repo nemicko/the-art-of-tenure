@@ -21,15 +21,18 @@ export const ENEMY_RADIUS = TUNING.bodyRadiusTiles;
 export const ALLY_RADIUS = TUNING.bodyRadiusTiles;
 export const ALLY_RANGE = 9; // tiles an ally shot flies
 export const ALLY_IDS = Object.freeze(['a1', 'a2', 'a3']);
-export const SHOT_SPEED = TUNING.playerShotSpeedTilesPerSec; // player shots (SHOT-FLIGHT); Ally shots fly the same
+export const SHOT_SPEED = TUNING.playerShotSpeedTilesPerSec; // player shots (SHOT-FLIGHT)
 // The Server ring has no speed or range in the model yet (Game Design, task list of PR #15): proposals.
-export const SERVER_SHOT_SPEED = 9;
-export const SERVER_SHOT_RANGE = 14;
+export const SERVER_SHOT_SPEED = TUNING.serverShotSpeedTilesPerSec;
+export const SERVER_SHOT_RANGE = TUNING.serverShotRangeTiles;
 export const SERVER_ID = 'server';
 export const PICKUP_DISTANCE = TUNING.pickupRangeTiles;
 export const ENTER_GRACE_TICKS = 60; // one second at the start of a room in a whole round (LEVEL-CURVE)
 // Contact (GRUNT-CHASE): the bodies touch, the distance of the centres is twice the body radius.
-const CONTACT_DISTANCE = 2 * TUNING.bodyRadiusTiles + 1e-6;
+/** The radius of a body (BODY): the slide-bot is larger than everyone else. The Server stands on its 2 x 2 solid tiles, which hold its body. */
+export const bodyRadius = (body) => (body.type === 'slide-bot' ? TUNING.slideBotBodyRadiusTiles : TUNING.bodyRadiusTiles);
+/** Bodies touch at the sum of their radii. */
+const touchDistance = (a, b) => bodyRadius(a) + bodyRadius(b);
 
 export const PLAYER_ID = 'player';
 
@@ -140,7 +143,7 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
   const free = room.spawns.filter((c) => distanceToCells(c, room.entrances.length ? room.entrances : [startCell]) >= 6);
   const spawns = shuffle(rng, free.length >= types.length ? free : room.spawns);
   const list = types.slice(0, spawns.length).map((type, i) => {
-    const { x, y } = tileCenter(spawns[i]);
+    const { x, y } = fittingPoint(room, tileCenter(spawns[i]), bodyRadius({ type }));
     const id = `e${state.nextEnemyId++}`;
     return { id, type, x, y, hp: ENEMIES[type].health, cooldown: 0, aim: null, aimX: x, aimY: y };
   });
@@ -184,6 +187,19 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
     };
   }
   state.events.push({ type: 'room-entered', room: number, variant: chosen, mirror: flip });
+}
+
+/** BODY: the point itself, or the nearest point on the half-tile grid where a body of this radius enters no wall or cover. */
+function fittingPoint(room, point, radius) {
+  if (!circleBlocked(room, point.x, point.y, radius)) return point;
+  let best = null;
+  for (let y = 1; y < room.height * 2; y++) {
+    for (let x = 1; x < room.width * 2; x++) {
+      const d = Math.hypot(x / 2 - point.x, y / 2 - point.y);
+      if ((!best || d < best.d - 1e-9) && !circleBlocked(room, x / 2, y / 2, radius)) best = { x: x / 2, y: y / 2, d };
+    }
+  }
+  return best ? { x: best.x, y: best.y } : point;
 }
 
 function mirrorRoom(room) {
@@ -299,9 +315,9 @@ export function step(state, controllers = {}) {
 
 /** BODY: bodies do not enter each other. Moving apart is always allowed, so overlapping figures can separate. */
 function bodiesBlock(state, self, x, y) {
-  const touch = 2 * TUNING.bodyRadiusTiles;
   for (const o of [state.player, ...state.allies, ...state.enemies]) {
     if (o === self) continue;
+    const touch = touchDistance(self, o);
     const d = Math.hypot(o.x - x, o.y - y);
     if (d < touch - 1e-9 && d < Math.hypot(o.x - self.x, o.y - self.y)) return true;
   }
@@ -314,17 +330,18 @@ function bodiesBlock(state, self, x, y) {
  */
 function moveBody(state, body, dx, dy) {
   const wanted = { x: body.x + dx, y: body.y + dy };
-  moveCircle(state.room, body, dx, dy, TUNING.bodyRadiusTiles, state.exitOpen, (x, y) => bodiesBlock(state, body, x, y));
-  const touch = 2 * TUNING.bodyRadiusTiles;
+  const radius = bodyRadius(body);
+  moveCircle(state.room, body, dx, dy, radius, state.exitOpen, (x, y) => bodiesBlock(state, body, x, y));
   const step = Math.hypot(dx, dy);
   for (const o of [state.player, ...state.allies, ...state.enemies]) {
     if (o === body) continue;
+    const touch = touchDistance(body, o);
     const d = Math.hypot(o.x - body.x, o.y - body.y);
     if (Math.hypot(o.x - wanted.x, o.y - wanted.y) < touch - 1e-9 && d > touch + 1e-9 && d <= touch + step + 1e-9) {
       const k = touch / d;
       const nx = o.x + (body.x - o.x) * k;
       const ny = o.y + (body.y - o.y) * k;
-      if (!circleBlocked(state.room, nx, ny, TUNING.bodyRadiusTiles, state.exitOpen) && !bodiesBlock(state, body, nx, ny)) {
+      if (!circleBlocked(state.room, nx, ny, radius, state.exitOpen) && !bodiesBlock(state, body, nx, ny)) {
         body.x = nx;
         body.y = ny;
       }
@@ -478,7 +495,7 @@ function actAlly(state, ally, input) {
   ally.cooldown = Math.max(0, ally.cooldown - DT);
   if (input.fire && ally.cooldown <= 0) {
     ally.cooldown = 1 / TUNING.allyShotsPerSecond;
-    addShot(state, ally.id, ally.x, ally.y, Math.atan2(ally.aimY - ally.y, ally.aimX - ally.x), SHOT_SPEED, TUNING.allyDamage, ALLY_RANGE);
+    addShot(state, ally.id, ally.x, ally.y, Math.atan2(ally.aimY - ally.y, ally.aimX - ally.x), TUNING.allyShotSpeedTilesPerSec, TUNING.allyDamage, ALLY_RANGE);
   }
 }
 
@@ -513,7 +530,7 @@ function actEnemy(state, enemy, input) {
 
   if (def.attack === 'contact') {
     // The first hit comes at the first contact, then once per attackSeconds while the contact lasts.
-    if (input.fire && enemy.cooldown <= 1e-9 && Math.hypot(p.x - enemy.x, p.y - enemy.y) <= CONTACT_DISTANCE) {
+    if (input.fire && enemy.cooldown <= 1e-9 && Math.hypot(p.x - enemy.x, p.y - enemy.y) <= touchDistance(p, enemy) + 1e-6) {
       enemy.cooldown = def.attackSeconds;
       damagePlayer(state, def.damage, enemy.x, enemy.y);
     }
@@ -577,7 +594,7 @@ function moveShots(state) {
         state.events.push({ type: 'wall', x: shot.x, y: shot.y, weapon: shot.weapon });
         ended = true;
       } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
-        const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
+        const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= bodyRadius(e));
         const ally = shot.accuse ? state.allies.find((a) => Math.hypot(a.x - shot.x, a.y - shot.y) <= ALLY_RADIUS) : null;
         if (target) {
           hitEnemy(state, target, shot);
