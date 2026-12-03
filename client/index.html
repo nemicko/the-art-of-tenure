@@ -65,17 +65,21 @@
 
           <div id="start-actions" class="start-panel" hidden>
             <p class="start-who">Playing as <strong id="current-player"></strong> <button id="change-name" type="button" class="start-link">change</button></p>
-            <button id="start-run" type="button" class="start-go start-main">Start round</button>
-            <p class="start-press">press <span class="key">Enter</span></p>
-            <div class="start-more">
-              <button id="start-online" type="button" class="start-second">Play online</button>
-              <button id="start-round" type="button" class="start-second">Lecture hall demo</button>
+            <div class="start-choices">
+              <div class="start-choice">
+                <button id="start-run" type="button" class="start-go start-main">Single player</button>
+                <p class="start-note">Rooms 1 to 5 · press <span class="key">Enter</span></p>
+              </div>
+              <div class="start-choice">
+                <button id="start-online" type="button" class="start-main start-alt">Multiplayer</button>
+                <p class="start-note">Host a round or join with a code</p>
+              </div>
             </div>
+            <button id="start-round" type="button" class="start-link">Lecture hall demo</button>
           </div>
         </div>
 
         <footer class="start-foot">
-          <button id="open-levels" type="button" class="start-link">Level viewer</button>
           <span class="start-credit">A satire. No real professors were replaced.</span>
         </footer>
       </section>
