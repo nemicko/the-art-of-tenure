@@ -1,5 +1,5 @@
 // The lobby screen of an online round: create a round or join one by its code,
-// choose a role, and start. The round itself runs on the game server (T20b).
+// and start. The server draws the roles (ROLE-DRAW); the round itself runs on the game server (T20b).
 
 import { Net } from './net.js';
 
@@ -20,7 +20,6 @@ export class Lobby {
     $('lobby-create').addEventListener('click', () => this.ready((n) => n.send({ t: 'create', ...($('lobby-seed').value.trim() ? { seed: $('lobby-seed').value.trim() } : {}) })));
     $('lobby-join').addEventListener('click', () => this.ready((n) => n.send({ t: 'join', code: $('lobby-code').value.trim().toUpperCase() })));
     $('lobby-start-round').addEventListener('click', () => this.net?.send({ t: 'start' }));
-    $('lobby-release').addEventListener('click', () => this.net?.send({ t: 'release' }));
     $('lobby-back').addEventListener('click', () => this.leave());
   }
 
@@ -44,7 +43,7 @@ export class Lobby {
     });
     net.on('state', (m) => this.game.applyView(m.view, m.events));
     net.on('outcome', (m) => this.game.applyOutcome(m));
-    net.on('actor-lost', (m) => this.game.say(`${ACTOR_LABEL(m.actor)} is out – you can choose a new role.`));
+    net.on('actor-lost', (m) => this.game.say(`${ACTOR_LABEL(m.actor)} is out – you get a new role as soon as one is free.`));
     net.on('closed', () => this.dropped(net));
     await net.connect({ alias: player.alias, key: player.key });
     this.net = net;
@@ -86,17 +85,8 @@ export class Lobby {
     $('lobby-entry').hidden = true;
     $('lobby-room').hidden = false;
     $('lobby-code-show').textContent = m.code;
-    const me = getMe(m, this.getPlayer().alias);
-    $('lobby-members').innerHTML = m.members
-      .map((x) => `<li>${escapeHtml(x.alias)}${x.alias === m.host ? ' (host)' : ''} – ${x.actor ? ACTOR_LABEL(x.actor) : 'watching'}</li>`)
-      .join('');
-    const isHost = m.host === this.getPlayer().alias;
-    $('lobby-start-round').hidden = !isHost || m.started;
-    $('lobby-claims').innerHTML = isHost || me?.actor
-      ? ''
-      : m.free.filter((id) => id.startsWith('a')).map((id) => `<button type="button" data-claim="${id}">take ${ACTOR_LABEL(id)}</button>`).join('');
-    $('lobby-release').hidden = isHost || !me?.actor;
-    for (const b of $('lobby-claims').querySelectorAll('[data-claim]')) b.addEventListener('click', () => this.net.send({ t: 'claim', actor: b.dataset.claim }));
+    $('lobby-members').innerHTML = m.members.map((x) => `<li>${escapeHtml(x.alias)}${x.alias === m.host ? ' (host)' : ''}</li>`).join('');
+    $('lobby-start-round').hidden = m.host !== this.getPlayer().alias || m.started;
     if (m.started && !this.game.running) this.beginRound();
   }
 
@@ -119,5 +109,4 @@ export class Lobby {
   }
 }
 
-const getMe = (m, alias) => m.members.find((x) => x.alias === alias);
 const escapeHtml = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

@@ -1,5 +1,6 @@
 # Game image. Follows the runtime contract in deploy/README.md:
-# port 8080, /version.json, persistent data only under /data.
+# port 8080, /version.json, persistent data only under /data, health check.
+# At runtime it writes only to /data and /tmp, so it also runs read-only.
 FROM node:24-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -30,4 +31,12 @@ RUN printf '{"version":"%s","revision":"%s"}\n' "$APP_VERSION" "$SOURCE_REVISION
 USER node
 VOLUME /data
 EXPOSE 8080
+# Healthy when the server answers its API and serves the version it was started
+# as (tenure.release ROLLBACK, gate container-health: healthy within 30 s).
+# busybox wget is part of the alpine base, so no extra package is needed.
+# /version.json is checked for the version because /api/health still reports
+# the package.json version; see deploy/README.md.
+HEALTHCHECK --interval=5s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -qO- -T 2 "http://127.0.0.1:${PORT:-8080}/version.json" | grep -qF "\"version\":\"${TENURE_VERSION}\"" \
+   && wget -qO- -T 2 "http://127.0.0.1:${PORT:-8080}/api/health" | grep -qF '"ok":true'
 CMD ["node", "--experimental-sqlite", "--disable-warning=ExperimentalWarning", "server/index.js"]

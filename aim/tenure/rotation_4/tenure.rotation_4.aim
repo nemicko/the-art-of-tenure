@@ -185,7 +185,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: online-round, online-visible-state, online-reconnect
   - area: "server/lobby.js, server/session.js, server/net.js, test/lobby.test.js, test/net.test.js"
   - done: "each gate of Record NewGate with `stage` Candidate and role Online has one named test; `npm test` passes; QC can find them by the gate id in the test name"
-  - status: Open
+  - status: Done
 - **O4** — Build what Decision M5 decides about showing a human Controller, and nothing more.
   - role: Online
   - gates: online-round
@@ -199,7 +199,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: E3
   - area: "server/app.js, client/**/level*, test/api.test.js"
   - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
-  - status: Blocked
+  - status: Open
 - **O6** — Simulation fixes from Decisions M1 to M3: new Tuning rows in `shared/tuning.js`, and the D4 behaviour once QC has changed the controller (Q4).
   - role: Online
   - gates: stated-values, enemy-ai, room-flow
@@ -332,7 +332,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "DRONE-DISTANCE; Tuning rows serverShotSpeedTilesPerSec, serverShotRangeTiles, allyShotSpeedTilesPerSec, slideBotBodyRadiusTiles, serverBodyRadiusTiles"
   - for_package: O6
   - ready_when: "the five Tuning rows are in `tenure.gameplay` and `shared/tuning.js`; `test/tuning.test.js` passes"
-  - status: Ready
+  - status: Received
 - **H3** — Decision M5: a human Controller is shown only at the end.
   - giver: Management
   - receiver: Online
@@ -340,7 +340,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`tenure.online#Requirements[CONTROLLER-HIDDEN]`"
   - for_package: O4
   - ready_when: "CONTROLLER-HIDDEN exists in `tenure.online`"
-  - status: Ready
+  - status: Received
 - **H4** — Decision M6: one image, SQLite by default, PostgreSQL with `DATABASE_URL`.
   - giver: Management
   - receiver: Online
@@ -348,7 +348,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`tenure.online#Requirements[ONLINE-STORE]` and `tenure#Requirements[STORE-LOCAL]` as amended"
   - for_package: O1
   - ready_when: "ONLINE-STORE names `/api/health` 503 and the copy script"
-  - status: Ready
+  - status: Received
 - **H5** — Decision M7: at most 20 KB/s per browser with 10 clients.
   - giver: Management
   - receiver: Online
@@ -356,7 +356,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`tenure.online#Requirements[STATE-BUDGET]`"
   - for_package: O2
   - ready_when: "STATE-BUDGET exists in `tenure.online`"
-  - status: Ready
+  - status: Received
 - **H6** — The retention check of `deploy/smoke-test.sh` without `/api/levels`. Online asks Deployment.
   - giver: Deployment
   - receiver: Online
@@ -364,7 +364,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`deploy/smoke-test.sh` that uses only `/api/aliases`, `/api/results` and `/api/leaderboard`"
   - for_package: O5
   - ready_when: "`grep -n \"api/levels\" deploy/smoke-test.sh` finds nothing on `main` and Build image is green"
-  - status: Ready
+  - status: Received
 - **H7** — The D4 fix in the drone controller. Online asks Quality Control.
   - giver: QualityControl
   - receiver: Online
@@ -372,7 +372,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
-  - status: Ready
+  - status: Requested
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
@@ -380,7 +380,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "tests of `test/lobby.test.js` and `test/net.test.js` whose names contain the gate ids online-round, online-visible-state and online-reconnect"
   - for_package: Q3
   - ready_when: "`npm test` lists one test per online gate id"
-  - status: Waiting
+  - status: Ready
 - **H9** — Texture files for the asset gates. Quality Control asks Assets.
   - giver: Assets
   - receiver: QualityControl
