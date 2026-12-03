@@ -11,10 +11,15 @@
     "start": "node --experimental-sqlite --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --experimental-sqlite --disable-warning=ExperimentalWarning --watch server/index.js",
     "level": "node scripts/generate-level.js",
-    "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\""
+    "test": "node --experimental-sqlite --disable-warning=ExperimentalWarning --test \"test/**/*.test.js\"",
+    "verify:e2e": "node verification/e2e/run.mjs",
+    "verify:online": "node verification/online/check-online.js"
   },
   "dependencies": {
     "express": "^5.1.0",
     "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.2"
   }
 }
