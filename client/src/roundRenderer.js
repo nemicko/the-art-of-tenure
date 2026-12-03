@@ -88,6 +88,15 @@ const C = {
   hpEnemy: '#5fd7e6',
 };
 
+/** Back wall decor per room (proposal for Game Design, tenure.rotation_4 A8): the key, the first tile and a pixel nudge. */
+const WALL_DECOR = Object.freeze({
+  1: [{ key: 'decor-notes', tx: 8 }],
+  2: [{ key: 'decor-poster', tx: 8 }],
+  3: [{ key: 'decor-notes', tx: 9 }],
+  4: [{ key: 'decor-poster', tx: 9 }, { key: 'decor-notes', tx: 21 }],
+  5: [{ key: 'decor-graffiti', tx: 9 }],
+});
+
 export class RoundRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -151,8 +160,34 @@ export class RoundRenderer {
     this.drawFlatRoom(state, fx);
   }
 
-  /** The flat view: straight top-down, pixel art, back wall as a band with the room sign (FLAT-VIEW). */
-  drawFlatRoom(state, fx) {
+  /** The room that does not move: floor, walls, sign, decor, cover and the coffee machine, drawn once into a layer (A12). */
+  drawStaticLayer(state) {
+    const real = this.ctx;
+    const w = this.canvas.width;
+    const h = this.canvas.height;
+    const key = `${this.zoom}|${this.dpr}|${w}|${h}|${state.exitOpen}|${assets.images.size}|${this.signText}|${this.origin.x}|${this.origin.y}`;
+    if (this.layerRoom !== state.room || this.layerKey !== key) {
+      this.layer ??= document.createElement('canvas');
+      this.layer.width = w;
+      this.layer.height = h;
+      this.ctx = this.layer.getContext('2d');
+      this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      this.ctx.imageSmoothingEnabled = false;
+      try {
+        this.paintStatic(state);
+      } finally {
+        this.ctx = real;
+      }
+      this.layerRoom = state.room;
+      this.layerKey = key;
+    }
+    real.save();
+    real.setTransform(1, 0, 0, 1, 0, 0);
+    real.drawImage(this.layer, 0, 0);
+    real.restore();
+  }
+
+  paintStatic(state) {
     const { ctx } = this;
     const room = state.room;
     const T = 32 * this.zoom;
@@ -171,7 +206,7 @@ export class RoundRenderer {
         if (c === TILE_CHARS.WALL) continue;
         const fill =
           c === TILE_CHARS.EXIT ? (state.exitOpen ? F.exitOpen : F.exitClosed) : c === TILE_CHARS.ENTRANCE ? F.entrance : F.floor;
-        const tex = c === TILE_CHARS.EXIT ? (state.exitOpen ? 'door-exit-open' : 'door-exit-closed') : c === TILE_CHARS.ENTRANCE ? 'door-entrance' : 'floor';
+        const tex = c === TILE_CHARS.EXIT ? (state.exitOpen ? 'door-exit-open' : 'door-exit-closed') : c === TILE_CHARS.ENTRANCE ? 'door-entrance' : this.floorKey(tx, ty);
         if (!this.tileTexture(tex, tx, ty)) {
           rect(tx, ty, 1, 1, fill);
           rect(tx, ty, 1, 0.03, F.grid);
@@ -220,6 +255,15 @@ export class RoundRenderer {
     ctx.fillText((this.signText ?? '').toUpperCase(), Math.round(sx + 0.25 * T), Math.round(sy + 0.34 * T));
     }
 
+    // Wall decor on the back wall band (A8): notes, posters, graffiti, lamps and a loudspeaker. Never on a tile that is not wall.
+    for (const d of WALL_DECOR[room.number] ?? []) {
+      const wide = Math.max(1, Math.round((assets.manifest?.textures?.[d.key]?.flat?.frame?.[0] ?? 32) / 32));
+      const free = Array.from({ length: wide }, (_, i) => room.tiles[0]?.[d.tx + i] === TILE_CHARS.WALL).every(Boolean);
+      if (!free || !assets.has(d.key, 'flat')) continue;
+      const [dx, dy] = this.pt(d.tx, 0);
+      assets.draw(ctx, d.key, 'flat', dx + (d.nudge ?? 0) * this.zoom, dy, this.zoom);
+    }
+
     // Desks (cover): top with a short front face.
     for (let ty = 0; ty < room.height; ty++) {
       for (let tx = 0; tx < room.width; tx++) {
@@ -237,6 +281,17 @@ export class RoundRenderer {
         if (room.tiles[ty][tx] === TILE_CHARS.COFFEE_MACHINE) this.tileTexture('coffee-machine', tx, ty);
       }
     }
+
+  }
+
+  /** The flat view: straight top-down, pixel art, back wall as a band with the room sign (FLAT-VIEW). */
+  drawFlatRoom(state, fx) {
+    const { ctx } = this;
+    const room = state.room;
+    const T = 32 * this.zoom;
+    ctx.fillStyle = F.page;
+    ctx.fillRect(0, 0, this.canvas.width / this.dpr, this.canvas.height / this.dpr);
+    this.drawStaticLayer(state);
 
     if (state.server) this.flatServer(state.server, fx);
     for (const c of state.chests) this.chest(c);
@@ -306,6 +361,12 @@ export class RoundRenderer {
       );
     }
     this.healthBar(x, y - h / 2 - 10, TUNING.serverMaxHealth, srv.hp, '#4fe0f2', w);
+  }
+
+  /** The floor tile at (tx, ty): the two floor looks as a checker, now and then a worn one. Fixed by the position, so it never flickers. */
+  floorKey(tx, ty) {
+    if ((tx * 7 + ty * 13) % 11 === 0 && assets.has('floor-worn', 'flat')) return 'floor-worn';
+    return (tx + ty) % 2 && assets.has('floor-b', 'flat') ? 'floor-b' : 'floor';
   }
 
   /** Draws the texture of a tile of the flat view, if the texture team delivered one. */
@@ -408,28 +469,25 @@ export class RoundRenderer {
    * visible on it. Returns false when there is no texture.
    */
   texturedActor(key, x, y, { white, glitching, phase }) {
-    const f = assets.frame(key, 'flat', performance.now() / 1000);
-    if (!f) return false;
+    const time = performance.now() / 1000;
+    const s = this.zoom;
     const { ctx } = this;
+    if (!white && !glitching) return assets.draw(ctx, key, 'flat', x, y, s, time); // the usual case: one draw, no copy
+    const f = assets.tinted(key, 'flat', time, white ? 'white' : 'glitch', phase);
+    if (!f) return false;
     const src = f.canvas;
     const w = src.width;
     const h = src.height;
-    const s = this.zoom;
-    const sctx = src.getContext('2d');
-    sctx.globalCompositeOperation = 'source-atop';
-    if (white) {
-      sctx.fillStyle = '#ffffff';
-      sctx.fillRect(0, 0, w, h);
-    } else if (glitching) {
-      sctx.fillStyle = '#9fe8f2';
-      for (let ry = phase % 3; ry < h; ry += 3) sctx.fillRect(0, ry, w, 1);
-    }
     const left = x - f.anchor[0] * w * s;
     const top = y - f.anchor[1] * h * s;
     ctx.imageSmoothingEnabled = false;
+    if (white) {
+      ctx.drawImage(src, Math.round(left), Math.round(top), Math.ceil(w * s), Math.ceil(h * s));
+      return true;
+    }
     const band = 2;
     for (let ry = 0; ry < h; ry += band) {
-      const shift = glitching && !white && (ry / band + phase) % 3 === 0 ? ((phase % 2) * 2 - 1) * 2 : 0;
+      const shift = (ry / band + phase) % 3 === 0 ? ((phase % 2) * 2 - 1) * 2 : 0;
       ctx.drawImage(src, 0, ry, w, band, Math.round(left + shift * s), Math.round(top + ry * s), Math.ceil(w * s), Math.ceil(band * s));
     }
     return true;

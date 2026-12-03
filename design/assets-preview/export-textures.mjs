@@ -5,7 +5,7 @@
 //
 // Runs export.html?dump=1 in headless Chrome or Edge, reads the PNG strips it renders, writes
 // them to client/assets/textures/<key>.png and updates client/assets/manifest.json (file,
-// flat.frames, flat.fps, flat.anchor). The iso blocks stay as they are and fileIso stays null:
+// flat.frames, flat.fps, flat.anchor). The manifest has no iso blocks (A10):
 // the game is 2D only. No npm dependencies. Set CHROME to the browser path if it is not found.
 
 import { execFileSync } from 'node:child_process';
@@ -88,7 +88,7 @@ for (const [key, tex] of Object.entries(dump.textures)) {
   let entry = manifest.textures[key];
   let added = false;
   if (!entry) {
-    // A key the game does not know yet (ally-1..3): same shape as its base key, iso block copied.
+    // A key the game does not know yet (ally-1..3): same shape as its base key.
     const figureBase = key.startsWith('ally-') ? manifest.textures[key.replace(/-(tell|walk|shoot|logout)$/, '')] : null;
     const base = figureBase || (tex.kind === 'tile' || /^(cover|coffee|sign|chest)/.test(key) ? manifest.textures.desk : manifest.textures[key.replace(/-\d+$/, '')]) || manifest.textures.ally;
     entry = {
@@ -96,7 +96,6 @@ for (const [key, tex] of Object.entries(dump.textures)) {
       kind: base.kind,
       description: `${base.description} (${key}, aus den Modellen der Grafik)`,
       flat: structuredClone(base.flat),
-      iso: structuredClone(base.iso),
     };
     entry.flat.frame = [...tex.frame];
     if (key.startsWith('server-')) entry.flat.frame = [...tex.frame];
@@ -107,11 +106,9 @@ for (const [key, tex] of Object.entries(dump.textures)) {
     // A deliberate new frame (a taller tile, A9): the manifest follows the export.
     console.log(`  note: ${key}: manifest frame ${entry.flat.frame.join(' x ')} becomes ${w} x ${h}`);
     entry.flat.frame = [w, h];
-    if (entry.iso?.frame) entry.iso.frame = [w, h];
   }
   writeFileSync(join(texturesDir, `${key}.png`), png);
   entry.file = `${key}.png`;
-  if ('fileIso' in entry) entry.fileIso = null;
   entry.flat.frames = tex.frames;
   entry.flat.fps = tex.fps;
   entry.flat.anchor = tex.anchor;
