@@ -18,7 +18,7 @@ const client = (alias) => {
 };
 const setup = (opts = {}) => {
   const results = [];
-  const lobby = new Lobby({ roomsData, version: 'v-test', onResult: (r) => results.push(r), newCode: () => 'ABCD', newSeed: () => 'online1', ...opts });
+  const lobby = new Lobby({ roomsData, version: 'v-test', onResult: (r) => results.push(r), newCode: () => 'ABCD', newSeed: () => 'online1', draw: () => null, ...opts });
   const host = client('Host');
   lobby.handle(host, { t: 'create' });
   return { lobby, host, results, session: () => lobby.sessions.get('ABCD') };
@@ -33,7 +33,7 @@ test('messages are checked before anything happens', () => {
   assert.ok(checkClientMessage(null));
   assert.ok(checkClientMessage({ t: 'nope' }));
   assert.ok(checkClientMessage({ t: 'join', code: 'x' }));
-  assert.ok(checkClientMessage({ t: 'claim', actor: 'player' }), 'nobody claims the player');
+  assert.ok(checkClientMessage({ t: 'claim', actor: 'player' }), 'nobody chooses a role');
   assert.ok(checkClientMessage({ t: 'input', moveX: 'left' }));
   assert.equal(checkClientMessage({ t: 'input', moveX: 1, aimX: 3.5, fire: true }), null);
   const { lobby } = setup();
@@ -51,9 +51,7 @@ test('a player creates a lobby with a code, another joins, both see who is there
   lobby.handle(guest, { t: 'join', code: 'abcd' });
   const l = host.last('lobby');
   assert.deepEqual(l.members.map((m) => m.alias), ['Host', 'Guest']);
-  assert.equal(l.members[0].actor, 'player', 'the host controls the player');
-  assert.equal(l.members[1].actor, null);
-  assert.deepEqual(l.free, ['a1', 'a2', 'a3']);
+  assert.ok(!('free' in l) && l.members.every((m) => !('actor' in m)), 'no roles in the lobby (CONTROLLER-HIDDEN)');
   lobby.handle(client('Late'), { t: 'join', code: 'ZZZZ' });
 });
 
@@ -70,23 +68,82 @@ test('a wrong code, a second lobby for the same player and a full lobby are refu
   assert.equal(extra.last('error').check, 'full');
 });
 
-test('REMOTE-CONTROLLER: a guest takes an Ally, nobody takes it twice, the host keeps the player', () => {
-  const { lobby, host, session } = setup();
-  const g1 = client('G1');
-  const g2 = client('G2');
-  lobby.handle(g1, { t: 'join', code: 'ABCD' });
-  lobby.handle(g2, { t: 'join', code: 'ABCD' });
-  lobby.handle(g1, { t: 'claim', actor: 'a2' });
-  assert.equal(session().members.get('G1').actor, 'a2');
-  lobby.handle(g2, { t: 'claim', actor: 'a2' });
-  assert.equal(g2.last('error').check, 'not-available');
-  lobby.handle(host, { t: 'claim', actor: 'a1' });
-  assert.equal(host.last('error').check, 'host-controls-the-player');
-  lobby.handle(g1, { t: 'claim', actor: 'a3' });
-  assert.equal(g1.last('error').check, 'already-controlling');
-  assert.ok(!host.last('lobby').free.includes('a2'));
-  lobby.handle(g1, { t: 'release' });
-  assert.ok(host.last('lobby').free.includes('a2'));
+test('ROLE-DRAW: the start gives every guest a different free Actor, the host keeps the player, nobody chooses', () => {
+  const { lobby, host, session } = setup({ draw: (free) => free.at(-1) });
+  const guests = ['G1', 'G2', 'G3'].map(client);
+  for (const g of guests) lobby.handle(g, { t: 'join', code: 'ABCD' });
+  for (const t of ['claim', 'release']) {
+    lobby.handle(guests[0], { t, actor: 'a1' });
+    assert.equal(guests[0].last('error').check, 'bad-message');
+  }
+  assert.equal(session().members.get('G1').actor, null, 'no role before the start');
+  lobby.handle(host, { t: 'start' });
+  const actors = guests.map((g) => session().members.get(g.alias).actor);
+  assert.equal(new Set(actors).size, 3);
+  assert.ok(actors.every((id) => id && id !== 'player'));
+  assert.equal(session().members.get('Host').actor, 'player');
+});
+
+test('ROLE-DRAW: the default draw reaches every Ally, the Impostor too, and every enemy', () => {
+  const seen = new Set();
+  for (let i = 0; i < 400; i++) {
+    const { lobby, host, session } = setup({ draw: undefined });
+    lobby.handle(client('G'), { t: 'join', code: 'ABCD' });
+    lobby.handle(host, { t: 'start' });
+    seen.add(session().members.get('G').actor);
+    if (i === 399) for (const a of [...session().state.allies, ...session().state.enemies]) assert.ok(seen.has(a.id), a.id);
+  }
+});
+
+test('ROLE-DRAW: a late guest and a guest whose Actor is gone draw; who left and comes back only watches', () => {
+  const { lobby, host, session } = setup({ draw: (free) => free[0] });
+  lobby.handle(host, { t: 'start' });
+  const g = client('G');
+  lobby.handle(g, { t: 'join', code: 'ABCD' });
+  ticks(lobby, 1);
+  const first = session().members.get('G').actor;
+  assert.equal(first, 'a1');
+  session().state.allies = session().state.allies.filter((a) => a.id !== first);
+  ticks(lobby, 1);
+  assert.equal(g.last('actor-lost').actor, first);
+  assert.equal(session().members.get('G').actor, 'a2');
+  lobby.disconnect(g);
+  lobby.handle(g, { t: 'join', code: 'ABCD' });
+  ticks(lobby, 2);
+  assert.equal(session().members.get('G').actor, null, 'leaving and joining again is no second draw');
+});
+
+test('CONTROLLER-HIDDEN: during the round no message says who has which Actor, the outcome does', () => {
+  const { lobby, host, session } = setup({ draw: (free) => free[0] });
+  const g = client('G');
+  const watcher = client('W');
+  lobby.handle(g, { t: 'join', code: 'ABCD' });
+  lobby.handle(host, { t: 'start' });
+  session().left.add('W');
+  lobby.handle(watcher, { t: 'join', code: 'ABCD' });
+  const shape = (c) => c.got.filter((m) => m.t === 'lobby').map((m) => [Object.keys(m).sort(), m.members.map((x) => Object.keys(x))]);
+  ticks(lobby, 3);
+  lobby.broadcast();
+  lobby.drop(g);
+  ticks(lobby, 3);
+  lobby.reconnect(g);
+  lobby.broadcast();
+  for (const c of [host, watcher]) {
+    for (const [keys, members] of shape(c)) {
+      assert.deepEqual(keys, ['code', 'host', 'members', 'started', 't']);
+      assert.ok(members.every((k) => k.length === 1 && k[0] === 'alias'));
+    }
+    for (const m of c.got.filter((x) => x.t === 'state')) {
+      assert.ok(!('free' in m.view));
+      assert.ok(!JSON.stringify({ ...m, view: { ...m.view, you: null } }).includes('"G"'), 'the guest is not named in a state');
+      assert.deepEqual([...new Set(m.view.allies.map((a) => Object.keys(a).join()))], ['id,x,y,hp']);
+    }
+    assert.equal(c.last('actor-lost'), undefined);
+  }
+  assert.equal(g.last('state').view.you.actor, 'a1', 'the guest knows the own role');
+  session().state.penaltySeconds = TUNING.timeLimitSeconds + 1;
+  ticks(lobby, 1);
+  for (const c of [host, g, watcher]) assert.deepEqual(c.last('outcome').controllers, [{ alias: 'G', actor: 'a1' }]);
 });
 
 test('only the host starts the round, and only once', () => {
@@ -101,11 +158,11 @@ test('only the host starts the round, and only once', () => {
   assert.equal(host.last('error').check, 'already-started');
 });
 
-test('inputs: the host moves the player, the guest moves the claimed Ally, the other Allies stay computer-controlled', () => {
+test('inputs: the host moves the player, the guest moves the drawn Ally, the other Allies stay computer-controlled', () => {
   const { lobby, host, session } = setup();
   const g = client('G');
   lobby.handle(g, { t: 'join', code: 'ABCD' });
-  lobby.handle(g, { t: 'claim', actor: 'a1' });
+  session().give('G', 'a1');
   lobby.handle(host, { t: 'start' });
   const s = session().state;
   park(s);
@@ -116,7 +173,7 @@ test('inputs: the host moves the player, the guest moves the claimed Ally, the o
   lobby.handle(g, { t: 'input', moveY: 1 });
   ticks(lobby, 60);
   assert.ok(s.player.x > p0.x + 1, 'the player went right');
-  assert.ok(Math.abs(s.allies[0].x - a1.x) < 0.01 && s.allies[0].y > a1.y + 1, 'the claimed Ally went down, as its guest said');
+  assert.ok(Math.abs(s.allies[0].x - a1.x) < 0.01 && s.allies[0].y > a1.y + 1, 'the drawn Ally went down, as its guest said');
   assert.notDeepEqual({ x: s.allies[1].x, y: s.allies[1].y }, a2, 'a computer Ally follows the player');
 });
 
@@ -132,13 +189,13 @@ test('a guest cannot move the player or another Actor', () => {
   assert.equal(s.player.x, p.x, 'a guest without an Actor controls nothing');
 });
 
-test('a guest can take an enemy once the round runs', () => {
+test('a guest can have an enemy', () => {
   const { lobby, host, session } = setup();
   const g = client('G');
   lobby.handle(g, { t: 'join', code: 'ABCD' });
   lobby.handle(host, { t: 'start' });
   const enemy = session().state.enemies[0];
-  lobby.handle(g, { t: 'claim', actor: enemy.id });
+  session().give('G', enemy.id);
   assert.equal(session().members.get('G').actor, enemy.id);
   const x = enemy.x;
   lobby.handle(host, { t: 'input' });
@@ -154,7 +211,7 @@ test('a human Impostor chooses its sabotage within the pace rules', () => {
   lobby.handle(g, { t: 'join', code: 'ABCD' });
   lobby.handle(host, { t: 'start' });
   const imp = session().state.impostorId;
-  lobby.handle(g, { t: 'claim', actor: imp });
+  session().give('G', imp);
   const s = session().state;
   assert.equal(s.sabotage.manual, true);
   s.roomNumber = 3; s.enemies = []; s.time = 30; s.tick = 1800;
@@ -171,7 +228,7 @@ test('the Impostor cannot sabotage before the pace rules allow it', () => {
   const g = client('G');
   lobby.handle(g, { t: 'join', code: 'ABCD' });
   lobby.handle(host, { t: 'start' });
-  lobby.handle(g, { t: 'claim', actor: session().state.impostorId });
+  session().give('G', session().state.impostorId);
   lobby.handle(g, { t: 'input', sabotage: 'weapon-jam' });
   assert.equal(g.last('error').check, 'not-allowed-now');
   assert.equal(session().state.sabotage.started, 0);
@@ -185,7 +242,7 @@ test('VISIBLE-STATE: only the controller of the Impostor learns who it is, the o
   lobby.handle(h, { t: 'join', code: 'ABCD' });
   lobby.handle(host, { t: 'start' });
   const imp = session().state.impostorId;
-  lobby.handle(g, { t: 'claim', actor: imp });
+  session().give('G', imp);
   ticks(lobby, 2);
   lobby.broadcast();
   assert.equal(host.last('state').view.impostorId, null);
@@ -218,7 +275,7 @@ test('an Actor that is gone leaves its player without a Controller', () => {
   const g = client('G');
   lobby.handle(g, { t: 'join', code: 'ABCD' });
   lobby.handle(host, { t: 'start' });
-  lobby.handle(g, { t: 'claim', actor: 'a3' });
+  session().give('G', 'a3');
   const s = session().state;
   s.allies = s.allies.filter((a) => a.id !== 'a3');
   ticks(lobby, 1);
@@ -250,7 +307,7 @@ test('a guest who leaves frees the Actor, a host who leaves ends the round', () 
   const { lobby, host, session } = setup();
   const g = client('G');
   lobby.handle(g, { t: 'join', code: 'ABCD' });
-  lobby.handle(g, { t: 'claim', actor: 'a1' });
+  session().give('G', 'a1');
   lobby.handle(host, { t: 'start' });
   lobby.disconnect(g);
   assert.ok(session().freeActors().includes('a1'));
@@ -265,7 +322,7 @@ test('two online rounds with the same seed and the same inputs are the same roun
     const { lobby, host, session } = setup();
     const g = client('G');
     lobby.handle(g, { t: 'join', code: 'ABCD' });
-    lobby.handle(g, { t: 'claim', actor: 'a2' });
+    session().give('G', 'a2');
     lobby.handle(host, { t: 'start' });
     for (let i = 0; i < 300; i++) {
       if (i % 50 === 0) {

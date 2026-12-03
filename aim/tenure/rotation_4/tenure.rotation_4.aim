@@ -12,7 +12,7 @@ owner: "Management"
 
 The goal of rotation 4: one image built from `main` passes every blocking gate of the stages Build and Candidate in `tenure.verification#Record:QualityGate`, is delivered to the shared browser URL and passes the Delivery gates there. On top of that, every texture key has its file, online rounds run on the agreed store, and Quality Control's checks run automatically. The rotation ends when Management records that result in the Process CloseRotation below.
 
-Five roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment** and **Management**. No group holds Game Design or Architect in this rotation. Management takes their open decisions (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
+Six roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment**, **Management** and **Game Design** (proposed, GAME-DESIGN-ROLE). No group holds Architect in this rotation. Management takes the open decisions of Architect and Game Design (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
 
 **Baseline**, seen by Management on 2026-12-03. This is not a Quality Control Evidence.
 - `main` is at `668e2e12323c`. Build image is green, and `ghcr.io/nemicko/the-art-of-tenure:668e2e12323c` exists. There is no `latest` tag.
@@ -50,6 +50,7 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **NO-WAIT-FOR-MANAGEMENT** — No role waits for Management to continue. A change inside the `area` of its package merges when the automatic check of AUTO-OVERSIGHT shows no error and the human agrees (AGENTS.md rule 9); Management reviews it afterwards from the overview. Only these wait for Management, and Management answers them the same day: a change to a shared file of FILE-AREAS other than the status of its own package and Handoff rows, a change that contradicts another role's intent, and a proposal to the root intent (AGENTS.md rules 2 and 5). — from: Management, 2026-12-03
 - **BRANCH-NAME** — A branch is named `<role>/<package id>-<short name>` with the id of its work package of Record WorkPackage right after the slash, for example `development/O3-online-gates`, `quality/Q2-smoke-script` or `management/M2-remove-iso`. The automatic check reads the package from the branch name. A branch without a package id is reported, never refused. — from: Management, 2026-12-03
 - **AUTO-OVERSIGHT** — Management does not look at everything by hand. The workflow `.github/workflows/rotation-check.yml` runs `scripts/rotation-status.js`, which reads Record WorkPackage, Record Handoff and Record Decision of this intent. (a) On every pull request it fails only for an error in these records: an unknown id, a dependency loop, a `depends` that crosses roles without a Handoff row, a package set to Done while a Handoff row it gives is below `Ready`, or a Handoff row whose giver package belongs to another role. It lists, without failing, the changed files outside the `area` of the package. (b) Twice a day and on request it opens or updates one issue labelled `management` ("Management overview") that lists the errors, the rows to request now, the rows to receive, the packages to unblock and the open pull requests. A change of a status is therefore seen without anybody asking for it (DAILY-SYNC). — from: Management, 2026-12-03
+- **GAME-DESIGN-ROLE** — A group holds the role Game Design in rotation 4. It owns the look of the game outside the round in Style ServerRoom: the logo, the loading screen and the start screen, and the logo banner for the README. Further screens outside the round come to it only as a package that Management adds. It works in the packages of Record WorkPackage with role GameDesign and proposes their rules in `tenure.gameplay`, marked `proposed`. Textures stay with Development · Assets. The open rows of Record Decision stay with Management unless Management hands one over. — from: proposed by Claude for the Game Design team, 2026-12-03
 - **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
@@ -62,7 +63,7 @@ One piece of work of rotation 4. `gates` names the gates it makes pass. `done` i
 
 ```schema
 id: string required unique key
-role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 gates: string required
 depends: string
 area: string required
@@ -72,18 +73,18 @@ status: enum(Open, InProgress, Done, Blocked) required
 
 ### Rows
 
-- **A1** — Export the animation strips for every `*-walk`, `*-shoot` and `*-logout` key of `client/assets/manifest.json`: player, ally-1 to ally-3, grunt, drone and slide-bot. The models exist in `design/assets-preview/data/*.js`; missing frames are built there. Rules for the look: ALLY-LOOK (all Allies share the same frames and timing), LOG-OUT (6 to 8 frames, warm pixels, no death pose), THREAT-RED (red only on the grunt's attack frame), FLAT-VIEW (32 × 32 frame, 2.5D look).
+- **A1** — Export the animation strips for every `*-walk`, `*-shoot` and `*-logout` key of `client/assets/manifest.json`: player, ally-1 to ally-3, grunt, drone and slide-bot. The models exist in `design/assets-preview/data/*.js`; missing frames are built there. Rules for the look: ALLY-LOOK (all Allies share the same frames and timing), LOG-OUT (6 to 8 frames, warm pixels, no death pose), THREAT-RED (red only on the grunt's attack frame), FLAT-VIEW (32 × 32 frame, 2.5D look). **Update 2026-12-03 (Assets, branch `assets/strips`):** all `*-walk`, `*-shoot` and `*-logout` strips are exported (enemy `-shoot` is the attack strip, enemy `-logout` the destroyed strip) and registered; also `*-hit`, `*-spawn` and `ally-N-tell`. Open for Done: the screenshot pair of a walking grunt and the check of A3 (opaque height).
   - role: Assets
   - gates: assets-complete, assets-scale, controls
   - area: "design/assets-preview/**, client/assets/**"
   - done: "`node design/assets-preview/export-textures.mjs` prints no manifest key without an export; every listed key has `file` set; its PNG is `frame width × frames` by `frame height`; `npm test` passes; at `/?demo=1` a walking grunt changes frame (screenshot pair in the PR)"
-  - status: Open
-- **A2** — Build `cover-1` to `cover-5`, one cover look per room of Record RoomPlan: 1 lab bench, 2 seat row, 3 library shelf, 4 office desk, 5 server rack. Each is 32 × 32 with anchor [0, 0].
+  - status: InProgress
+- **A2** — Build `cover-1` to `cover-5`, one cover look per room of Record RoomPlan: 1 lab bench, 2 seat row, 3 library shelf, 4 office desk, 5 server rack. Each is 32 × 32 with anchor [0, 0]. **Update 2026-12-03 (Assets, branch `assets/strips`):** `cover-1` to `cover-5` are exported from `kitchen-counter`, `lecture-seats`, `library-shelf`, `dean-desk` and `server-rack`. Open for Done: five screenshots, and the cut at the top, see A9.
   - role: Assets
   - gates: assets-complete
   - area: "design/assets-preview/**, client/assets/**"
   - done: "manifest keys `cover-1` to `cover-5` have `file`; `/?run=1` shows a different cover tile in rooms 1 to 5 (five screenshots in the PR)"
-  - status: Open
+  - status: InProgress
 - **A3** — Figures fill their manifest frame (Game Design decision of 2 Dec). Re-export player, ally-1 to ally-3, grunt and drone so that the opaque pixels are at least 24 px high in the 32 px frame. Raise slide-bot and Server to their 48 and 64 px frames the same way.
   - role: Assets
   - gates: assets-scale
@@ -91,11 +92,87 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "design/assets-preview/**, client/assets/**"
   - done: "the check of gate assets-scale (added by Q3) passes"
   - status: Open
-- **A4** — Draw what the renderer still makes from shapes: held weapons (red-pen, chalk-shotgun, citation-gun) as separate rotating sprites (FEEDBACK.md "Facings"), the chest with the amber signal frame, and the LOG-OUT feed line. Add a manifest key for each and draw it in `client/src/roundRenderer.js` with a fallback to the shape.
+- **A4** — Draw what the renderer still makes from shapes: held weapons (red-pen, chalk-shotgun, citation-gun) as separate rotating sprites (FEEDBACK.md "Facings"), the chest with the amber signal frame, and the LOG-OUT feed line. Add a manifest key for each and draw it in `client/src/roundRenderer.js` with a fallback to the shape. **Update 2026-12-03 (Assets, branch `assets/strips`):** the held weapon is drawn from the icons `weapon-red-pen`, `weapon-chalk-shotgun`, `weapon-citation-gun` and `weapon-beer-bottle`, turned towards the aim, and the chest has `chest`, `chest-open` and `chest-empty`. Open: the LOG-OUT feed line, a test with the PNGs deleted, and a real chest in a round.
   - role: Assets
   - gates: assets-complete, weapons
   - area: "client/assets/**, client/src/assets.js, client/src/roundRenderer.js, test/assets.test.js"
   - done: "new keys in the manifest with files; `test/assets.test.js` checks the fallback of each; with the PNGs deleted the game still runs (fallback); `npm test` passes"
+  - status: InProgress
+- **A5** — Draw the Server animations that exist as models and are not in the game: `server-ring` (the ring of shots), `server-call` (the call of two drones at half health), `server-hit` and `server-destroyed`. Today the game draws only `server` and `server-damaged`. Export a strip for each as a manifest key and show it on the events `server-ring`, `server-calls-drones`, `server-hit` and the win. THREAT-RED holds: red only for the ring.
+  - role: Assets
+  - gates: assets-complete
+  - depends: A1
+  - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, client/src/round.js, test/assets.test.js"
+  - done: "the four keys have `file` and a test entry; in room 5 each of the four is on screen at its event (four screenshots); with the PNGs deleted the game still runs"
+  - status: Open
+- **A6** — Show a jammed weapon. The models `<weapon>-jammed` (amber hazard X, spark, smoke, 4 frames at 8 fps) are not in the game; the HUD only strikes the name through. Export `weapon-<id>-jammed` for the three weapons and the beer-bottle, and draw it on the held weapon while `player.jam` is set (JAM-NO-SWAP, WEAPON-JAM). The tell and the false tell must stay alike (FALSE-TELL).
+  - role: Assets
+  - gates: assets-complete, weapons
+  - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, test/assets.test.js"
+  - done: "a jammed held weapon shows the strip at `/?demo=1` after a test-mode weapon-jam (screenshot); it ends with the repair; `npm test` passes"
+  - status: Open
+- **A7** — Connect the coffee machine to its props logic. `client/src/props.js` (KITCHEN-PROPS, `PROP_HITS` 3) is not called by the renderer, so the machine is static. Draw `coffee-hit` (6 frames at 10 fps) on a Hit, and the speech and the cue of the prop. The view only reads events; nothing changes the round (KITCHEN-PROPS).
+  - role: Assets
+  - gates: assets-complete
+  - area: "client/src/props.js, client/src/roundRenderer.js, client/src/round.js, client/assets/**, test/assets.test.js, test/props.test.js"
+  - done: "three shots at the coffee machine in room 1 start its animation (screenshot pair); no health, damage, time, weapon, sabotage or result differs between a round with and one without the shots (test)"
+  - status: Open
+- **A8** — The models without a key: `wall-lamp`, `poster-ai-grade`, `loudspeaker` (and `loudspeaker-talk`), `lectern`, `filing-cabinet`, `ungraded-exams`, `wall-graffiti`, `wall-notes`, the floors `floor-b` and `floor-worn`, and the marker `spawn-pad` for the enemy spawns. Decide with Game Design which rooms use them (a decor row of Record RoomPlan is a proposal for Game Design), export the chosen ones and draw them behind the figures. No decor may hide a tell (WALL-CUTAWAY, FALSE-TELL).
+  - role: Assets
+  - gates: assets-complete
+  - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, test/assets.test.js"
+  - done: "every chosen model has a key and a file; each of rooms 1 to 5 shows at least one decor piece (five screenshots); a tell stays visible in each room"
+  - status: Open
+- **A9** — Cover and the coffee machine lose 7 to 12 px at the top, because their frame is one tile high (`cover-1`, `cover-3`, `cover-4`, `cover-5`, `coffee-machine`). Decide the frame: taller frames (for example 32 × 48 with the foot on the tile) or a lower model. This changes the frame size of a manifest key, so Game Design confirms it first.
+  - role: Assets
+  - gates: assets-scale
+  - depends: A2
+  - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, test/assets.test.js"
+  - done: "the export prints no note \"above the tile are cut\" for the five keys; the renderer draws the taller frame with the foot on its tile (screenshot of room 3)"
+  - status: Open
+- **A10** — Make the manifest 2D only (AS-MANIFEST-2D). Remove the `iso` blocks and `fileIso` from `client/assets/manifest.json`, the iso rows from `client/assets/README.md` and the iso loop from `client/src/assets.js` and `test/assets.test.js`. The manifest belongs to Game Design, so the Architect releases it first (AGENTS.md rule 5).
+  - role: Assets
+  - gates: assets-complete
+  - depends: A1
+  - area: "client/assets/**, client/src/assets.js, design/assets-preview/export-textures.mjs, test/assets.test.js"
+  - done: "`grep -n iso client/assets/manifest.json client/src/assets.js` finds nothing; `npm test` passes; the export script writes no iso block"
+  - status: Open
+- **A11** — Fonts and icon load without a request outside the image (IMAGE-SIZE): VT323 and Barlow Condensed as files under `client/`, `@font-face` in `client/style.css`, and a favicon. Check by the network tab of a browser that no external host is called.
+  - role: Assets
+  - gates: assets-complete
+  - area: "client/style.css, client/index.html, client/assets/**"
+  - done: "a page load at `/` makes no request to another host (list of requests in the PR); the title font is Barlow Condensed and the labels VT323"
+  - status: Open
+- **A12** — Frame rate (AS-PERF). `texturedActor` makes a canvas per figure per frame, and the wheel, the effects and the cat add draw calls. Cache the tinted frames, then measure at 1920 × 1080 with 5 enemies, 3 Allies and many shots, with and without textures, and report both numbers.
+  - role: Assets
+  - gates: assets-complete
+  - area: "client/src/roundRenderer.js, client/src/assets.js, client/src/roulette.js"
+  - done: "the measured frame time is in the PR, at least 30 frames per second with textures, and no canvas is created per figure per frame (read of the code)"
+  - status: Open
+- **A13** — Look and layout check in a real round (AS-LOOK-CHECK, AS-LAYOUT). Rooms 1 to 5 and the outcome screen at 1280 × 720, 1366 × 768 and 1920 × 1080, with the new look: the chest wheel on a real chest, a health pack, the cat, the held weapon, the spawn and hit strips, the door opening. Compare with `Style: ServerRoom`, LOOK and `docs/look/server-room-practice-range.jpg`. Red only for threats (THREAT-RED), including the placeholder of the closed exit (`#5a2f2f`), which shows only without its texture.
+  - role: Assets
+  - gates: assets-complete, assets-scale
+  - depends: A1, A2, A4
+  - area: "client/**, design/assets-preview/**"
+  - done: "one screenshot per room and size lies in the PR; each new effect appears in at least one; findings are rows here"
+  - status: Open
+- **A14** — Sounds as files (AS-SOUND), only if sounds are delivered: a manifest next to the textures, loading with the built-in tone of `client/src/sounds.js` as the fallback, SOUND-TOGGLE switching all off, and the tone of a tell staying that of its sabotage (TELL-SOUND). Without a delivery this row is Blocked with that reason.
+  - role: Assets
+  - gates: controls
+  - area: "client/assets/**, client/src/sounds.js, test/sounds.test.js"
+  - done: "with no sound file the game still plays the built-in tones (test); the sound button silences every file; `npm test` passes"
+  - status: Open
+- **A15** — `ally-N-jam`, the strip of an Ally with a jammed weapon, waits for the sabotage ally-jam, which is not in the first playable version and not in the simulation. When ally-jam enters the simulation, export and draw it. Until then this row stays Blocked.
+  - role: Assets
+  - gates: assets-complete
+  - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js"
+  - done: "the three keys `ally-1-jam` to `ally-3-jam` have files and show while an Ally's weapon is jammed"
+  - status: Blocked
+- **M4** — Confirm or reject the proposals of 2026-12-03 in `tenure.gameplay`, which Development · Assets added at the request of the human and which are marked `proposed`: WEAPON-RARITY, CHEST-ROULETTE (gold chance 5 %), HEALTH-PACK (20 health, 20 % drop), PET-CAT, and the weapon row beer-bottle (damage 1000000000 as "infinite", 2 shots per second, 10 tiles). Name the role that decides (Game Design is not held in this rotation, so Management takes it as for Record Decision). A confirmed value loses `proposed`; a rejected one is removed together with its code, its tests and its keys.
+  - role: Management
+  - gates: stated-values, rules-consistent
+  - area: "aim/tenure/gameplay/tenure.gameplay.aim, shared/tuning.js, shared/sim.js, client/src/roulette.js, test/chest.test.js"
+  - done: "no requirement or row of 2026-12-03 is still marked `proposed` without a recorded decision; `npm test` passes after the decision"
   - status: Open
 - **O1** — Store behind one interface. Hide `server/db.js` behind a store module with the same functions. The SQLite adapter stays the default (STORE-LOCAL). A PostgreSQL adapter is used when `DATABASE_URL` is set (ONLINE-STORE). With `DATABASE_URL` set, the server answers `/api/health` with 503 until the database is reached. A one-off copy script moves every Alias and Result from SQLite to PostgreSQL.
   - role: Online
@@ -116,7 +193,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: online-round, online-visible-state, online-reconnect
   - area: "server/lobby.js, server/session.js, server/net.js, test/lobby.test.js, test/net.test.js"
   - done: "each gate of Record NewGate with `stage` Candidate and role Online has one named test; `npm test` passes; QC can find them by the gate id in the test name"
-  - status: Open
+  - status: Done
 - **O4** — Build what Decision M5 decides about showing a human Controller, and nothing more.
   - role: Online
   - gates: online-round
@@ -130,7 +207,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: E3, L1
   - area: "server/app.js, client/**/level*, test/api.test.js"
   - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
-  - status: Blocked
+  - status: Open
 - **O6** — Simulation fixes from Decisions M1 to M3: new Tuning rows in `shared/tuning.js`, and the D4 behaviour once QC has changed the controller (Q4).
   - role: Online
   - gates: stated-values, enemy-ai, room-flow
@@ -220,7 +297,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: results-kept, image-contract
   - area: "deploy/smoke-test.sh"
   - done: "smoke test uses `/api/aliases`, `/api/results` and `/api/leaderboard` only; Build image is green"
-  - status: Open
+  - status: Done
 - **E4** — First delivery. Set the repository variables `TENURE_HOST`, `DEPLOY_SSH_TARGET` and `DEPLOY_KNOWN_HOSTS` and the secret `DEPLOY_SSH_KEY`, and get the shared URL answering. Run Deploy release with the version and the Evidence link of Q6. Before the run, check that the Evidence names this version and verdict Passed (CHECKED-ONLY). For M6: put `DATABASE_URL` into the server's `.env` only, never into the image or repository (NO-SECRETS).
   - role: Deployment
   - gates: same-digest, live-version, results-kept
@@ -247,6 +324,12 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "this file, README.md"
   - done: "every row here is Done or Blocked with a named reason; the README links this intent"
   - status: Open
+- **G1** — Logo, loading screen and start screen in Style ServerRoom (GAME-DESIGN-ROLE, proposed). The logo is the mark beside "THE ART OF" over "TENURE" (`tenure.gameplay` LOGO). A loading screen with a progress bar that follows the real loading of textures and fonts (LOADING). The start screen of View StartScreen shows the logo, the premise, the Alias and the start action over a dimmed server room drawn from the game textures. The README shows the logo as a banner; Management places it, because README is in its area. Built on branch `game-design/logo-start-screen`, pull request #28. `client/index.html` and `client/src/main.js` belong to no package of this rotation; G1 changes their start part only and keeps every id the tests use.
+  - role: GameDesign
+  - gates: name-entry, version-visible
+  - area: "client/start.css, client/src/startScreen.js, client/assets/logo/**, client/assets/fonts/**, design/logo/**, design/README.md, client/index.html, client/src/main.js"
+  - done: "at `/` the loading screen ends in the start screen with the logo; Enter opens a round and Back returns to the start screen; no red on these screens (THREAT-RED); `npm test` passes; screenshots of the loading and start screen at 1440 × 900 and 390 × 844 in the pull request"
+  - status: InProgress
 
 ## Record: Handoff
 
@@ -258,8 +341,8 @@ What one role must hand to another before the receiver's package can be done. Ea
 
 ```schema
 id: string required unique key
-giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
-receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
+receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 from_package: string required
 gives: string required
 for_package: string required
@@ -284,7 +367,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "DRONE-DISTANCE; Tuning rows serverShotSpeedTilesPerSec, serverShotRangeTiles, allyShotSpeedTilesPerSec, slideBotBodyRadiusTiles, serverBodyRadiusTiles"
   - for_package: O6
   - ready_when: "the five Tuning rows are in `tenure.gameplay` and `shared/tuning.js`; `test/tuning.test.js` passes"
-  - status: Ready
+  - status: Received
 - **H3** — Decision M5: a human Controller is shown only at the end.
   - giver: Management
   - receiver: Online
@@ -292,7 +375,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`tenure.online#Requirements[CONTROLLER-HIDDEN]`"
   - for_package: O4
   - ready_when: "CONTROLLER-HIDDEN exists in `tenure.online`"
-  - status: Ready
+  - status: Received
 - **H4** — Decision M6: one image, SQLite by default, PostgreSQL with `DATABASE_URL`.
   - giver: Management
   - receiver: Online
@@ -300,7 +383,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`tenure.online#Requirements[ONLINE-STORE]` and `tenure#Requirements[STORE-LOCAL]` as amended"
   - for_package: O1
   - ready_when: "ONLINE-STORE names `/api/health` 503 and the copy script"
-  - status: Ready
+  - status: Received
 - **H5** — Decision M7: at most 20 KB/s per browser with 10 clients.
   - giver: Management
   - receiver: Online
@@ -308,7 +391,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`tenure.online#Requirements[STATE-BUDGET]`"
   - for_package: O2
   - ready_when: "STATE-BUDGET exists in `tenure.online`"
-  - status: Ready
+  - status: Received
 - **H6** — The retention check of `deploy/smoke-test.sh` without `/api/levels`. Online asks Deployment.
   - giver: Deployment
   - receiver: Online
@@ -316,7 +399,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`deploy/smoke-test.sh` that uses only `/api/aliases`, `/api/results` and `/api/leaderboard`"
   - for_package: O5
   - ready_when: "`grep -n \"api/levels\" deploy/smoke-test.sh` finds nothing on `main` and Build image is green"
-  - status: Waiting
+  - status: Received
 - **H7** — The D4 fix in the drone controller. Online asks Quality Control.
   - giver: QualityControl
   - receiver: Online
@@ -324,7 +407,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
-  - status: Waiting
+  - status: Requested
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
@@ -332,7 +415,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "tests of `test/lobby.test.js` and `test/net.test.js` whose names contain the gate ids online-round, online-visible-state and online-reconnect"
   - for_package: Q3
   - ready_when: "`npm test` lists one test per online gate id"
-  - status: Waiting
+  - status: Ready
 - **H9** — Texture files for the asset gates. Quality Control asks Assets.
   - giver: Assets
   - receiver: QualityControl
@@ -455,7 +538,7 @@ Who makes each existing gate of `tenure.verification#Record:QualityGate` pass in
 
 ```schema
 gate: ref(tenure.verification#QualityGate.id) required unique key
-owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 seen: string required
 packages: string required
 ```
@@ -574,7 +657,7 @@ Gates Management proposes for what rotation 4 adds. Quality Control adopts or re
 ```schema
 id: string required unique key
 stage: enum(Build, Candidate, Delivery) required
-owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, GameDesign "Game Design") required
 blocking: boolean required
 checks: string required
 ```

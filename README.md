@@ -1,4 +1,14 @@
-# The Art of Tenure
+<h1 align="center"><img src="design/logo/banner.png" alt="The Art of Tenure" width="100%"></h1>
+
+<p align="center"><b>A satirical top-down browser shooter.</b> A faculty member fights through campus to shut down the AI server that is replacing the faculty – while one of the colleagues at their side secretly works for it.</p>
+
+<p align="center">
+  <a href="https://the-art-of-tenure-druw3.ondigitalocean.app/"><b>▶ Play in the browser</b></a> ·
+  <a href="#running-the-scaffold">Run locally</a> ·
+  <a href="aim/tenure/gameplay/tenure.gameplay.aim">Game rules</a> ·
+  <a href="aim/tenure/rotation_4/tenure.rotation_4.aim">Work of rotation 4</a> ·
+  <a href="AGENTS.md">How we work</a>
+</p>
 
 ## Domain
 
@@ -22,6 +32,7 @@ https://the-art-of-tenure-druw3.ondigitalocean.app/
 | Development · Online | O1 to O6, L1, S1 | [`development/HANDOFF.md`](development/HANDOFF.md), [`docs/tasks/T20.md`](docs/tasks/T20.md) |
 | Quality Control | Q1 to Q7 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
 | Deployment | E1 to E4 | [`deploy/README.md`](deploy/README.md), section Deployment of [`development/HANDOFF.md`](development/HANDOFF.md) |
+| Game Design (proposed) | G1 | [`design/README.md`](design/README.md), View StartScreen of [`tenure.gameplay`](aim/tenure/gameplay/tenure.gameplay.aim) |
 | Management | M1 to M3, Record Decision | [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim) itself |
 
 ## Running the scaffold

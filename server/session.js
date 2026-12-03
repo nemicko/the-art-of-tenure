@@ -3,6 +3,7 @@
 // browser or the computer, and tells each player only what they may observe.
 // It knows nothing about sockets: a member is { alias, send(message) }.
 
+import { randomInt } from 'node:crypto';
 import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { GENERATOR_VERSION } from '../shared/levelGenerator.js';
@@ -14,12 +15,18 @@ export const AWAY_SECONDS = 30; // how long a dropped player may come back
 const EDGE_FIELDS = ['pickup', 'switchWeapon', 'repairPress']; // one step only
 const HIDDEN_EVENT_FIELDS = []; // events carry no secret; the Impostor is named only in 'exposed'
 
+// Not the generator of the round: its seed may be known to a player.
+const drawActor = (free) => free[randomInt(free.length)];
+
 export class Session {
-  constructor({ roomsData, seed, host, version = 'dev', onFinish = () => {} }) {
+  constructor({ roomsData, seed, host, version = 'dev', onFinish = () => {}, draw = drawActor }) {
     this.roomsData = roomsData;
     this.seed = seed;
     this.version = version;
     this.onFinish = onFinish;
+    this.draw = draw; // (free actor ids) -> one of them
+    this.hadController = []; // { alias, actor }: told to the browsers only at the end (CONTROLLER-HIDDEN)
+    this.left = new Set(); // who left the running round: they only watch when they join again (ROLE-DRAW)
     this.members = new Map(); // alias -> { alias, send, actor }
     this.inputs = new Map(); // actor id -> latest input
     this.pendingEvents = [];
@@ -33,7 +40,7 @@ export class Session {
   addMember(client, actor = null) {
     if (this.members.size >= MAX_MEMBERS) return 'full';
     if (this.members.has(client.alias)) return 'already-in';
-    this.members.set(client.alias, { alias: client.alias, send: client.send, actor, away: null });
+    this.members.set(client.alias, { alias: client.alias, send: client.send, actor, away: null, watchOnly: this.left.has(client.alias) });
     return null;
   }
 
@@ -60,26 +67,32 @@ export class Session {
     return [...this.members.values()].filter((m) => m.away !== null && m.away !== undefined && m.away > AWAY_SECONDS * 60).map((m) => m.alias);
   }
 
-  /** The Actors a joining player could take now: Allies and enemies that have no human Controller. */
+  /** The Allies and enemies that have no human Controller. Never sent to a browser (CONTROLLER-HIDDEN). */
   freeActors() {
     const taken = new Set([...this.members.values()].map((m) => m.actor));
     const ids = this.state ? [...this.state.allies.map((a) => a.id), ...this.state.enemies.map((e) => e.id)] : ['a1', 'a2', 'a3'];
     return ids.filter((id) => !taken.has(id));
   }
 
-  /** REMOTE-CONTROLLER: a real player takes the Controller of an Ally (the Impostor too) or of an enemy. */
-  claim(alias, actor) {
+  /** The server gives a player the Controller of an Actor (ROLE-DRAW). */
+  give(alias, actor) {
     const m = this.members.get(alias);
-    if (!m) return 'not-in-session';
-    if (alias === this.host) return 'host-controls-the-player';
-    if (m.actor) return 'already-controlling';
-    if (!this.freeActors().includes(actor)) return 'not-available';
     m.actor = actor;
+    this.hadController.push({ alias, actor });
     this.#syncManual();
-    return null;
   }
 
-  release(alias) {
+  /** ROLE-DRAW: every guest without a role draws a free Ally or living enemy, the Impostor included. */
+  #drawRoles() {
+    for (const m of this.members.values()) {
+      if (m.actor || m.alias === this.host || m.watchOnly || m.away !== null) continue;
+      const free = this.freeActors();
+      const actor = free.length ? this.draw(free) : null;
+      if (actor) this.give(m.alias, actor);
+    }
+  }
+
+  #release(alias) {
     const m = this.members.get(alias);
     if (!m || !m.actor || alias === this.host) return;
     this.inputs.delete(m.actor);
@@ -94,7 +107,8 @@ export class Session {
       this.finished = true;
       return 'host-left';
     }
-    this.release(alias);
+    if (this.started) this.left.add(alias);
+    this.#release(alias);
     this.members.delete(alias);
     return null;
   }
@@ -102,6 +116,7 @@ export class Session {
   start() {
     if (this.started) return 'already-started';
     this.state = createRound({ roomsData: this.roomsData, seed: this.seed });
+    this.#drawRoles();
     this.#syncManual();
     this.started = true;
     return null;
@@ -159,6 +174,7 @@ export class Session {
         m.send({ t: 'actor-lost', actor: lost });
       }
     }
+    if (!this.state.outcome) this.#drawRoles();
     this.#syncManual();
 
     if (this.state.outcome && !this.finished) this.#finish();
@@ -176,7 +192,7 @@ export class Session {
     // ONLINE-RESULT: the game server stores the Result itself; no browser submits it.
     this.onFinish({ alias: this.host, ...result });
     for (const m of this.members.values()) {
-      m.send({ t: 'outcome', outcome: this.state.outcome, impostorId: this.state.impostorId, result });
+      m.send({ t: 'outcome', outcome: this.state.outcome, impostorId: this.state.impostorId, result, controllers: this.hadController });
     }
   }
 
@@ -197,7 +213,6 @@ export class Session {
     const knowsImpostor = member.actor === s.impostorId || s.impostorExposed || Boolean(s.outcome);
     return {
       you: { alias: member.alias, actor: member.actor, host: member.alias === this.host },
-      free: this.freeActors(), // Actors a player without a role could take now
       tick: s.tick,
       time: s.time,
       penaltySeconds: s.penaltySeconds,
@@ -212,7 +227,9 @@ export class Session {
       chests: s.chests.map((c) => ({ id: c.id, x: c.x, y: c.y, weapon: c.weapon, taken: c.taken })),
       shots: s.shots.map((x) => ({ id: x.id, owner: x.owner.startsWith('a') ? 'ally' : x.owner, x: x.x, y: x.y })),
       server: s.server ? { x: s.server.x, y: s.server.y, hp: s.server.hp, box: s.server.box } : null,
-      glitch: { ...s.glitch }, // a tell and a false tell look the same
+      // A tell and a false tell look the same. Sorted, because the simulation enters the Impostor first
+      // and the order of the keys would name it.
+      glitch: Object.fromEntries(Object.entries(s.glitch).sort(([a], [b]) => (a < b ? -1 : 1))),
       // The red aim line of a back shot is part of the tell (it shows where the shot comes from).
       tellLine: tellLine(s),
       sabotageStarted: s.sabotage.started, // Shift works after the first tell
