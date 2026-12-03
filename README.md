@@ -94,3 +94,8 @@ All roles work at the same time, and pull requests are merged many times a day. 
 ## Development handoff (rotation 3)
 
 The handoff for the next Development team is [`development/HANDOFF.md`](development/HANDOFF.md): the state of `main`, the realized AIM addresses with their checks, an example of the expected outcome and the open decisions per role. The task list with one file per task is [`docs/tasks/README.md`](docs/tasks/README.md).
+
+## Tagesplan (3 Dec 2026)
+
+Wer heute was liefert, damit das Spiel ausgeliefert und geprüft wird, steht im Modell: [`aim/tenure/tagesplan/tenure.tagesplan.aim`](aim/tenure/tagesplan/tenure.tagesplan.aim) mit dem Ablauf in drei Blöcken und je einem Arbeitspaket pro Gruppe: [Architect und Projektmanager](aim/tenure/tagesplan/architect/tenure.tagesplan.architect.aim), [Development 1 (Multiplayer)](aim/tenure/tagesplan/dev_multiplayer/tenure.tagesplan.dev_multiplayer.aim), [Development 2 (Assets)](aim/tenure/tagesplan/dev_assets/tenure.tagesplan.dev_assets.aim), [Quality Control](aim/tenure/tagesplan/qa/tenure.tagesplan.qa.aim) und [Deployment](aim/tenure/tagesplan/deployment/tenure.tagesplan.deployment.aim). Jede Anforderung nennt ihren Block und woran man erkennt, dass sie fertig ist.
+
