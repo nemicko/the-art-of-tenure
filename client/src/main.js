@@ -68,6 +68,7 @@ $('start-online').addEventListener('click', () => {
 
 $('start-round').addEventListener('click', () => openRound('demo'));
 $('start-run').addEventListener('click', () => openRound('run'));
+$('start-endless').addEventListener('click', () => openRound('endless'));
 $('round-back').addEventListener('click', () => {
   if (round?.mode === 'online' && lobby) return lobby.leave();
   round?.stop();

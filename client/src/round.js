@@ -176,6 +176,9 @@ export class RoundGame {
         testMode: true,
       });
       $('test-seed').value = seed;
+    } else if (this.mode === 'endless') {
+      // ENDLESS-MODE: random rooms without end, a boss every fifth room; the run is not stored.
+      this.state = createRound({ roomsData: this.roomsData, seed: roundSeed(), endless: true });
     } else if (this.mode === 'run') {
       // A whole round: a fresh seed each time (FRESH-ROUNDS, SEED-EVERY-ROUND).
       this.state = createRound({ roomsData: this.roomsData, seed: roundSeed() });
@@ -198,7 +201,7 @@ export class RoundGame {
 
   /** Hands the current room to the view and names it in the subtitle and on the sign. */
   syncRoom() {
-    const name = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
+    const name = ROOM_PLAN.find((r) => r.number === this.state.room.number)?.name ?? '';
     this.renderer.room = null;
     this.renderer.setRoom(this.state.room, name);
     $('round-room').textContent = name;
@@ -462,7 +465,7 @@ export class RoundGame {
         const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
         this.addEffect(`fx-flash-${ev.weapon}`, ev.x + ((pl.aimX - pl.x) / len) * 0.55, ev.y + ((pl.aimY - pl.y) / len) * 0.55, { scale: 2 });
       } else if (ev.type === 'wall') {
-        if (this.fx.prop?.hit(this.state.roomNumber, Math.floor(ev.x), Math.floor(ev.y))) this.addEffect('coffee-hit', this.fx.prop.tile.x, this.fx.prop.tile.y, { tile: true });
+        if (this.fx.prop?.hit(this.state.room.number, Math.floor(ev.x), Math.floor(ev.y))) this.addEffect('coffee-hit', this.fx.prop.tile.x, this.fx.prop.tile.y, { tile: true });
         const variant = { 'red-pen': 'ink', 'chalk-shotgun': 'chalk', 'citation-gun': 'card' }[ev.weapon];
         this.addEffect(variant && assets.has(`fx-impact-wall-${variant}`, 'flat') ? `fx-impact-wall-${variant}` : 'fx-impact-wall', ev.x, ev.y, { scale: 2 });
       } else if (ev.type === 'back-shot') this.addEffect('fx-shot-back', this.state.player.x, this.state.player.y, { scale: 3 });
@@ -498,6 +501,13 @@ export class RoundGame {
         this.fx.flash.server = 0.1;
         this.serverAnimation('server-hit', false);
       } else if (ev.type === 'server-ring') this.serverAnimation('server-ring', true);
+      else if (ev.type === 'server-volley') {
+        this.serverAnimation('server-call', true);
+        this.say('Server: Targeted feedback incoming');
+      } else if (ev.type === 'server-scatter') {
+        this.serverAnimation('server-ring', true);
+        this.say('Server: Please enjoy a spread of opinions');
+      }
       else if (ev.type === 'server-calls-drones') {
         this.serverAnimation('server-call', true);
         this.say('Server: To support you, two colleagues from the chatbot department have been called in.');
@@ -516,8 +526,9 @@ export class RoundGame {
       else if (ev.type === 'repair-miss') this.say('Missed – the minigame pauses briefly');
       else if (ev.type === 'room-entered') {
         this.syncRoom();
-        if (ev.room === FINAL_ROOM) this.say('Server: We are delighted to welcome you to our data centre. Your position is currently being optimised.');
-        else if (ev.room > 1 || this.state.tick > 0) this.say(`Room ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – the entrance closes`);
+        if (this.state.endless) this.fx.prop = this.state.room.number === 1 ? this.makeKitchenProp() : null; // the kitchen comes back in an endless run
+        if (this.state.room.number === FINAL_ROOM) this.say('Server: We are delighted to welcome you to our data centre. Your position is currently being optimised.');
+        else if (ev.room > 1 || this.state.tick > 0) this.say(`Room ${ev.room}: ${ROOM_PLAN[this.state.room.number - 1].name} – the entrance closes`);
       }
     }
     if (this.state.outcome && $('round-overlay').hidden) this.showOutcome();
@@ -549,10 +560,11 @@ export class RoundGame {
     $('round-overlay').hidden = false;
     $('round-outcome').textContent = o.result === 'win' ? 'Done' : 'The faculty is finished';
     const imposter = this.state.impostorId ? `colleague ${this.state.impostorId.slice(1)}` : 'still unknown';
-    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} The Impostor was ${imposter}. Round time ${formatTime(roundTime(this.state))} · rooms cleared ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
+    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} The Impostor was ${imposter}. Round time ${formatTime(roundTime(this.state))} · rooms cleared ${this.state.roomsCleared}${this.state.endless ? '' : `/${FINAL_ROOM - 1}`}`;
     $('round-restart').focus();
     if (this.mode === 'online') $('round-submit').textContent = `The game server stores the result of the round.${this.controllersText()}`;
     else if (this.state.testMode) $('round-submit').textContent = 'Test mode: the result is not stored.';
+    else if (this.state.endless) $('round-submit').textContent = 'Endless run: the result is not stored.';
     else if (this.mode === 'run') this.submitResult();
     else $('round-submit').textContent = 'The lecture hall demo does not go on the leaderboard.';
   }
@@ -632,9 +644,9 @@ export class RoundGame {
     $('hud-allies').innerHTML = s.allies
       .map((a) => `<span class="ally-hp" title="${a.id}"><i style="width:${(100 * a.hp) / TUNING.allyMaxHealth}%"></i></span>`)
       .join('');
-    $('hud-enemies').textContent = `Room ${s.roomNumber}/${FINAL_ROOM} · Enemies: ${s.enemies.length}`;
-    $('hud-time').textContent = `Tenure committee decides in ${formatTime(timeLeft(s))}`;
-    $('hud-time').classList.toggle('late', timeLeft(s) < 60);
+    $('hud-enemies').textContent = `Room ${s.roomNumber}${s.endless ? '' : `/${FINAL_ROOM}`} · Enemies: ${s.enemies.length}`;
+    $('hud-time').textContent = s.endless ? `Time ${formatTime(roundTime(s))}` : `Tenure committee decides in ${formatTime(timeLeft(s))}`;
+    $('hud-time').classList.toggle('late', !s.endless && timeLeft(s) < 60);
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);
   }
