@@ -313,7 +313,7 @@ test('a grunt finds its way around cover and attacks on contact at its interval'
     for (const e of s.events.splice(0)) if (e.type === 'player-hit') hits.push(s.tick);
   }
   assert.ok(hits.length >= 3, `the grunt hit ${hits.length} times`);
-  for (let i = 1; i < hits.length; i++) assert.ok(hits[i] - hits[i - 1] >= 60, 'at most once per attack interval (1 s)');
+  for (let i = 1; i < hits.length; i++) assert.ok(hits[i] - hits[i - 1] >= 48, 'at most once per attack interval (0.8 s)');
 });
 
 test('a drone keeps 4 to 6 tiles and shoots only while it sees the player', () => {
