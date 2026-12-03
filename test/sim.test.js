@@ -143,7 +143,7 @@ test('enemy contact and shots hurt the player at the stated attack interval', ()
   run(s, { [g.id]: () => ({ fire: true }) }, 130);
   const hits = s.events.filter((e) => e.type === 'player-hit');
   assert.equal(hits.length, 3); // at 0, 1 and 2 seconds
-  assert.equal(s.player.hp, TUNING.playerMaxHealth - 15);
+  assert.equal(s.player.hp, TUNING.playerMaxHealth - 18);
 });
 
 test('the round is lost when the health reaches zero', () => {
@@ -250,11 +250,11 @@ test('enemies hold back for the first second of a room', () => {
   run(s, { [g.id]: () => ({ fire: true }) }, 59);
   assert.equal(s.player.hp, TUNING.playerMaxHealth);
   run(s, { [g.id]: () => ({ fire: true }) }, 5);
-  assert.equal(s.player.hp, TUNING.playerMaxHealth - 5);
+  assert.equal(s.player.hp, TUNING.playerMaxHealth - 6);
   const demo2 = createRound({ roomsData, seed: 'grace', roomNumber: 2, enemies: ['grunt'], singleRoom: true, allies: 0 });
   demo2.enemies[0].x = demo2.player.x + 0.8; demo2.enemies[0].y = demo2.player.y;
   step(demo2, { [demo2.enemies[0].id]: () => ({ fire: true }) });
-  assert.equal(demo2.player.hp, TUNING.playerMaxHealth - 5, 'the lecture hall demo has no pause: the scene starts at once');
+  assert.equal(demo2.player.hp, TUNING.playerMaxHealth - 6, 'the lecture hall demo has no pause: the scene starts at once');
 });
 
 test('clearing a room opens its exit, and the exit leads on to the next room', () => {

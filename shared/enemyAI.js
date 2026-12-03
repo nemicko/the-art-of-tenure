@@ -28,8 +28,8 @@ import { TUNING } from './tuning.js';
 export const ENEMY = Object.freeze({
   grunt: Object.freeze({
     attack: 'contact',
-    health: 20,
-    damage: 5,
+    health: 24,
+    damage: 6,
     attackSeconds: 1.0,
     speedTilesPerSec: 3,
     threat: 1,
@@ -37,8 +37,8 @@ export const ENEMY = Object.freeze({
   }),
   drone: Object.freeze({
     attack: 'shot',
-    health: 30,
-    damage: 6,
+    health: 36,
+    damage: 7,
     attackSeconds: 1.5,
     speedTilesPerSec: 2.5,
     threat: 2,
@@ -46,8 +46,8 @@ export const ENEMY = Object.freeze({
   }),
   'slide-bot': Object.freeze({
     attack: 'contact',
-    health: 100,
-    damage: 15,
+    health: 120,
+    damage: 18,
     attackSeconds: 1.5,
     speedTilesPerSec: 1.5,
     threat: 4,
