@@ -552,6 +552,23 @@
         '..kFFFk.....kcccck......',
         '..kkkkk.....kkkkkk......'
       ]
+    },
+    // Golden rarity (proposed CHEST-ROULETTE / WEAPON-RARITY): a bottle of beer, lying, gold.
+    'beer-bottle': {
+      24: [
+        '........................',
+        'kkkkkkkkkkkkkkk.........',
+        'kwwwwwwwwwwwwwkkkk..kkkk',
+        'kaaaaaaaaaaaaawwwkkkkAAk',
+        'kaaccccccccaaaaaawwwwaAk',
+        'kaacAAAAAAcaaaaaaaaaaaAk',
+        'kaacAAAAcccaaaaaaaaaaaAk',
+        'kaaccccccccaaaaaaAAAAaAk',
+        'kAAAAAAAAAAAAAAAAkkkkAAk',
+        'kAAAAAAAAAAAAAkkkk..kkkk',
+        'kkkkkkkkkkkkkkk.........',
+        '........................',
+      ]
     }
   };
   // Jam overlay: crossed amber hazard top right, grey smoke rising; the page dims the gun.

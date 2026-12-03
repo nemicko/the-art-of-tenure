@@ -16,6 +16,7 @@ import { api } from './api.js';
 import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
+import { Roulette } from './roulette.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -100,6 +101,7 @@ export class RoundGame {
   constructor() {
     this.canvas = $('round-flat');
     this.renderer = new RoundRenderer(this.canvas); // the one view (FLAT-VIEW)
+    this.roulette = new Roulette(this.canvas.parentElement); // the wheel of a weapon chest (CHEST-ROULETTE)
     this.roomsData = null;
     this.state = null;
     this.running = false;
@@ -182,6 +184,7 @@ export class RoundGame {
     }
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
+    this.seenEnemies = null; // spawn strips play again in a new round
     this.acc = 0;
     $('round-overlay').hidden = true;
     this.submitted = false;
@@ -375,10 +378,14 @@ export class RoundGame {
     this.fx.hurt = Math.max(0, this.fx.hurt - dt);
     this.toast.left = Math.max(0, this.toast.left - dt);
     this.fx.glitch = this.state.glitch;
+    this.trackSpawns();
+    const clock = performance.now();
+    this.fx.effects = (this.fx.effects ?? []).filter((e) => (clock - e.start) / 1000 < e.seconds);
     for (const entry of this.fx.logout ?? []) entry.left -= dt;
     this.fx.logout = (this.fx.logout ?? []).filter((e) => e.left > 0);
     this.fx.accuse = this.accuse && this.state.sabotage.started >= 1;
     this.renderer.draw(this.state, this.fx);
+    this.roulette.draw();
     this.renderHud();
     this.renderTestLog();
     this.renderOnline();
@@ -386,13 +393,60 @@ export class RoundGame {
     requestAnimationFrame((t) => this.frame(t));
   }
 
+  /** A short picture effect from a strip of the manifest (impact, flash, spawn, chest, door); the view only. */
+  addEffect(key, x, y, { tile = false, scale = 1 } = {}) {
+    const def = assets.manifest?.textures?.[key]?.flat;
+    if (!def || !assets.has(key, 'flat')) return;
+    const seconds = def.fps > 0 ? def.frames / def.fps : 0.3;
+    (this.fx.effects ??= []).push({ key, x, y, tile, scale, start: performance.now(), seconds });
+  }
+
+  /** The spawn strip of an enemy that appears in the room (new id in the state). */
+  trackSpawns() {
+    const s = this.state;
+    if (this.seenRoom !== s.roomNumber || !this.seenEnemies) {
+      this.seenRoom = s.roomNumber;
+      this.seenEnemies = new Set();
+    }
+    for (const e of s.enemies) {
+      if (this.seenEnemies.has(e.id)) continue;
+      this.seenEnemies.add(e.id);
+      this.addEffect(`${e.type}-spawn`, e.x, e.y);
+    }
+  }
+
   /** Turns the events of the steps into feedback (HIT-FEEDBACK). */
   consume() {
     for (const ev of this.state.events.splice(0)) {
       this.sound.play(ev.type === 'tell' ? `tell:${ev.sabotage}` : ev.type, soundFor(ev));
-      if (ev.type === 'hit') this.fx.flash[ev.target] = 0.12;
-      else if (ev.type === 'player-hit') this.fx.hurt = 0.4;
-      else if (ev.type === 'pickup') this.say(`${WEAPON_LABELS[ev.weapon]} picked up – Q switches the weapon`);
+      if (ev.type === 'fire') {
+        const pl = this.state.player;
+        const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
+        this.addEffect(`fx-flash-${ev.weapon}`, ev.x + ((pl.aimX - pl.x) / len) * 0.55, ev.y + ((pl.aimY - pl.y) / len) * 0.55, { scale: 2 });
+      } else if (ev.type === 'wall') {
+        const variant = { 'red-pen': 'ink', 'chalk-shotgun': 'chalk', 'citation-gun': 'card' }[ev.weapon];
+        this.addEffect(variant && assets.has(`fx-impact-wall-${variant}`, 'flat') ? `fx-impact-wall-${variant}` : 'fx-impact-wall', ev.x, ev.y, { scale: 2 });
+      } else if (ev.type === 'back-shot') this.addEffect('fx-shot-back', this.state.player.x, this.state.player.y, { scale: 3 });
+      else if (ev.type === 'server-hit') this.addEffect('fx-impact-enemy', ev.x, ev.y, { scale: 2 });
+      else if (ev.type === 'ally-hit') this.addEffect('fx-impact-person', ev.x, ev.y, { scale: 2 });
+      else if (ev.type === 'defeated') this.addEffect(`${ev.enemy}-logout`, ev.x, ev.y);
+      else if (ev.type === 'exit-opened') {
+        this.state.room.tiles.forEach((row, ty) => [...row].forEach((ch, tx) => { if (ch === 'X') this.addEffect('door-exit-opening', tx, ty, { tile: true }); }));
+      } else if (ev.type === 'pack-dropped') this.say('A coffee was left behind');
+      else if (ev.type === 'pack-taken') this.say(`Coffee! +${ev.heal} health`);
+      if (ev.type === 'hit') {
+        this.fx.flash[ev.target] = 0.12;
+        this.addEffect('fx-impact-enemy', ev.x, ev.y, { scale: 2 });
+      }
+      else if (ev.type === 'player-hit') {
+        this.fx.hurt = 0.4;
+        this.addEffect('fx-impact-person', ev.x, ev.y, { scale: 2 });
+      }
+      else if (ev.type === 'pickup') {
+        this.roulette.start(ev.weapon);
+        this.addEffect('chest-open', Math.floor(ev.x), Math.floor(ev.y), { tile: true });
+        this.say(`${WEAPON_LABELS[ev.weapon]} picked up – Q switches the weapon`);
+      }
       else if (ev.type === 'switch') this.say(`Weapon: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} defeated`);
       else if (ev.type === 'cleared') this.say(this.state.exitOpen ? `Room cleared · +${ev.heal} health · the exit is open` : `Room cleared · +${ev.heal} health · but the exit stays shut – something is wrong here`);
@@ -516,7 +570,7 @@ export class RoundGame {
     $('hud-hp-text').textContent = `${hp} / ${TUNING.playerMaxHealth}`;
     s.player.weapons.forEach((w, i) => {
       const el = $(`hud-weapon-${i}`);
-      el.textContent = w ? `${i + 1} · ${WEAPON_LABELS[w]} (${WEAPONS[w].damage}×${WEAPONS[w].pellets}, ${WEAPONS[w].shotsPerSecond}/s)` : `${i + 1} · empty`;
+      el.textContent = w && i === s.player.held && this.roulette.active ? `${i + 1} · …` : w ? `${i + 1} · ${WEAPON_LABELS[w]} (${WEAPONS[w].damage >= 1e9 ? '∞' : WEAPONS[w].damage}×${WEAPONS[w].pellets}, ${WEAPONS[w].shotsPerSecond}/s)` : `${i + 1} · empty`;
       el.classList.toggle('active', i === s.player.held && Boolean(w));
       el.classList.toggle('empty', !w);
     });
