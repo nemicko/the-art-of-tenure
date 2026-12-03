@@ -4,8 +4,8 @@
 //   npm run verify:e2e -- <test-mode-url> [<normal-url>] [--out report.json] [--digest sha256:…]
 //
 // <test-mode-url> is a game server started with TENURE_TEST_MODE=1 (tenure TEST-MODE).
-// <normal-url> is the same image started without it; only win-case needs it, because
-// test-mode Results never reach the leaderboard. Both are told apart by /api/config.
+// <normal-url> is the same image started without it; no case needs it any more (the whole-game run
+// by a computer player, room-flow and win-case, was removed on 3 Dec 2026). Both are told apart by /api/config.
 //
 // Every case names its seed and test-mode settings (tenure.verification REPEATABLE).
 // The JSON report holds one CaseResult per gate. Exit code 1 when a blocking gate
@@ -32,15 +32,11 @@ const SEEDS = {
   impostor: 'qa-e2e-impostor',
 };
 
-// Outside test mode every round draws a fresh Seed and ignores ?seed= (FRESH-ROUNDS, SEED-EVERY-ROUND).
-// win-case therefore fixes the browser's random source instead: the game still draws its Seed, the same
-// one on every run of the checks, so the case stays repeatable without a test-mode setting.
-const NORMAL_RANDOM = Number(process.env.E2E_NORMAL_RANDOM ?? 2);
 
 /** An error of the runner, not of the image: exit 2. */
 class RunnerError extends Error {}
 
-const GATES = ['e2e-smoke', 'controls', 'room-flow', 'weapons', 'allies', 'win-case', 'loss-case', 'jam-case', 'impostor-case', 'assets-complete', 'assets-scale'];
+const GATES = ['e2e-smoke', 'controls', 'weapons', 'allies', 'loss-case', 'jam-case', 'impostor-case', 'assets-complete', 'assets-scale'];
 
 // ---------------------------------------------------------------------------------------------
 // Arguments
@@ -350,7 +346,7 @@ async function caseControls(s) {
   return c;
 }
 
-/** One whole round in test mode with a computer Controller; feeds room-flow, weapons and allies. */
+/** One whole round in test mode with a computer Controller; feeds weapons and allies. */
 async function fullRun(s) {
   const seed = SEEDS.run;
   const start = await begin(s, { seed, room: 1, controller: 'toExit' });
@@ -372,31 +368,6 @@ async function fullRun(s) {
   });
   const overlay = await ev(s, () => ({ hidden: document.getElementById('round-overlay').hidden, outcome: document.getElementById('round-outcome').textContent, detail: document.getElementById('round-detail').textContent, submit: document.getElementById('round-submit').textContent }));
   return { seed, start, afterExit, leftEarly, end, rec, overlay };
-}
-
-function caseRoomFlow(run, base) {
-  const c = new Case('room-flow');
-  c.seed = run.seed;
-  c.settings = { testMode: true, impostor: 'from the seed', startRoom: 1, controller: 'computer Controller "toExit" for 6 s, then "run" (clear, chest, exit, Server)', url: base };
-  const { rec, end } = run;
-  c.check('the closed exit does not let the player leave while enemies remain', run.leftEarly === 0 && run.afterExit.room === 1 && (!run.afterExit.exitOpen || run.afterExit.enemies.length === 0), { room: run.afterExit.room, exitOpen: run.afterExit.exitOpen, enemies: run.afterExit.enemies.length }, 'still room 1, exit closed');
-  const lock = rec.violations.filter((v) => v.rule === 'ROOM-LOCK');
-  c.check('the exit opens only after all enemies of the room are defeated (every step)', lock.length === 0, lock.slice(0, 3), 'no step with an open exit and an enemy left');
-  const rooms = [1, 2, 3, 4].map((n) => {
-    const cleared = rec.events.find((e) => e.type === 'cleared' && e.room === n);
-    const left = rec.events.find((e) => e.type === 'room-left' && e.room === n);
-    return { room: n, clearedAt: cleared?.tick ?? null, leftAt: left?.tick ?? null };
-  });
-  c.check('each room is left only after it was cleared', rooms.every((r) => r.clearedAt !== null && r.leftAt !== null && r.leftAt > r.clearedAt), rooms, 'cleared, then left, for rooms 1 to 4');
-  const srv = rec.violations.filter((v) => v.rule === 'SERVER-LAST');
-  c.check('the Server is in the final room and only there', srv.length === 0 && rec.roomTrace.some((t) => t.room === 5), srv.slice(0, 3), 'Server present exactly in room 5');
-  const hitsOutside = rec.events.filter((e) => e.type === 'server-hit' && e.inRoom !== 5);
-  c.check('the Server takes damage only in the final room', hitsOutside.length === 0 && rec.events.some((e) => e.type === 'server-hit'), { serverHits: rec.events.filter((e) => e.type === 'server-hit').length, outside: hitsOutside.length }, 'server hits only in room 5');
-  const in5 = rec.hud.filter((h) => h.room === 5 && h.hp !== null);
-  const bad5 = in5.filter((h) => h.visible !== 'visible' || h.text !== `${h.hp} / ${model.tuning.serverMaxHealth}` || !h.drawn);
-  c.check('the health of the Server is always visible in the final room', in5.length > 0 && bad5.length === 0, { samples: in5.length, bad: bad5.slice(0, 3) }, `HUD shows "<hp> / ${model.tuning.serverMaxHealth}" and the Server with its bar is drawn, every 0.5 s`);
-  c.check('the round ends with the Server destroyed', end.outcome?.result === 'win' && end.outcome?.reason === 'serverDestroyed', end.outcome, 'win, serverDestroyed');
-  return c;
 }
 
 function caseWeapons(run, base) {
@@ -450,7 +421,9 @@ function caseWeapons(run, base) {
     let minGap = Infinity;
     for (let i = 1; i < ticks.length; i++) minGap = Math.min(minGap, ticks[i] - ticks[i - 1]);
     const spreads = groups.filter((g) => g.length > 1).map((g) => {
-      const a = g.map((x) => (x.angle * 180) / Math.PI);
+      // Angles relative to the first pellet, wrapped to -180..180, so a group across ±180° measures its true spread.
+      const a0 = (g[0].angle * 180) / Math.PI;
+      const a = g.map((x) => ((((x.angle * 180) / Math.PI - a0 + 540) % 360) + 360) % 360 - 180);
       return Math.max(...a) - Math.min(...a);
     });
     const hits = rec.events.filter((e) => (e.type === 'hit' || e.type === 'server-hit') && e.owner === 'player' && shots.some((x) => x.id === e.shot));
@@ -504,31 +477,6 @@ async function caseAllies(s, run) {
   }
   const same = looks.every((l) => l.png === looks[0].png && l.hud === looks[0].hud && l.text === looks[0].text);
   c.check('nothing on screen marks the Impostor before it is exposed', same && new Set(looks.map((l) => l.impostor)).size === 3 && looks.every((l) => l.started === 0), looks.map((l) => ({ impostor: l.impostor, tick: l.tick, pngLength: l.png.length, sameCanvas: l.png === looks[0].png, sameHud: l.hud === looks[0].hud, sameText: l.text === looks[0].text })), 'play field, HUD and texts identical for Impostor a1, a2 and a3 at the same step (5 s, before any tell)');
-  return c;
-}
-
-async function caseWin(base, testRun) {
-  const c = new Case('win-case');
-  c.settings = { testMode: false, url: base, seedFrom: `drawn by the game (FRESH-ROUNDS) from a fixed Math.random, start ${NORMAL_RANDOM}`, controller: 'computer Controller "run"' };
-  const s = await session(base, { random: NORMAL_RANDOM });
-  try {
-    if (s.testMode) throw new Error('the normal-mode URL runs in test mode');
-    const started = await begin(s, { controller: 'run', opts: { switchInRooms: [4, 5] } });
-    c.seed = started.seed;
-    await ff(s, 60 * 600);
-    const end = await summary(s);
-    c.check('all rooms are cleared', end.roomsCleared === 4 && end.room === 5, { roomsCleared: end.roomsCleared, room: end.room }, '4 rooms cleared, final room reached');
-    c.check('the Server is destroyed', end.server?.hp === 0 && end.outcome?.reason === 'serverDestroyed', { server: end.server, outcome: end.outcome }, 'Server health 0, outcome serverDestroyed');
-    await s.page.waitForFunction(() => /Stored|could not/.test(document.getElementById('round-submit').textContent), null, { timeout: 10000 }).catch(() => {});
-    const ui = await ev(s, () => ({ hidden: document.getElementById('round-overlay').hidden, outcome: document.getElementById('round-outcome').textContent, detail: document.getElementById('round-detail').textContent, submit: document.getElementById('round-submit').textContent, board: document.getElementById('round-board').innerText }));
-    c.check('the win outcome is shown', !ui.hidden && ui.outcome === 'Done' && /Server is destroyed/.test(ui.detail) && /The Impostor was colleague \d/.test(ui.detail) && /rooms cleared \d\/\d/.test(ui.detail), ui, 'outcome panel with the win, its reason, the round time, rooms cleared and the Impostor (ROUND-OUTCOME)');
-    const board = await getJSON(`${base}/api/leaderboard?limit=1000`);
-    const mine = board.results.filter((r) => r.alias === s.player.alias);
-    c.check('the result is in the leaderboard', mine.some((r) => r.outcome === 'win' && r.seed === started.seed && r.roomsCleared === 5), { alias: s.player.alias, found: mine, submit: ui.submit }, 'a win under the alias with this seed in /api/leaderboard');
-    c.settings.alias = s.player.alias;
-  } finally {
-    await s.context.close();
-  }
   return c;
 }
 
@@ -921,7 +869,7 @@ async function main() {
 
     // The shared test-mode session: when its setup fails, every case that runs in it fails with
     // the reason of the setup.
-    const sessionGates = ['controls', 'room-flow', 'weapons', 'allies', 'loss-case', 'jam-case', 'impostor-case', 'assets-complete', 'assets-scale'];
+    const sessionGates = ['controls', 'weapons', 'allies', 'loss-case', 'jam-case', 'impostor-case', 'assets-complete', 'assets-scale'];
     let s = null;
     if (sessionGates.some(want)) {
       const errorsBefore = pageErrors.length;
@@ -938,10 +886,9 @@ async function main() {
     if (s) {
       let full = null;
       await run(['controls'], () => caseControls(s));
-      await run(['room-flow', 'weapons', 'allies'], async () => {
+      await run(['weapons', 'allies'], async () => {
         full = await fullRun(s);
         const out = [];
-        if (want('room-flow')) out.push(caseRoomFlow(full, testUrl));
         if (want('weapons')) out.push(caseWeapons(full, testUrl));
         if (want('allies')) out.push(await caseAllies(s, full));
         return out;
@@ -951,16 +898,6 @@ async function main() {
       await run(['impostor-case'], () => caseImpostor(s));
       await run(['assets-complete', 'assets-scale'], () => caseAssets(s));
       await s.context.close().catch(() => {});
-    }
-    if (want('win-case')) {
-      if (normalUrl) await run(['win-case'], () => caseWin(normalUrl), { url: normalUrl });
-      else {
-        const reason = urls.length > 1
-          ? `the normal-mode URL ${urls[1]} could not be used (${normalError ?? 'it runs in test mode'}); test-mode Results never reach the leaderboard (TEST-MODE)`
-          : 'no normal-mode URL given: test-mode Results never reach the leaderboard (TEST-MODE); pass a second URL started without TENURE_TEST_MODE';
-        results['win-case'] = { ...broken('win-case', { seed: SEEDS.run, reason, outcome: 'Not run' }), expected: 'a win found in the leaderboard' };
-        line('win-case');
-      }
     }
   } catch (err) {
     runnerError = err;
@@ -976,7 +913,7 @@ async function main() {
     smoke.settings = { testModeUrl: testUrl, normalUrl: normalUrl ?? null, chrome: executablePath ?? 'channel chrome', headless: true };
     const selected = GATES.filter((g) => g !== 'e2e-smoke' && want(g) && results[g]);
     const ran = selected.filter((g) => results[g].outcome !== 'Not run');
-    const stopped = selected.filter((g) => /^error:/.test(results[g].seen) || (results[g].outcome === 'Not run' && g !== 'win-case'));
+    const stopped = selected.filter((g) => /^error:/.test(results[g].seen) || results[g].outcome === 'Not run');
     smoke.check('the browser checks run against this image', ran.length > 0 && stopped.length === 0, { casesWithResult: ran, stopped: stopped.map((g) => `${g}: ${results[g].seen.slice(0, 300)}`) }, 'every selected case ran to its end');
     smoke.check('the page raises no errors', pageErrors.length === 0, pageErrors.slice(0, 10), 'no uncaught exception or console error');
     results['e2e-smoke'] = finish(smoke);

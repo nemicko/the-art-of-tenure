@@ -18,7 +18,7 @@ export async function installHarness() {
   const { enemyControllers } = await import('/shared/enemyControllers.js');
   const { hasLineOfSight, nextStepToward } = await import('/shared/enemyAI.js');
   const { isSolidAt, circleBlocked } = await import('/shared/room.js');
-  const { WEAPONS } = await import('/shared/tuning.js');
+  const { WEAPONS, TUNING } = await import('/shared/tuning.js');
   const { assets } = await import('/src/assets.js');
 
   const r = window.tenureRound;
@@ -226,10 +226,22 @@ export async function installHarness() {
         switched[v.roomNumber] = true;
         return { switchWeapon: true };
       }
+      // Like a player: below half health it walks to a health pack of the room first (HEALTH-PACK).
+      const pack = kind === 'run' && p.hp < TUNING.playerMaxHealth / 2 ? nearest(p, v.packs ?? []) : null;
+      if (pack) {
+        const mv = goTo(pack);
+        return { moveX: mv.x, moveY: mv.y, aimX: target?.x ?? pack.x, aimY: target?.y ?? pack.y, fire: Boolean(target) && hasLineOfSight(tiles, p, target) };
+      }
       if (target) {
         const sees = hasLineOfSight(tiles, p, target);
         const d = dist(p, target);
-        const mv = sees && d <= keep ? { x: 0, y: 0 } : goTo(target);
+        // At the Server it strafes sideways while it fires, turning every 40 steps, so its attacks
+        // (ring, salvo, scatter: SERVER-ATTACKS) are dodged as a player would.
+        const strafe = () => {
+          const side = Math.floor(v.tick / 40) % 2 ? 1 : -1;
+          return freeDirection(v, { x: (-(target.y - p.y) / (d || 1)) * side, y: ((target.x - p.x) / (d || 1)) * side }) ?? { x: 0, y: 0 };
+        };
+        const mv = sees && d <= keep ? (target.isServer ? strafe() : { x: 0, y: 0 }) : goTo(target);
         return { moveX: mv.x, moveY: mv.y, aimX: target.x, aimY: target.y, fire: sees && d <= weapon.rangeTiles + (target.isServer ? 1 : 0) };
       }
       if (kind !== 'run') return {};
