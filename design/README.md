@@ -9,6 +9,8 @@ The rules of the game live in [`tenure.gameplay`](../aim/tenure/gameplay/tenure.
 | `mockups/` | Four screen mockups in Style ServerRoom, drawn from the room maps; only the `-flat` ones match the 2D game | LOOK, FLAT-VIEW, WALL-CUTAWAY, HUD, ROOM-NAMES, SOUND-TOGGLE, CONTROLS-LEGEND |
 | `hoersaal-demo/` | The lecture hall demo: scene, start state and enemy examples for Development and Quality Control | Hörsaal-Demo SceneHandoff, GRUNT-CHASE, DRONE-DISTANCE, DRONE-SIGHT |
 | `assets-preview/` | Offline preview of the planned textures (voxel models drawn as 2D sprites), with a PNG export for `client/assets/manifest.json`; see its README | LOOK, FLAT-VIEW, ALLY-LOOK, LOG-OUT, THREAT-RED |
+| `logo/banner.png` | The logo as a 1280 × 400 banner (rendered at 2×) with the premise, for the project README | LOGO |
+| `../client/assets/logo/` | The logo (`logo.svg`) and the mark alone (`mark.svg`, also the browser icon), as the game serves them | LOGO, Style ServerRoom Mark |
 | `../docs/look/server-room-practice-range.jpg` | Photo of the prototype shown in class; the reference for colours and page layout | Knowledge LookReference |
 
 ## Room maps

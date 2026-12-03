@@ -1,9 +1,11 @@
-// Client entry point: name input -> level by seed (flat view) -> the playable round.
+// Client entry point: loading screen -> start screen with the Alias -> the playable round.
+// The level viewer of the scaffold stays reachable from the start screen footer.
 
 import { api } from './api.js';
 import { FlatRenderer } from './flatRenderer.js';
 import { Lobby } from './lobby.js';
 import { RoundGame } from './round.js';
+import { Backdrop, runBoot } from './startScreen.js';
 import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
 import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
 
@@ -24,7 +26,11 @@ const levelError = $('level-error');
 // One renderer per view, each on its own canvas; only the chosen one is shown (VIEW-SWITCH).
 let renderers = null;
 
+const backdrop = new Backdrop($('start-backdrop'));
+
 function showScreen(screen) {
+  if (screen === nameScreen) backdrop.start();
+  else backdrop.stop();
   nameScreen.hidden = screen !== nameScreen;
   levelScreen.hidden = screen !== levelScreen;
   roundScreen.hidden = screen !== roundScreen;
@@ -60,7 +66,7 @@ $('start-online').addEventListener('click', () => {
   round ??= new RoundGame();
   lobby ??= new Lobby({
     game: round,
-    show: (id) => showScreen($(id)),
+    show: (id) => (id === 'level-screen' ? showStartScreen() : showScreen($(id))), // leaving the lobby goes back to the start
     getPlayer: () => playerForRounds,
     onUnknownAlias: () => {
       localStorage.removeItem(PLAYER_KEY);
@@ -75,7 +81,7 @@ $('start-run').addEventListener('click', () => openRound('run'));
 $('round-back').addEventListener('click', () => {
   if (round?.mode === 'online' && lobby) return lobby.leave();
   round?.stop();
-  showScreen(levelScreen);
+  showStartScreen();
 });
 
 function storedPlayer() {
@@ -88,12 +94,60 @@ function storedPlayer() {
 
 // --- Name input -------------------------------------------------------------
 
+/** The start screen asks for an Alias until the browser holds one with its key (ALIAS-KEY). */
 function showNameScreen() {
   nameInput.value = storedPlayer()?.alias ?? '';
   nameError.textContent = '';
+  nameForm.hidden = false;
+  $('start-actions').hidden = true;
   showScreen(nameScreen);
   nameInput.focus();
 }
+
+/** The start screen with the start actions for the known Alias (View StartScreen). */
+function showStartScreen() {
+  const player = playerForRounds;
+  if (!player) return showNameScreen();
+  $('current-player').textContent = player.alias;
+  syncStartSound();
+  nameForm.hidden = true;
+  $('start-actions').hidden = false;
+  showScreen(nameScreen);
+  $('start-run').focus();
+}
+
+// Enter starts a round from the start screen; while typing, the form handles it.
+window.addEventListener('keydown', (e) => {
+  if (nameScreen.hidden || $('start-actions').hidden || e.repeat) return;
+  if (e.code !== 'Enter' && e.code !== 'NumpadEnter') return;
+  if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+  e.preventDefault();
+  openRound('run');
+});
+
+// The sound button of the start screen sets the same choice as the one in the round (SOUND-TOGGLE).
+function soundOn() {
+  try {
+    return localStorage.getItem('tenure.sound') !== 'off';
+  } catch {
+    return true;
+  }
+}
+function syncStartSound() {
+  const on = soundOn();
+  $('start-sound').textContent = on ? 'Sound on' : 'Sound off';
+  $('start-sound').setAttribute('aria-pressed', String(on));
+}
+$('start-sound').addEventListener('click', () => {
+  try {
+    localStorage.setItem('tenure.sound', soundOn() ? 'off' : 'on');
+  } catch {
+    // Not remembered.
+  }
+  syncStartSound();
+  round?.sound.set(soundOn());
+});
+syncStartSound();
 
 nameInput.addEventListener('input', () => {
   nameError.textContent = '';
@@ -113,7 +167,10 @@ nameForm.addEventListener('submit', async (event) => {
     // The browser keeps the secret key of the Alias; a lost key means a new Alias (ALIAS-KEY).
     const player = await api.registerAlias(name);
     localStorage.setItem(PLAYER_KEY, JSON.stringify(player));
-    enterLevelScreen(player);
+    playerForRounds = player;
+    const params = new URLSearchParams(location.search);
+    if (params.has('run') || params.has('demo')) openRound(params.has('run') ? 'run' : 'demo');
+    else showStartScreen();
   } catch (err) {
     nameError.textContent = err.message;
   } finally {
@@ -122,19 +179,16 @@ nameForm.addEventListener('submit', async (event) => {
 });
 
 $('change-name').addEventListener('click', showNameScreen);
+$('open-levels').addEventListener('click', enterLevelScreen);
+$('level-back').addEventListener('click', showStartScreen);
 
 // --- Level --------------------------------------------------------------------
 
-function enterLevelScreen(player) {
-  $('current-player').textContent = player.alias;
-  playerForRounds = player;
+function enterLevelScreen() {
   showScreen(levelScreen);
   renderers ??= { flat: new FlatRenderer($('game-flat')) }; // the game is 2D only (FLAT-VIEW)
   const seedFromUrl = new URLSearchParams(location.search).get('seed');
   loadLevel(seedFromUrl ?? randomSeed());
-  const params = new URLSearchParams(location.search);
-  if (params.has('run')) openRound('run');
-  else if (params.has('demo')) openRound('demo');
 }
 
 async function loadLevel(seed) {
@@ -178,10 +232,22 @@ seedForm.addEventListener('submit', (event) => {
 // --- Start ----------------------------------------------------------------------
 
 async function start() {
+  const params = new URLSearchParams(location.search);
   const player = storedPlayer();
   // A player stored before the Alias keys (no key) registers again.
-  if (!player?.alias || !player?.key) return showNameScreen();
-  enterLevelScreen(player);
+  playerForRounds = player?.alias && player?.key ? player : null;
+  // ?run and ?demo go straight into a round, as before (browser checks); there is no loading show then.
+  if (playerForRounds && (params.has('run') || params.has('demo'))) return openRound(params.has('run') ? 'run' : 'demo');
+  // The full loading show once per browser session, a short one after that.
+  let seen = false;
+  try {
+    seen = sessionStorage.getItem('tenure.booted') === '1';
+    sessionStorage.setItem('tenure.booted', '1');
+  } catch {
+    // Always the full show.
+  }
+  await runBoot($('boot-screen'), { quick: seen || params.has('nointro') });
+  showStartScreen();
 }
 
 async function showVersion() {
