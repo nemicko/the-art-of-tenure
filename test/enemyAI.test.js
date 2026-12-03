@@ -5,6 +5,9 @@ import {
   CONTROLLERS, DRONE_RULES, ENEMY, blocksMove, blocksSight, droneController, gruntController,
   hasLineOfSight, isSolid, nextStepToward,
 } from '../shared/enemyAI.js';
+import { enemyController, enemyControllers } from '../shared/enemyControllers.js';
+import { DT, PLAYER_ID, createRound, step as simStep } from '../shared/sim.js';
+import { ENEMIES, TUNING } from '../shared/tuning.js';
 import { createScene, step } from './support/enemyHarness.js';
 
 const STAND = Object.freeze({ x: 0, y: 0 });
@@ -331,4 +334,90 @@ test('Controllers give repeatable input without mutating frozen observations', (
     assert.deepEqual(controller(obs), expected);
     assert.deepEqual(obs, before);
   }
+});
+
+// Rotation 4, Q4: finding D4 after tenure.rotation_4 M1 (tenure.gameplay DRONE-DISTANCE amended: sight wins over
+// distance) in the shared simulation, the chest in blocksSight (SIGHT, PICKUP), and repeatable enemy actions.
+const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
+
+/** Room 2a of the lecture hall demo, unmirrored, with the player and the enemies on the given tile centres. */
+function simRound(enemies, player, enemyTiles, seed = 'hoersaal-demo') {
+  const s = createRound({ roomsData, seed, roomNumber: 2, variant: 'a', mirror: false, enemies, singleRoom: true, allies: 0, chestWeapon: 'chalk-shotgun' });
+  [s.player.x, s.player.y] = [player[0] + 0.5, player[1] + 0.5];
+  enemyTiles.forEach(([x, y], i) => Object.assign(s.enemies[i], { x: x + 0.5, y: y + 0.5, aimX: x + 0.5, aimY: y + 0.5 }));
+  return s;
+}
+
+test('D4 (M1): at the cover edge (12, 3) the drone keeps sight, stops dithering and fires droneAimSeconds after sight', () => {
+  const s = simRound(['drone'], [10, 3], [[14, 3]]);
+  const [drone] = s.enemies;
+  assert.equal(hasLineOfSight(s.room.tiles, drone, s.player), false, 'the line crosses the cover (12, 3)');
+  let sightStep = null;
+  let lostAfterSight = 0;
+  let firstShotStep = null;
+  for (let i = 1; i <= 8 / DT && firstShotStep === null; i++) {
+    const sees = hasLineOfSight(s.room.tiles, drone, s.player);
+    if (sees && sightStep === null) sightStep = i;
+    if (!sees && sightStep !== null) lostAfterSight += 1;
+    if (!sees) assert.equal(enemyController(s, drone.id).fire, false, `no attack without sight (step ${i})`);
+    simStep(s, enemyControllers(s));
+    if (s.shots.some((shot) => shot.owner === drone.id)) firstShotStep = i;
+  }
+  assert.ok(sightStep !== null, 'the drone reaches sight of the player');
+  assert.equal(lostAfterSight, 0, 'it never gives up sight once it has it (no retreat/approach oscillation)');
+  assert.ok(firstShotStep !== null, 'it fires');
+  assert.equal((firstShotStep - sightStep + 1) * DT, TUNING.droneAimSeconds, 'the shot falls droneAimSeconds after the first step with sight');
+  assert.ok(Math.hypot(drone.x - s.player.x, drone.y - s.player.y) < TUNING.droneMinDistanceTiles, 'it fires even nearer than droneMinDistanceTiles');
+  const held = { x: drone.x, y: drone.y };
+  for (let i = 0; i < 3 / DT; i++) simStep(s, enemyControllers(s));
+  assert.deepEqual({ x: drone.x, y: drone.y }, held, 'with sight and no retreat step that keeps sight it stands still');
+  assert.equal(s.enemies[0].hp, ENEMIES.drone.health);
+  assert.ok(s.player.hp < TUNING.playerMaxHealth, 'its shots hit the player');
+});
+
+test('D4 (M1): the drone retreats only in a direction that keeps sight after one simulation step', () => {
+  const tiles = roomsData.rooms.find((r) => r.room === 2 && r.variant === 'a').tiles;
+  const player = { x: 10.5, y: 3.5 };
+  // At the edge of the cover (12, 2) below the wall: straight away is the wall, east loses sight.
+  const self = { id: 'e1', type: 'drone', x: 12.56, y: 1 + TUNING.bodyRadiusTiles };
+  assert.equal(hasLineOfSight(tiles, self, player), true);
+  assert.deepEqual(droneController({ step: 0, tiles, self, player }), { move: STAND, aim: player, attack: true });
+  // In the open it still retreats straight away (D2), and each step keeps sight.
+  const open = { id: 'e1', type: 'drone', x: 8.5, y: 7.5 };
+  const p = { x: 6.5, y: 7.5 };
+  assert.deepEqual(droneController({ step: 0, tiles, self: open, player: p }).move, { x: 1, y: 0 });
+});
+
+test('SIGHT, PICKUP: the chest (T) blocks sight in blocksSight, so a drone behind the chest neither aims nor fires', () => {
+  assert.equal(blocksSight(['T'], 0, 0), true);
+  assert.equal(blocksMove(['T'], 0, 0), true);
+  const tiles = roomsData.rooms.find((r) => r.room === 2 && r.variant === 'a').tiles;
+  assert.equal(tiles[2][18], 'T', 'the chest of the lecture hall on (18, 2)');
+  const player = { x: 16.5, y: 2.5 };
+  const self = { id: 'e1', type: 'drone', x: 20.5, y: 2.5 };
+  assert.equal(hasLineOfSight(tiles, self, player), false);
+  assert.equal(hasLineOfSight(tiles, player, self), false);
+  assert.equal(droneController({ step: 0, tiles, self, player }).attack, false);
+  const s = simRound(['drone'], [16, 2], [[20, 2]]);
+  simStep(s, enemyControllers(s));
+  assert.equal(s.enemies[0].aim, null, 'no aim while the chest is between them');
+});
+
+test('REPEATABLE: the same seed and the same player inputs give the same enemy actions and end state twice', () => {
+  const run = (seed) => {
+    const s = simRound(['grunt', 'drone', 'drone'], [10, 3], [[3, 12], [14, 3], [19, 8]], seed);
+    const actions = [];
+    const script = (view) => ({ moveX: Math.sin(view.tick / 40), moveY: Math.cos(view.tick / 55), aimX: 15, aimY: 7, fire: view.tick % 20 < 10 });
+    for (let i = 0; i < 10 / DT; i++) {
+      const controllers = enemyControllers(s);
+      actions.push(s.enemies.map((e) => [e.id, enemyController(s, e.id)]));
+      simStep(s, { ...controllers, [PLAYER_ID]: script });
+    }
+    return { actions, end: JSON.parse(JSON.stringify(s)) };
+  };
+  const first = run('alpha');
+  const second = run('alpha');
+  assert.ok(first.actions.some((a) => a.some(([, input]) => input.fire)), 'the enemies act');
+  assert.deepEqual(first.actions, second.actions);
+  assert.deepEqual(first.end, second.end);
 });

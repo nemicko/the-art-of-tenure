@@ -6,7 +6,7 @@
  * { step, tiles, self: { id, type, x, y }, player: { x, y } }.
  * The room grid is an array of strings. x is the column, y is the row, and
  * tile centres are (col + 0.5, row + 0.5). #, c, E, X, K, S and T block
- * movement. Only walls (#) and cover (c) block sight within the room.
+ * movement. Walls (#), cover (c) and the chest (T) block sight within the room (SIGHT).
  *
  * A Controller returns the same input shape as a human Controller:
  * { move: { x, y }, aim: { x, y }, attack }. move is a unit direction or
@@ -19,6 +19,10 @@
  *   player: { x: 2.5, y: 0.5 } }
  * -> { move: { x: 1, y: 0 }, aim: { x: 2.5, y: 0.5 }, attack: true }
  */
+
+import { moveCircle } from './room.js';
+import { DT } from './sim.js';
+import { TUNING } from './tuning.js';
 
 // Source: tenure.gameplay#Record:Enemy.
 export const ENEMY = Object.freeze({
@@ -51,8 +55,12 @@ export const ENEMY = Object.freeze({
   }),
 });
 
-// proposed by Quality Control in tenure.gameplay DRONE-DISTANCE / DRONE-SIGHT, pending Game Design
-export const DRONE_RULES = Object.freeze({ keepMinTiles: 4, keepMaxTiles: 6, fireRangeTiles: 8 });
+// tenure.gameplay DRONE-DISTANCE / DRONE-SIGHT, values read from Record Tuning (SHARED-RULES: never copied).
+export const DRONE_RULES = Object.freeze({
+  keepMinTiles: TUNING.droneMinDistanceTiles,
+  keepMaxTiles: TUNING.droneMaxDistanceTiles,
+  fireRangeTiles: TUNING.droneShotRangeTiles,
+});
 
 export function blocksMove(tiles, col, row) {
   const tile = tiles[row]?.[col];
@@ -138,27 +146,31 @@ export function gruntController({ tiles, self, player }) {
   };
 }
 
+// DRONE-DISTANCE as amended by tenure.rotation_4 M1 (sight wins over distance): nearer than
+// droneMinDistanceTiles, the drone moves away only in a direction from which it still sees the player
+// after the step, and stands still where there is none. "After the step" is the position its body really
+// reaches in one simulation step: the speed of Record Enemy for DT of shared/sim.js, sliding along walls,
+// cover and the chest with bodyRadiusTiles exactly as moveCircle does in the simulation (BODY).
+// Probing farther than one step could pick a direction whose first step already loses sight, so that
+// "approach without sight" and "retreat" alternate at a cover edge (finding D4).
 function retreatDirection(tiles, self, player, dx, dy, distance) {
   const awayX = distance === 0 ? 1 : dx / distance;
   const awayY = distance === 0 ? 0 : dy / distance;
   const diagonal = Math.SQRT1_2;
-  const probeDistance = 0.5;
-  // Fixed (cos, sin) pairs ordered by decreasing distance gained at the probe.
-  // Equal gains prefer the clockwise direction in the room grid.
+  const stepTiles = ENEMY.drone.speedTilesPerSec * DT;
+  const room = { tiles };
+  // Fixed (cos, sin) pairs, straight away first; equal angles prefer the clockwise direction in the room grid.
   const rotations = [
     [1, 0], [diagonal, diagonal], [diagonal, -diagonal], [0, 1],
     [0, -1], [-diagonal, diagonal], [-diagonal, -diagonal], [-1, 0],
   ];
   for (const [cos, sin] of rotations) {
-    // Squared separation grows by probeDistance² + 2 * distance * probeDistance * cos.
-    if (distance * cos <= -probeDistance / 2) break;
     const x = awayX * cos - awayY * sin;
     const y = awayX * sin + awayY * cos;
-    const probe = { x: self.x + x * probeDistance, y: self.y + y * probeDistance };
-    if (!blocksMove(tiles, Math.floor(probe.x), Math.floor(probe.y)) &&
-        hasLineOfSight(tiles, probe, player)) {
-      return { x, y };
-    }
+    const after = { x: self.x, y: self.y };
+    moveCircle(room, after, x * stepTiles, y * stepTiles, TUNING.bodyRadiusTiles);
+    const gained = Math.hypot(after.x - player.x, after.y - player.y) > distance;
+    if (gained && hasLineOfSight(tiles, after, player)) return { x, y };
   }
   return { x: 0, y: 0 };
 }

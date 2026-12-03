@@ -21,13 +21,17 @@ source "$(dirname "$0")/checks.sh"
 
 start() {
   docker run -d --name "$name" -p 127.0.0.1::8080 -v "$volume:/data" \
-    --memory 192m --cap-drop ALL "$image" >/dev/null
+    --memory 192m --cap-drop ALL --read-only --tmpfs /tmp "$image" >/dev/null
   url=http://$(docker port "$name" 8080/tcp | head -n1)
+  # Gate container-health: the image's HEALTHCHECK reports healthy within 30 s.
+  local health=
   for _ in $(seq 1 30); do
-    curl -fsS --max-time 3 "$url/api/health" >/dev/null 2>&1 && { pass health; return 0; }
+    health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$name" 2>/dev/null || true)
+    [[ $health == healthy ]] && { pass health; return 0; }
+    [[ $health == none ]] && fail "the image has no HEALTHCHECK"
     sleep 1
   done
-  fail "container did not become healthy"
+  fail "container is '$health', not healthy within 30 s"
 }
 
 start

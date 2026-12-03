@@ -12,7 +12,7 @@ owner: "Management"
 
 The goal of rotation 4: one image built from `main` passes every blocking gate of the stages Build and Candidate in `tenure.verification#Record:QualityGate`, is delivered to the shared browser URL and passes the Delivery gates there. On top of that, every texture key has its file, online rounds run on the agreed store, and Quality Control's checks run automatically. The rotation ends when Management records that result in the Process CloseRotation below.
 
-Five roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment** and **Management**. No group holds Game Design or Architect in this rotation. Management takes their open decisions (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
+Six roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment**, **Management** and **Game Design** (proposed, GAME-DESIGN-ROLE). No group holds Architect in this rotation. Management takes the open decisions of Architect and Game Design (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
 
 **Baseline**, seen by Management on 2026-12-03. This is not a Quality Control Evidence.
 - `main` is at `668e2e12323c`. Build image is green, and `ghcr.io/nemicko/the-art-of-tenure:668e2e12323c` exists. There is no `latest` tag.
@@ -20,6 +20,12 @@ Five roles work at the same time: **Development · Assets**, **Development · On
 - The shared URL `https://tenure.5-222-0-179.sslip.io/version.json` does not answer. Deploy release has never run.
 - Textures: the 19 single frames are drawn in the game. 20 manifest keys have `file: null`: `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5`.
 - The store is SQLite (`server/db.js`, migrations 1 and 2). ONLINE-STORE (PostgreSQL) is not realized.
+
+**Findings from playing the app**, by Management on 2026-12-03, read in the code, not yet confirmed in a browser by Quality Control (Q7 does that):
+- **Start.** After the Alias is entered the first screen is the scaffold's level viewer (`level-screen` in `client/index.html`, `enterLevelScreen` in `client/src/main.js`): a drawn map on which nothing happens, a seed field with "Generate level", JSON and XML downloads, and in the toolbar the buttons "Lecture hall demo", "Play a round (rooms 1–5)" and "Play online". A player does not see that there are two ways to play.
+- **Seeds.** `loadLevel` writes the seed of the viewer's map into the URL as `?seed=` on every page load. `client/src/round.js` (line 179) then takes that seed for every normal round and for "Again (R)". So every round after a page load has the same Seed, which breaks RANDOM-FROM-SEED and FRESH-ROUNDS. The seed field and the map of the viewer come from the scaffold generator `shared/levelGenerator.js` (48 × 48, up to 10 rooms), not from the five rooms of the round, so the seed that a player types does not give the map that the round plays.
+- **What works.** `createRound` in `shared/sim.js` draws variant, mirror, enemy spawns and the Impostor from the Seed. Four different seeds gave four different rounds, and the same seed gave the same round (checked by Management with `node`). The fault is in the client's start flow, not in the simulation.
+- **Multiplayer** is built (T20) but sits as the third button in a toolbar above a map, so it looks unfinished.
 
 Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`, `verification/HANDOFF.md` and `docs/tasks/README.md`. This intent decides who does what in rotation 4 and when it counts as done. Where it disagrees with those pages, this intent wins for rotation 4 only.
 
@@ -32,11 +38,23 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **NO-UNSTATED-GAMEPLAY** — No role builds gameplay that no intent states. T21 to T23 (terminals, scanner, airlock vote, director, items) stay blocked in rotation 4 unless Management writes their requirements into `tenure.gameplay` or `tenure.online` first. — from: AGENTS.md "Game design rules", 2026-12-03
 - **DECISION-FIRST** — A work package that depends on a row of Record Decision starts only when that row is `decided`. Management decides each row by the `by` it states, writes the decision into the owning intent and links the pull request in the row. — from: Management, 2026-12-03
 - **DAILY-SYNC** — Every role fetches `origin/main`, merges it into its branch and reads this intent before every pull request (AGENTS.md rule 1). Management checks open pull requests at least twice a day. It updates the statuses here and names the merge order of open pull requests in its own pull request. — from: Management, 2026-12-03
+- **LANDING** — The first screen after the Alias is the start screen of Game Design (G1, View StartScreen), and its start action is two main choices, Single player and Multiplayer, with no map. Single player starts a whole round (rooms 1 to 5) with one click. Multiplayer opens the lobby of `tenure.online`. The level viewer (seed field, "Generate level", the JSON and XML downloads and the drawn map) is on no screen. The lecture hall demo is no main choice: it is reached by `?demo=1` and by one small secondary link on the landing (Decision M10). The screen wears Style ServerRoom and the logo, and every text on it is English. Game Design (G1) builds the screen and its two buttons; Development · Online (L1) wires them to the round and the lobby and removes the level viewer. — from: Management, 2026-12-03, from playing the app; made one screen with G1 after the merge of `main`, because G1 already builds a start screen
+- **SEED-EVERY-ROUND** — Every normal single-player round and every restart ("Again") draws a new random Seed. Outside test mode no URL parameter and no input field fixes the Seed. In test mode the field of the test panel wins over the URL parameter `seed`, and that over a random Seed (`tenure#Requirements[TEST-MODE]`, `tenure#Requirements[RANDOM-FROM-SEED]`, `tenure#Requirements[FRESH-ROUNDS]`). The same Seed with the same inputs gives the same round, as `shared/sim.js` already does. — from: Management, 2026-12-03, from playing the app
+- **SOLO-ROUND** (proposed) — In a single-player round no computer Ally enters: the player fights alone, so there are no tells, sabotages or accusations in it. What multiplayer does with Allies and the Impostor is Decision M14. The rules of `tenure.gameplay` and the root intent that name Allies and the Impostor are rewritten by G4 as `proposed` (AGENTS.md rule 2), and nobody builds the removal before G4 and M14 are done. — from: the human, 2026-12-03 ("remove the 3 computer colleagues in single player"); consequences listed by Management
+- **BOSS-FIGHT** (proposed) — The fight against the Server is harder and has an end the player causes: it has stages with different attacks, it moves in the final room, and in its last stage the player sets off the blast that destroys it, followed by an explosion sequence (Decision M15). Game Design writes the rules and every number (G2); Development · Online builds them (B1); Development · Assets draws them (B2); Quality Control checks them (Q8). — from: the human, 2026-12-03
+- **VARIETY-AND-FEEL** (proposed) — Rounds differ more and feel rounder: more map variants per room (G3), at least one new enemy type, room events or hazards, chests with more to find and more of them, and polish such as hit sounds, screen shake, the boss's entrance and short breathers between rooms (G2, V1, B2). — from: the human, 2026-12-03
+- **MULTIPLAYER-RUNS** — Multiplayer works at the shared URL: two browsers join one round by its code, play to the result, and the result is in the leaderboard. Where it does not, Development · Online fixes it (O7) and Quality Control proves it (gate online-round). — from: the human, 2026-12-03
 - **HANDOFF-ROWS** — Every dependency of a work package on a package or decision of another role is a row of Record Handoff: who gives, who receives, what is handed over, and the check that says it is ready. A `depends` entry of Record WorkPackage that crosses roles and has no row there is a gap that Management closes at the next DAILY-SYNC. — from: Management, 2026-12-03
 - **ROLE-SWITCH** — At the start of a session, and again before the end of it or before the agent takes another role, every agent runs Process RoleSwitch for its role. The process says what to hand over, what to ask for and what to wait for, using only Record Handoff and Record WorkPackage. An agent never needs to be told these by a human. — from: Management, 2026-12-03
 - **ASK-EARLY** — A receiver whose package has a Handoff row in status `Waiting` asks the giver in its first session, not when its own work is finished: it opens one request issue (template `handoff-request`, labels `handoff` and the giver's role) that names the row id, and sets the row to `Requested` in its pull request. A row is never requested twice. — from: Management, 2026-12-03
 - **GIVE-ON-DONE** — A giver who sets a package to Done sets, in the same pull request, every Handoff row it gives to `Ready`, names the commit, image or command that proves it in the row's `ready_when` outcome, and answers the open request issue with the link to that pull request. — from: Management, 2026-12-03
 - **WAIT-WITHOUT-GUESSING** — While a needed row is not `Ready`, the receiver works on packages that do not depend on it, or on the part of its own package that does not. It builds no stand-in for the missing result and invents no value (NO-UNSTATED-GAMEPLAY). When nothing else is left it sets its package to Blocked with the row id as the reason, and says so in its handoff. — from: Management, 2026-12-03
+- **LEAVE-READY** — A team that gives up a role leaves it so that the next team can continue without asking a person: in its last pull request every package it worked on has its true status, every Handoff row it gave is `Ready` or still `Waiting` with the reason, every request it opened is answered or named, and the four lines of RoleSwitch step 7 are in the pull request. Unfinished work stays on its branch, and the branch name is in the pull request. — from: Management, 2026-12-03
+- **TAKEOVER-START** — A team that takes a role starts with Process TakeOverRole. It needs only the README section "Current rotation", this intent and the page of its role, never a conversation with the previous team. — from: Management, 2026-12-03
+- **NO-WAIT-FOR-MANAGEMENT** — No role waits for Management to continue. A change inside the `area` of its package merges when the automatic check of AUTO-OVERSIGHT shows no error and the human agrees (AGENTS.md rule 9); Management reviews it afterwards from the overview. Only these wait for Management, and Management answers them the same day: a change to a shared file of FILE-AREAS other than the status of its own package and Handoff rows, a change that contradicts another role's intent, and a proposal to the root intent (AGENTS.md rules 2 and 5). — from: Management, 2026-12-03
+- **BRANCH-NAME** — A branch is named `<role>/<package id>-<short name>` with the id of its work package of Record WorkPackage right after the slash, for example `development/O3-online-gates`, `quality/Q2-smoke-script` or `management/M2-remove-iso`. The automatic check reads the package from the branch name. A branch without a package id is reported, never refused. — from: Management, 2026-12-03
+- **AUTO-OVERSIGHT** — Management does not look at everything by hand. The workflow `.github/workflows/rotation-check.yml` runs `scripts/rotation-status.js`, which reads Record WorkPackage, Record Handoff and Record Decision of this intent. (a) On every pull request it fails only for an error in these records: an unknown id, a dependency loop, a `depends` that crosses roles without a Handoff row, a package set to Done while a Handoff row it gives is below `Ready`, or a Handoff row whose giver package belongs to another role. It lists, without failing, the changed files outside the `area` of the package. (b) Twice a day and on request it opens or updates one issue labelled `management` ("Management overview") that lists the errors, the rows to request now, the rows to receive, the packages to unblock and the open pull requests. A change of a status is therefore seen without anybody asking for it (DAILY-SYNC). — from: Management, 2026-12-03
+- **GAME-DESIGN-ROLE** — A group holds the role Game Design in rotation 4. It owns the look of the game outside the round in Style ServerRoom: the logo, the loading screen and the start screen, and the logo banner for the README. Further screens outside the round come to it only as a package that Management adds. It works in the packages of Record WorkPackage with role GameDesign and proposes their rules in `tenure.gameplay`, marked `proposed`. Textures stay with Development · Assets. The open rows of Record Decision stay with Management unless Management hands one over. — from: proposed by Claude for the Game Design team, 2026-12-03
 - **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
@@ -49,7 +67,7 @@ One piece of work of rotation 4. `gates` names the gates it makes pass. `done` i
 
 ```schema
 id: string required unique key
-role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 gates: string required
 depends: string
 area: string required
@@ -179,7 +197,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: online-round, online-visible-state, online-reconnect
   - area: "server/lobby.js, server/session.js, server/net.js, test/lobby.test.js, test/net.test.js"
   - done: "each gate of Record NewGate with `stage` Candidate and role Online has one named test; `npm test` passes; QC can find them by the gate id in the test name"
-  - status: Open
+  - status: Done
 - **O4** — Build what Decision M5 decides about showing a human Controller, and nothing more.
   - role: Online
   - gates: online-round
@@ -190,10 +208,10 @@ status: enum(Open, InProgress, Done, Blocked) required
 - **O5** — Remove the scaffold endpoints `/api/players` and `/api/levels` and the level viewer (LEVEL-FROM-SEED: levels are not stored). The tables stay, because migrations only add (STORE-LOCAL).
   - role: Online
   - gates: image-contract
-  - depends: E3
+  - depends: E3, L1
   - area: "server/app.js, client/**/level*, test/api.test.js"
   - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
-  - status: Blocked
+  - status: Open
 - **O6** — Simulation fixes from Decisions M1 to M3: new Tuning rows in `shared/tuning.js`, and the D4 behaviour once QC has changed the controller (Q4).
   - role: Online
   - gates: stated-values, enemy-ai, room-flow
@@ -201,12 +219,101 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "shared/sim.js, shared/tuning.js, shared/enemyControllers.js, test/sim.test.js, test/scene.test.js"
   - done: "`test/tuning.test.js` passes with the new rows; the D4 test in `test/scene.test.js` is no longer `todo` and passes"
   - status: Blocked
+- **L1** — Start flow. G1 builds the start screen with the two buttons Single player and Multiplayer; L1 wires them (LANDING). Single player starts `openRound('run')`; Multiplayer opens the lobby (`Lobby.open`). Remove the level screen, the seed form, the map canvas, the JSON and XML links and the `createLevel` call from `client/src/main.js` and `client/src/api.js`. Keep the lecture hall demo at `?demo=1` and as one secondary link. `client/index.html` and `client/src/main.js` are shared with G1: G1 merges its markup first, L1 then works in small pull requests on top of it (FILE-AREAS).
+  - role: Online
+  - gates: landing, fresh-rounds
+  - depends: M10, G1
+  - area: "client/index.html, client/src/main.js, client/src/lobby.js, client/src/api.js, test/clientHtml.test.js"
+  - done: "after the Alias, `client/index.html` shows two buttons, `Single player` and `Multiplayer`, and no `<canvas id=\"game-flat\">`; `grep -n \"createLevel\\|seed-form\\|download-json\" client` finds nothing; `test/clientHtml.test.js` asserts the two buttons and the missing viewer; `npm test` passes; one click on Single player starts a round and one click on Multiplayer shows the lobby (two screenshots in the PR)"
+  - status: Open
+- **S1** — Fresh seeds. Move the choice of the Seed into one pure function `roundSeed({ testMode, field, urlSeed })` in `shared/roundSeed.js` and use it in `client/src/round.js` for the whole round, for "Again (R)" and for the lecture hall scene. Outside test mode it returns a new `randomSeed()` and ignores `field` and `urlSeed`; in test mode the field wins over the URL parameter and that over a random Seed. The demo scene keeps its fixed seed unless test mode fixes another.
+  - role: Online
+  - gates: fresh-rounds
+  - area: "shared/roundSeed.js, client/src/round.js, client/src/main.js, test/roundSeed.test.js"
+  - done: "`test/roundSeed.test.js` covers both modes and passes; `grep -n \"get('seed')\" client/src/round.js` finds the parameter only in the test-mode branch or in `roundSeed`; with `?debug`, three starts of Single player and one \"Again\" show four different `window.tenureRound.state.seed` (values in the PR)"
+  - status: Open
+- **Q7** — Browser checks for the landing and the seeds, added to Q3: after the Alias the page shows exactly the two choices and no map; three starts of Single player give three different Seeds; in test mode the same Seed twice gives the same Impostor and the same first room; Multiplayer opens the lobby.
+  - role: QualityControl
+  - gates: landing, fresh-rounds
+  - depends: L1, S1
+  - area: "verification/**, test/e2e/**"
+  - done: "`npm run verify:e2e -- <url>` has a case per gate `landing` and `fresh-rounds` and prints Passed on a candidate with L1 and S1 and Failed on `668e2e12323c` (the CaseResult of that failure is in the PR)"
+  - status: Open
+- **O7** — Multiplayer at the shared URL (MULTIPLAYER-RUNS). Start the image of `main` with `docker run`, play an online round with two browsers (host and guest) to the result, and fix everything that fails: connection, lobby, role takeover, state, result in the leaderboard. Keep what T20 built; add no feature. Check `/ws` through the proxy of the shared server once E4 has delivered.
+  - role: Online
+  - gates: online-round, online-visible-state, online-reconnect
+  - area: "server/**, shared/protocol.js, client/src/net.js, client/src/lobby.js, test/lobby.test.js, test/net.test.js"
+  - done: "`npm test` passes on a machine that may open ports (the tests of `test/net.test.js` and `test/lobby.test.js` run); a log of one online round with two browsers on the image of `main` is in the PR (version, code, both roles, result id, leaderboard line); after E4 the same at the shared URL"
+  - status: Open
+- **G2** — Write the rules for the boss, the loot, the variety and the feel as `proposed` requirements in `tenure.gameplay`, with every number as a row of Record Tuning (also in `shared/tuning.js`, so that `test/tuning.test.js` passes). Boss: BOSS-STAGES (the Server fights in stages with their own attacks and an announced change), BOSS-MOVES (it moves in the final room, blocked by walls and cover, still driven by the rules and deterministic), BOSS-DETONATE and BOSS-FINALE (Decision M15). Loot: CHEST-LOOT (chests can also hold health or a short boost besides weapons) and CHEST-COUNT (more chests per round, some hidden), building on WEAPON-RARITY, CHEST-ROULETTE and HEALTH-PACK once M4 has confirmed them. Variety: NEW-ENEMY (at least one enemy type with its own behaviour in Record Enemy), ROOM-EVENTS (a hazard or a change that a room gets from the Seed) and FEEL-AND-PACE (hit sound, screen shake, boss entrance, a breather between rooms). A value that nobody states stays a question, never a guess.
+  - role: GameDesign
+  - gates: stated-values, rules-consistent
+  - depends: M4
+  - area: "aim/tenure/gameplay/**, shared/tuning.js, design/HANDOFF.md"
+  - done: "`tenure.gameplay` has the requirements named here, each with an observable outcome and marked `proposed`; every number is a Tuning, Enemy or Weapon row; `test/tuning.test.js` passes; `node scripts/rotation-status.js --check` passes"
+  - status: Open
+- **G3** — Two more map variants for each of the five rooms in `design/rooms/rooms.json` (Decision M12), with the same wall, floor and cover tiles, markers on floor, enemy spawns at least six tiles from the entrance, and the cover of ROOM-MAPS.
+  - role: GameDesign
+  - gates: fresh-rounds, stated-values
+  - depends: M12
+  - area: "design/rooms/**, design/HANDOFF.md"
+  - done: "`node design/rooms/check.js` passes; every room has at least four variants; `test/sim.test.js` and `test/scene.test.js` pass; four seeds of room 1 show at least three different maps"
+  - status: Open
+- **G4** — Rewrite what names computer Allies and the Impostor, for Decisions M13 and M14, as `proposed`: ALLIES, ALLY-LOOK, IMPOSTOR-ONE, IMPOSTOR-SABOTAGE, FALSE-TELL, IMPOSTOR-EXPOSE, STRATEGIC-DECISION, ACCUSE-UNLOCK, SABOTAGE-PACE, WEAPON-JAM, JAM-REPAIR, FRIENDLY-RISK, LOG-OUT and HUD in `tenure.gameplay`; IMPOSTOR-KEPT, ACTOR-CONTROL and FRESH-ROUNDS in `tenure` as a proposal to the root intent; REMOTE-CONTROLLER, VISIBLE-STATE and CONTROLLER-HIDDEN in `tenure.online`; RESULT-CONTENT and IMPOSTOR-END in `tenure.results`. Say for each what holds in single player and what in multiplayer.
+  - role: GameDesign
+  - gates: one-game, rules-consistent
+  - depends: M13, M14
+  - area: "aim/tenure/gameplay/**, aim/tenure/tenure.aim, aim/tenure/online/**, aim/tenure/results/**"
+  - done: "each rule listed here says what holds in single player and in multiplayer, marked `proposed`, the impact set of each is checked (AIM §12) and `node scripts/rotation-status.js --check` passes"
+  - status: Blocked
+- **B1** — Build the boss fight in the simulation as G2 writes it: stages with their attacks, movement of the Server in the final room, the detonation and the explosion sequence, then the win. The Server stays driven by the rules and deterministic (`tenure#Requirements[SHARED-RULES]`); test mode can start the fight at a chosen stage.
+  - role: Online
+  - gates: boss-case, stated-values
+  - depends: G2
+  - area: "shared/sim.js, shared/tuning.js, shared/room.js, shared/enemyControllers.js, test/boss.test.js"
+  - done: "`test/boss.test.js` shows: the pattern changes at each stage boundary; the Server moves along its route and never enters a wall or cover; the blast of the last stage destroys it after the time of its sequence and the round is won; the same seed and inputs give the same fight twice; `npm test` passes"
+  - status: Open
+- **V1** — Build the variety of G2 in the simulation: the new enemy type with its controller, the room events, the loot (chest content and number of chests) and the pace between rooms. Every random draw comes from the Seed, and the draws of earlier requirements do not change (`tenure#Requirements[RANDOM-FROM-SEED]`).
+  - role: Online
+  - gates: fresh-rounds, stated-values
+  - depends: G2
+  - area: "shared/sim.js, shared/tuning.js, shared/room.js, shared/enemyControllers.js, test/variety.test.js, test/chest.test.js"
+  - done: "`test/variety.test.js` shows: the new enemy appears from its first room by its threat; a room event follows from the Seed and repeats for the same Seed; a chest holds what CHEST-LOOT says; `test/chest.test.js` and `npm test` pass"
+  - status: Open
+- **B2** — Draw the boss and the variety: the stages of the Server (a look per stage), the Server's movement, the detonator and the explosion strip, the new enemy, the room events, the chest opening and loot, and the feel (hit sound, screen shake, boss entrance). Each is a manifest key with a fallback; sounds go through `client/src/sounds.js`.
+  - role: Assets
+  - gates: assets-complete, boss-case
+  - depends: G2
+  - area: "client/assets/**, client/src/assets.js, client/src/roundRenderer.js, client/src/sounds.js, design/assets-preview/**, test/assets.test.js, test/sounds.test.js"
+  - done: "every new key has `file` and `test/assets.test.js` checks it and its fallback; with the PNGs deleted the game still runs; screenshots or a short recording of the boss stages and the explosion are in the PR; no red outside THREAT-RED"
+  - status: Open
+- **R1** — Single player without computer Allies (SOLO-ROUND). Remove the Allies from the single-player round and everything that only they need there: tells, sabotage, accusation, their shots, HUD entries and the outcome of the Impostor. Keep the code that multiplayer needs if M14 says so. Update the tests of the removed behaviour with the requirement that G4 wrote, never silently.
+  - role: Online
+  - gates: one-game, allies
+  - depends: G4
+  - area: "shared/sim.js, shared/scene.js, shared/allyControllers.js, client/src/round.js, client/src/roundRenderer.js, server/session.js, test/sim.test.js, test/scene.test.js, test/lobby.test.js, test/net.test.js"
+  - done: "`createRound` for single player has no Ally; a test shows it and the round can still be won and lost; the multiplayer behaviour is the one of M14 and tested; `npm test` passes"
+  - status: Blocked
+- **Q8** — Checks for the boss and the variety, added to Q3: in test mode the fight starts at each stage and the stage change, the movement and the detonation are seen; four seeds give at least three different room maps; chests give what the rules say.
+  - role: QualityControl
+  - gates: boss-case, fresh-rounds
+  - depends: B1, V1
+  - area: "verification/**, test/e2e/**"
+  - done: "`npm run verify:e2e -- <url>` has a case per stage of the boss and prints Passed on a candidate with B1 and V1 and Failed on one without them"
+  - status: Open
+- **Q9** — Adapt the gates and cases to M13 and M14: `allies`, `impostor-case`, `jam-case`, `sabotage-case`, `sabotage-pace` and the cases of `tenure.verification` say what holds in single player and what in multiplayer, as G4 wrote it.
+  - role: QualityControl
+  - gates: allies, impostor-case, jam-case, sabotage-case, sabotage-pace
+  - depends: G4
+  - area: "aim/tenure/verification/**, verification/**, test/e2e/**"
+  - done: "each gate named here checks what G4 states, no gate demands a computer Ally in single player, and `node scripts/rotation-status.js --check` passes"
+  - status: Blocked
 - **Q1** — Adopt the gates. Write the rows of Record NewGate into `tenure.verification#Record:QualityGate`, or reject each one with a reason. Set `unit-tests` to blocking, because TESTED-BUILD now exists in `tenure.release`. Bring `verification/HANDOFF.md` up to `main` (its status table is from `66afce094275`).
   - role: QualityControl
   - gates: all
   - area: "aim/tenure/verification/**, verification/**"
   - done: "Record QualityGate holds every adopted gate; `verification/HANDOFF.md` names `668e2e12323c` or newer and a status per gate"
-  - status: Open
+  - status: Done
 - **Q2** — `verification/smoke.sh <image-ref>`: start the image by digest with `--memory 192m --cap-drop ALL`. Then check image-contract, version-visible, name-entry (alias with key), result-case (one won and one lost result via `/api/results` in test mode, order checked), container-health and results-kept (recreate the container). It prints `Passed`/`Failed` per gate id and exits 1 on any failed blocking gate.
   - role: QualityControl
   - gates: image-contract, version-visible, name-entry, result-case, results-kept, container-health
@@ -218,20 +325,20 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: e2e-smoke, controls, room-flow, weapons, allies, win-case, loss-case, jam-case, impostor-case, assets-complete, assets-scale
   - area: "verification/**, test/e2e/**"
   - done: "`npm run verify:e2e -- <url>` runs every case, names seed and test-mode settings (REPEATABLE) and writes a JSON report with one CaseResult per gate; it passes against `668e2e12323c` for every gate whose Record Decision is not pending"
-  - status: Open
+  - status: Done
 - **Q4** — Fix finding D4 in `shared/enemyAI.js` after Decision M1, and confirm the chest in `blocksSight` (Development's change in PR #18).
   - role: QualityControl
   - gates: enemy-ai
   - depends: M1
   - area: "shared/enemyAI.js, test/enemyAI.test.js"
   - done: "`test/enemyAI.test.js` has a D4 test that passes; same seed and inputs give the same actions twice (test)"
-  - status: Open
+  - status: Done
 - **Q5** — Fix the Windows test: `test/tuning.test.js` line 55 turns `\r\n` into `\r\r\n` on a CRLF checkout. Normalise first: `aim.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')`.
   - role: QualityControl
   - gates: unit-tests
   - area: "test/tuning.test.js"
   - done: "`npm test` passes with `core.autocrlf=true` on Windows and on Linux in CI"
-  - status: Open
+  - status: Done
 - **Q6** — First Evidence. Run every gate on the candidate that Management names in CloseRotation. Record one `qc-evidence` issue with the template, then a `qc-delivery` issue after the delivery. Create the labels `qc-evidence`, `qc-delivery`, `qc-finding` and one label per role (they are missing today).
   - role: QualityControl
   - gates: all Candidate and Delivery gates
@@ -283,6 +390,13 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "this file, README.md"
   - done: "every row here is Done or Blocked with a named reason; the README links this intent"
   - status: Open
+- **G1** — Logo, loading screen and start screen in Style ServerRoom (GAME-DESIGN-ROLE, proposed). The logo is the mark beside "THE ART OF" over "TENURE" (`tenure.gameplay` LOGO). A loading screen with a progress bar that follows the real loading of textures and fonts (LOADING). The start screen of View StartScreen shows the logo, the premise, the Alias and the start action over a dimmed server room drawn from the game textures. The README shows the logo as a banner; Management places it, because README is in its area. Built on branch `game-design/logo-start-screen`, pull request #28. `client/index.html` and `client/src/main.js` belong to no package of this rotation; G1 changes their start part only and keeps every id the tests use.
+  - role: GameDesign
+  - gates: name-entry, version-visible, landing
+  - depends: M10
+  - area: "client/start.css, client/src/startScreen.js, client/assets/logo/**, client/assets/fonts/**, design/logo/**, design/README.md, client/index.html, client/src/main.js"
+  - done: "at `/` the loading screen ends in the start screen with the logo; Enter or the button Single player opens a round, the button Multiplayer opens the lobby (LANDING) and Back returns to the start screen; no red on these screens (THREAT-RED); `npm test` passes; screenshots of the loading and start screen at 1440 × 900 and 390 × 844 in the pull request"
+  - status: InProgress
 
 ## Record: Handoff
 
@@ -294,8 +408,9 @@ What one role must hand to another before the receiver's package can be done. Ea
 
 ```schema
 id: string required unique key
-giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
-receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
+receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
+from_package: string required
 gives: string required
 for_package: string required
 ready_when: string required
@@ -307,6 +422,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H1** — Decision M1: sight wins over distance for the drone.
   - giver: Management
   - receiver: QualityControl
+  - from_package: "decision M1"
   - gives: "`tenure.gameplay#Requirements[DRONE-DISTANCE]` (proposed 2026-12-03)"
   - for_package: Q4
   - ready_when: "DRONE-DISTANCE says a drone never gives up sight to gain distance"
@@ -314,55 +430,63 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H2** — Decisions M1 to M3: drone rule, shot speeds, body radii.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M1, decision M2, decision M3"
   - gives: "DRONE-DISTANCE; Tuning rows serverShotSpeedTilesPerSec, serverShotRangeTiles, allyShotSpeedTilesPerSec, slideBotBodyRadiusTiles, serverBodyRadiusTiles"
   - for_package: O6
   - ready_when: "the five Tuning rows are in `tenure.gameplay` and `shared/tuning.js`; `test/tuning.test.js` passes"
-  - status: Ready
+  - status: Received
 - **H3** — Decision M5: a human Controller is shown only at the end.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M5"
   - gives: "`tenure.online#Requirements[CONTROLLER-HIDDEN]`"
   - for_package: O4
   - ready_when: "CONTROLLER-HIDDEN exists in `tenure.online`"
-  - status: Ready
+  - status: Received
 - **H4** — Decision M6: one image, SQLite by default, PostgreSQL with `DATABASE_URL`.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M6"
   - gives: "`tenure.online#Requirements[ONLINE-STORE]` and `tenure#Requirements[STORE-LOCAL]` as amended"
   - for_package: O1
   - ready_when: "ONLINE-STORE names `/api/health` 503 and the copy script"
-  - status: Ready
+  - status: Received
 - **H5** — Decision M7: at most 20 KB/s per browser with 10 clients.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M7"
   - gives: "`tenure.online#Requirements[STATE-BUDGET]`"
   - for_package: O2
   - ready_when: "STATE-BUDGET exists in `tenure.online`"
-  - status: Ready
+  - status: Received
 - **H6** — The retention check of `deploy/smoke-test.sh` without `/api/levels`. Online asks Deployment.
   - giver: Deployment
   - receiver: Online
+  - from_package: "E3"
   - gives: "`deploy/smoke-test.sh` that uses only `/api/aliases`, `/api/results` and `/api/leaderboard`"
   - for_package: O5
   - ready_when: "`grep -n \"api/levels\" deploy/smoke-test.sh` finds nothing on `main` and Build image is green"
-  - status: Ready
+  - status: Received
 - **H7** — The D4 fix in the drone controller. Online asks Quality Control.
   - giver: QualityControl
   - receiver: Online
+  - from_package: "Q4"
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
-  - status: Waiting
+  - status: Ready
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
+  - from_package: "O3"
   - gives: "tests of `test/lobby.test.js` and `test/net.test.js` whose names contain the gate ids online-round, online-visible-state and online-reconnect"
   - for_package: Q3
   - ready_when: "`npm test` lists one test per online gate id"
-  - status: Waiting
+  - status: Ready
 - **H9** — Texture files for the asset gates. Quality Control asks Assets.
   - giver: Assets
   - receiver: QualityControl
+  - from_package: "A1, A2"
   - gives: "`client/assets/manifest.json` with `file` set for every `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5` key"
   - for_package: Q3
   - ready_when: "the check of gate assets-complete passes on `main`"
@@ -370,13 +494,15 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H10** — The browser checks as one command for the pipeline. Deployment asks Quality Control.
   - giver: QualityControl
   - receiver: Deployment
+  - from_package: "Q3"
   - gives: "`npm run verify:e2e -- <url>` with a JSON report and an exit code"
   - for_package: E1
   - ready_when: "the command runs against a locally started image and exits 0 on a good image and 1 on a broken one"
-  - status: Waiting
+  - status: Ready
 - **H11** — The Evidence for the first delivery. Deployment asks Quality Control.
   - giver: QualityControl
   - receiver: Deployment
+  - from_package: "Q6"
   - gives: "link of a `qc-evidence` issue that names the candidate version and has verdict Passed"
   - for_package: E4
   - ready_when: "the issue exists, names the version of the candidate, and its verdict is Passed"
@@ -384,6 +510,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H12** — The delivered version. Quality Control asks Deployment, for the `qc-delivery` issue.
   - giver: Deployment
   - receiver: QualityControl
+  - from_package: "E4"
   - gives: "`https://<TENURE_HOST>/version.json` shows the delivered version"
   - for_package: Q6
   - ready_when: "`curl https://<TENURE_HOST>/version.json` shows the version named in the Evidence"
@@ -391,9 +518,122 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H13** — The `DATABASE_URL` contract. Deployment asks Online.
   - giver: Online
   - receiver: Deployment
+  - from_package: "O1"
   - gives: "the image that reads `DATABASE_URL` and answers `/api/health` with 503 until the database is reached; the copy script"
   - for_package: E4
   - ready_when: "O1 is Done: `test/results.test.js` passes against both adapters"
+  - status: Waiting
+- **H14** — The delivery that Management records when it closes the rotation. Management asks Deployment.
+  - giver: Deployment
+  - receiver: Management
+  - from_package: "E4"
+  - gives: "the GitHub Release of the delivery with version, digest, Evidence link, time, deliverer and the replaced version"
+  - for_package: M3
+  - ready_when: "`gh release list` shows the release of the candidate named in CloseRotation"
+  - status: Waiting
+- **H16** — The new start flow and the seed function. Quality Control asks Online.
+  - giver: Online
+  - receiver: QualityControl
+  - from_package: "L1, S1"
+  - gives: "the landing with two choices and `shared/roundSeed.js` in use, on `main`"
+  - for_package: Q7
+  - ready_when: "`test/clientHtml.test.js` and `test/roundSeed.test.js` pass on `main`, and `?debug` shows a new seed per start"
+  - status: Waiting
+- **H17** — Decision M10: the shape of the landing.
+  - giver: Management
+  - receiver: Online
+  - from_package: "decision M10"
+  - gives: "`LANDING` in this intent and the rule for the lecture hall demo"
+  - for_package: L1
+  - ready_when: "LANDING exists in this intent and Decision M10 is `decided`"
+  - status: Ready
+- **H18** — Decision M10: the start screen has two choices. Game Design receives it from Management.
+  - giver: Management
+  - receiver: GameDesign
+  - from_package: "decision M10"
+  - gives: "`LANDING` in this intent: the first screen is the start screen of G1 with the buttons Single player and Multiplayer"
+  - for_package: G1
+  - ready_when: "LANDING exists in this intent and Decision M10 is `decided`"
+  - status: Ready
+- **H19** — The start screen with its two choices. Online asks Game Design.
+  - giver: GameDesign
+  - receiver: Online
+  - from_package: "G1"
+  - gives: "`client/src/startScreen.js` and `client/start.css` with the buttons Single player and Multiplayer, merged on `main`"
+  - for_package: L1
+  - ready_when: "`main` has `client/src/startScreen.js` with both buttons and the screenshots of G1 are in its pull request"
+  - status: Waiting
+- **H20** — Decision M12: two more map variants per room. Game Design receives it from Management.
+  - giver: Management
+  - receiver: GameDesign
+  - from_package: "decision M12"
+  - gives: "Decision M12 `decided`: the rooms get at least four variants"
+  - for_package: G3
+  - ready_when: "Decision M12 is `decided`"
+  - status: Ready
+- **H21** — Decision M4: repair keys and minigame pause. Game Design receives it from Management, as the base of the loot rules.
+  - giver: Management
+  - receiver: GameDesign
+  - from_package: "decision M4"
+  - gives: "Decision M4 `decided`: JAM-REPAIR and CONTROLS-LEGEND as built"
+  - for_package: G2
+  - ready_when: "Decision M4 is `decided`"
+  - status: Waiting
+- **H22** — Decisions M13 and M14: Allies and Impostor in single player and in multiplayer. Game Design receives them from Management.
+  - giver: Management
+  - receiver: GameDesign
+  - from_package: "decision M13, decision M14"
+  - gives: "Decision M13 (no computer Allies in single player, decided) and Decision M14 (what multiplayer keeps)"
+  - for_package: G4
+  - ready_when: "Decisions M13 and M14 are `decided`"
+  - status: Waiting
+- **H23** — The rules of the boss. Online asks Game Design.
+  - giver: GameDesign
+  - receiver: Online
+  - from_package: "G2"
+  - gives: "BOSS-STAGES, BOSS-MOVES, BOSS-DETONATE and BOSS-FINALE in `tenure.gameplay` with every number as a Tuning or Enemy row"
+  - for_package: B1
+  - ready_when: "the four requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
+  - status: Waiting
+- **H24** — The rules of the variety, the loot and the feel. Online asks Game Design.
+  - giver: GameDesign
+  - receiver: Online
+  - from_package: "G2"
+  - gives: "NEW-ENEMY, ROOM-EVENTS, CHEST-LOOT, CHEST-COUNT and FEEL-AND-PACE in `tenure.gameplay` with every number as a row"
+  - for_package: V1
+  - ready_when: "the five requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
+  - status: Waiting
+- **H25** — The rules of the boss and the variety for the look. Assets asks Game Design.
+  - giver: GameDesign
+  - receiver: Assets
+  - from_package: "G2"
+  - gives: "the stages, the detonation and the new enemy with their names, so that each gets a manifest key"
+  - for_package: B2
+  - ready_when: "BOSS-STAGES, BOSS-DETONATE, BOSS-FINALE and NEW-ENEMY exist in `tenure.gameplay`"
+  - status: Waiting
+- **H26** — The rewritten rules for Allies and Impostor. Online asks Game Design.
+  - giver: GameDesign
+  - receiver: Online
+  - from_package: "G4"
+  - gives: "ALLIES and the other requirements named in G4, each saying what holds in single player and in multiplayer"
+  - for_package: R1
+  - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
+  - status: Waiting
+- **H27** — The rewritten rules for Allies and Impostor. Quality Control asks Game Design.
+  - giver: GameDesign
+  - receiver: QualityControl
+  - from_package: "G4"
+  - gives: "the requirements of G4, so that the gates allies, impostor-case, jam-case, sabotage-case and sabotage-pace can be adapted"
+  - for_package: Q9
+  - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
+  - status: Waiting
+- **H28** — The boss and the variety on `main`. Quality Control asks Online.
+  - giver: Online
+  - receiver: QualityControl
+  - from_package: "B1, V1"
+  - gives: "`test/boss.test.js` and `test/variety.test.js` on `main`, and a test mode that starts the boss fight at a chosen stage"
+  - for_package: Q8
+  - ready_when: "both test files pass on `main`; the test mode starts the fight at each stage"
   - status: Waiting
 
 ## Process: RoleSwitch
@@ -417,6 +657,24 @@ What every agent does at the start of a session and again before it ends or befo
 
 - After the process, no row with your role as `receiver` is still `Waiting`, and no package of yours that is Done leaves a row of your `giver` role below `Ready` — [satisfies](aim:tenure.rotation_4#Requirements[ROLE-SWITCH])
 
+## Process: TakeOverRole
+
+### Summary
+
+What a team does when it takes a role in the middle of the rotation, so that the work continues where the previous team stopped.
+
+### Steps
+
+1. Run `git fetch --all --prune` and `gh pr list`. Merge `origin/main` into a new branch for your role. Read `AGENTS.md` and the section "Current rotation" of the README — [satisfies](aim:tenure.rotation_4#Requirements[TAKEOVER-START])
+2. Read the page of your role (README table, last column) and the rows of Record WorkPackage with your role. For every package that is not Done, find its branch and open pull request with the package id and read `git diff origin/main...<ref>`. Continue on that branch's work instead of starting again
+3. Read the rows of Record Handoff in which your role is giver or receiver, and every open issue with the label `handoff` for your role
+4. Run Process RoleSwitch from step 1 — [needs](aim:tenure.rotation_4#Process:RoleSwitch)
+5. Write in your first pull request who you are in this rotation (role and group) and the four lines of RoleSwitch step 7, so that the next change of role finds them — [satisfies](aim:tenure.rotation_4#Requirements[LEAVE-READY])
+
+### Ensures
+
+- A team that has read only the README, this intent and its role page knows its packages, what it must ask for, what it must hand over and what it waits for — [satisfies](aim:tenure.rotation_4#Requirements[TAKEOVER-START])
+
 ## Record: GateOwner
 
 ### Summary
@@ -427,7 +685,7 @@ Who makes each existing gate of `tenure.verification#Record:QualityGate` pass in
 
 ```schema
 gate: ref(tenure.verification#QualityGate.id) required unique key
-owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 seen: string required
 packages: string required
 ```
@@ -518,10 +776,10 @@ packages: string required
   - owner: Online
   - seen: "realized, not run"
   - packages: Q2, O1
-- **fresh-rounds**
+- **fresh-rounds** — The simulation draws everything from the Seed, but the client fixes the Seed through `?seed=` in the URL (finding of 2026-12-03).
   - owner: Online
-  - seen: "realized, not run"
-  - packages: Q3
+  - seen: "simulation met, client failed"
+  - packages: S1, L1, Q3, Q7
 - **same-digest**
   - owner: Deployment
   - seen: "not run, nothing delivered"
@@ -546,7 +804,7 @@ Gates Management proposes for what rotation 4 adds. Quality Control adopts or re
 ```schema
 id: string required unique key
 stage: enum(Build, Candidate, Delivery) required
-owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, GameDesign "Game Design") required
 blocking: boolean required
 checks: string required
 ```
@@ -578,6 +836,16 @@ checks: string required
   - owner: Deployment
   - blocking: true
   - checks: "tenure.release#Requirements[ROLLBACK]"
+- **landing** — After the Alias, the page shows a landing with the choices Single player and Multiplayer, and no map; Single player starts a round with one click and Multiplayer opens the lobby; the level viewer is on no screen.
+  - stage: Candidate
+  - owner: Online
+  - blocking: true
+  - checks: "tenure.rotation_4#Requirements[LANDING]"
+- **boss-case** — In test mode the fight against the Server starts at each stage: the attacks change at the stage boundary, the Server moves in the final room without entering a wall or cover, and the blast that the player sets off destroys it and wins the round.
+  - stage: Candidate
+  - owner: Online
+  - blocking: false
+  - checks: "tenure.rotation_4#Requirements[BOSS-FIGHT]"
 - **online-round** — Two browsers join one round by its code and see the same room. The game server decides every Hit and the outcome, and stores the Result itself.
   - stage: Candidate
   - owner: Online
@@ -667,6 +935,37 @@ status: enum(open, decided) required
   - by: "day 3"
   - recommendation: "No diagonal step past a cover corner."
   - status: open
+
+- **M10** — The start flow: what a player sees first after the Alias (finding of 2026-12-03).
+  - owner: "tenure.rotation_4 LANDING"
+  - by: "decided with LANDING"
+  - recommendation: "A landing with two choices, Single player and Multiplayer. The lecture hall demo stays reachable at `?demo=1` and as one small secondary link. The level viewer goes."
+  - status: decided
+- **M11** — May a player type a Seed for a normal round, for example to challenge a friend?
+  - owner: "tenure RANDOM-FROM-SEED, TEST-MODE"
+  - by: "day 3; blocks nothing: S1 fixes the fault whichever way this goes"
+  - recommendation: "No. A normal round always draws a fresh Seed, as RANDOM-FROM-SEED states. The outcome screen shows the Seed of the round that ended, so a tester or a curious player can read it; typing a Seed stays a test-mode function."
+  - status: open
+- **M12** — Each room has only two map variants (and a mirror) in `design/rooms/rooms.json`, so rounds can feel alike even with fresh Seeds.
+  - owner: "tenure.gameplay ROOM-MAPS, Record RoomPlan"
+  - by: "rotation 5; blocks nothing"
+  - recommendation: "Yes, in this rotation: the human asked for more variety on 2026-12-03. Add two more variants per room (G3, checked with `node design/rooms/check.js`)."
+  - status: decided
+- **M13** — Does a single-player round keep the three computer Allies?
+  - owner: "tenure.gameplay ALLIES, tenure.rotation_4 SOLO-ROUND"
+  - by: "decided by the human, 2026-12-03; blocks G4, R1, Q9"
+  - recommendation: "No. A single-player round has no computer Ally; the player fights alone. Game Design rewrites the rules that name Allies as `proposed` (G4); nobody removes code before G4 is done."
+  - status: decided
+- **M14** — What does multiplayer keep of Allies and the Impostor, now that single player has none?
+  - owner: "tenure.gameplay IMPOSTOR-ONE, tenure.online REMOTE-CONTROLLER"
+  - by: "before G4 starts; blocks G4, R1, Q9"
+  - recommendation: "Multiplayer keeps them: a round has the Impostor as one human player among the others, with tells, sabotage and accusation as written, and no computer Ally. In single player the Impostor, the tells, the sabotage and the accusation do not exist, and the round is won by destroying the Server. Game Design (G4) says exactly what changes."
+  - status: open
+- **M15** — How does the player destroy the boss at the end?
+  - owner: "tenure.gameplay BOSS-DETONATE, BOSS-FINALE"
+  - by: "decided by the human, 2026-12-03; blocks G2"
+  - recommendation: "The player sets off the blast themselves in the last stage of the fight, after which the Server is destroyed in an explosion sequence. What the player does (key, place, charge, time window) and every number is for Game Design (G2); it is not guessed here."
+  - status: decided
 
 ## Record: ProposedValue
 
@@ -777,7 +1076,7 @@ How Management closes rotation 4 and hands it over.
 1. Choose the candidate: the newest `main` image after every Open work package is Done or Blocked with a reason, and every row of Record Handoff is `Received` or named as open in the handoff. Name its version and digest.
 2. Quality Control runs `verification/smoke.sh` and the browser checks against that digest, and records the Evidence (Q6).
 3. Deployment delivers that digest with the Evidence link (E4). Quality Control records the delivery check.
-4. Management sets every status here, writes the open rows and Decisions as the handoff for rotation 5, and links this intent in the README.
+4. Management sets every status here, writes the open rows, open Handoff rows and Decisions as the handoff for rotation 5, creates the intent of the next rotation from them, and names it in the README section "Current rotation" so that `AGENTS.md` rule 10 and Process TakeOverRole find it.
 
 ### Ensures
 

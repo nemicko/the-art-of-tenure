@@ -5,7 +5,9 @@ import WebSocket from 'ws';
 import { createApp } from '../server/app.js';
 import { openDatabase } from '../server/db.js';
 import { attachOnline } from '../server/net.js';
-import { TUNING } from '../shared/tuning.js';
+import { stateDecoder } from '../shared/protocol.js';
+import { enterRoom } from '../shared/sim.js';
+import { FINAL_ROOM, TUNING } from '../shared/tuning.js';
 
 const roomsData = JSON.parse(readFileSync(new URL('../design/rooms/rooms.json', import.meta.url), 'utf8'));
 let server;
@@ -27,6 +29,7 @@ before(async () => {
     db,
     roomsData,
     version: 'v-net',
+    draw: () => null, // the tests give the roles themselves with session.give()
     autoStart: false, // the tests drive the steps themselves
     onResult: (r) => db.insertResult({ id: `online-test-${++n}-xxxxxxxx`, ...r }),
   });
@@ -42,8 +45,13 @@ const register = async (alias) => (await fetch(`${http}/api/aliases`, { method: 
 /** A browser: connects, logs in and keeps every message. */
 async function browser(alias, key, { login = true } = {}) {
   const sock = new WebSocket(ws);
-  const b = { sock, got: [], closed: false };
-  sock.on('message', (d) => b.got.push(JSON.parse(String(d))));
+  const b = { sock, got: [], bytes: 0, closed: false };
+  const decode = stateDecoder();
+  sock.on('message', (d) => {
+    const m = JSON.parse(String(d));
+    if (m.t === 'state') b.bytes += d.length;
+    b.got.push(m.t === 'state' ? decode(m) : m);
+  });
   sock.on('close', () => (b.closed = true));
   await new Promise((r) => sock.once('open', r));
   b.send = (m) => sock.send(JSON.stringify(m));
@@ -102,7 +110,7 @@ test('bad messages are answered, too-large ones close the connection', async () 
   await b.waitFor(() => b.closed);
 });
 
-test('two browsers play one round: the host moves the player, the guest moves a claimed Ally', async () => {
+test('two browsers play one round: the host moves the player, the guest moves a drawn Ally', async () => {
   const h = await register('Net Host');
   const g = await register('Net Guest');
   const host = await browser(h.alias, h.key);
@@ -111,8 +119,7 @@ test('two browsers play one round: the host moves the player, the guest moves a 
   const { code } = await host.waitFor((m) => m.t === 'created');
   guest.send({ t: 'join', code });
   await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
-  guest.send({ t: 'claim', actor: 'a1' });
-  await host.waitFor((m) => m.t === 'lobby' && m.members.some((x) => x.actor === 'a1'));
+  net.lobby.sessions.get(code).give(g.alias, 'a1');
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
 
@@ -130,7 +137,7 @@ test('two browsers play one round: the host moves the player, the guest moves a 
   const v1 = host.last('state').view;
   assert.ok(v1.player.x > v0.player.x + 1, 'the player moved');
   const a1 = (v) => v.allies.find((a) => a.id === 'a1');
-  assert.ok(a1(v1).y > a1(v0).y + 1, 'the claimed Ally moved as its guest sent');
+  assert.ok(a1(v1).y > a1(v0).y + 1, 'the drawn Ally moved as its guest sent');
   assert.ok(Math.abs(a1(v1).x - a1(v0).x) < 0.01);
   assert.equal(guest.last('state').view.tick, v1.tick);
 
@@ -168,9 +175,10 @@ test('the game server runs the steps by itself at the simulation rate and sends 
   const a = await (await fetch(`http://127.0.0.1:${port}/api/aliases`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ alias: 'Net Timer' }) })).json();
   const sock = new WebSocket(`ws://127.0.0.1:${port}/ws`);
   const states = [];
+  const decode = stateDecoder();
   sock.on('message', (d) => {
     const m = JSON.parse(String(d));
-    if (m.t === 'state') states.push(m.view);
+    if (m.t === 'state') states.push(decode(m).view);
   });
   await new Promise((r) => sock.once('open', r));
   sock.send(JSON.stringify({ t: 'hello', alias: a.alias, key: a.key }));
@@ -195,8 +203,7 @@ test('a player whose connection drops comes back to the round with their role an
   const { code } = await host.waitFor((m) => m.t === 'created');
   guest.send({ t: 'join', code });
   await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
-  guest.send({ t: 'claim', actor: 'a2' });
-  await guest.waitFor((m) => m.t === 'lobby' && m.members.some((x) => x.actor === 'a2'));
+  net.lobby.sessions.get(code).give(g.alias, 'a2');
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
   await pump(5);
@@ -227,7 +234,7 @@ test('a player who stays away too long is removed and the Actor is free again', 
   const { code } = await host.waitFor((m) => m.t === 'created');
   guest.send({ t: 'join', code });
   await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
-  guest.send({ t: 'claim', actor: 'a3' });
+  net.lobby.sessions.get(code).give(g.alias, 'a3');
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
   guest.sock.terminate();
@@ -298,7 +305,7 @@ test('online-round: two browsers join by code, see the same room, and the game s
   s.allies.forEach((a, i) => Object.assign(a, { x: 10.5 + i, y: 1.5 }));
   await pump(1);
   await r.guest.waitFor((m) => m.t === 'state');
-  const shared = ({ view: { you, free, ...rest } }) => rest; // `you` and `free` are about the browser itself
+  const shared = ({ view: { you, ...rest } }) => rest; // `you` is about the browser itself
   assert.deepEqual(shared(r.guest.last('state')), shared(r.host.last('state')), 'both browsers see the same state');
 
   // What a browser claims about the state changes nothing.
@@ -348,8 +355,7 @@ test('online-visible-state: no message names the Impostor before its player may 
     const session = await r.start();
     const s = session.state;
     const imp = s.impostorId;
-    r.guest.send({ t: 'claim', actor: imp });
-    await flush(r.guest);
+    net.lobby.sessions.get(r.code).give(r.g.alias, imp);
     Object.assign(s, { roomNumber: 3, enemies: [], time: 25, tick: 1500 });
     r.guest.send({ t: 'input', sabotage: 'weapon-jam' }); // a human Impostor starts the tell itself
     await flush(r.guest);
@@ -380,8 +386,7 @@ test('online-visible-state: no message names the Impostor before its player may 
 test('online-reconnect: a browser that returns within 30 s gets its role back, after 30 s the role is free', async () => {
   for (const [seconds, kept] of [[29, true], [31, false]]) {
     const r = await pair(`Gate Back ${seconds}`);
-    r.guest.send({ t: 'claim', actor: 'a2' });
-    await flush(r.guest);
+    net.lobby.sessions.get(r.code).give(r.g.alias, 'a2');
     const session = await r.start();
     const s = session.state;
     s.enemies = [];
@@ -408,5 +413,66 @@ test('online-reconnect: a browser that returns within 30 s gets its role back, a
     again.sock.close();
     await again.waitFor(() => again.closed);
     await r.close();
+  }
+});
+
+const BYTES_PER_SECOND = 20_000; // tenure.online STATE-BUDGET (tenure.rotation_4 M7), 20 KB/s
+
+test('online-load: with 10 clients every browser gets at most 20 KB/s in every room, and rebuilds the full state', async (t) => {
+  const people = [];
+  for (let i = 0; i < 10; i++) {
+    const p = await register(`Gate Load ${i}`);
+    people.push({ alias: p.alias, b: await browser(p.alias, p.key) });
+  }
+  const [host, ...guests] = people;
+  host.b.send({ t: 'create', seed: 'load1' });
+  const { code } = await host.b.waitFor((m) => m.t === 'created');
+  for (const g of guests) g.b.send({ t: 'join', code });
+  await host.b.waitFor((m) => m.t === 'lobby' && m.members.length === 10);
+  host.b.send({ t: 'start' });
+  for (const p of people) await p.b.waitFor((m) => m.t === 'lobby' && m.started);
+  const session = net.lobby.sessions.get(code);
+  const s = session.state;
+  guests.slice(0, 3).forEach((g, i) => session.give(g.alias, `a${i + 1}`)); // 4 players, 6 spectators
+
+  const SECONDS = 10;
+  let worst = 0;
+  for (let room = 1; room <= FINAL_ROOM; room++) {
+    enterRoom(s, room, room === FINAL_ROOM ? { enemies: ['drone', 'drone'] } : {}); // the two drones the Server calls
+    for (const p of people) p.b.bytes = 0;
+    const hps = new Map(s.enemies.map((e) => [e.id, e.hp]));
+    for (let i = 0; i < SECONDS * 60; i++) {
+      // Nobody dies, so that the room stays as full and busy as it can be.
+      s.player.hp = 100;
+      for (const a of s.allies) a.hp = 60;
+      for (const e of s.enemies) {
+        if (!hps.has(e.id)) hps.set(e.id, e.hp);
+        e.hp = hps.get(e.id);
+      }
+      if (s.server) s.server.hp = TUNING.serverMaxHealth;
+      const a = i / 20;
+      session.setInput(host.alias, { t: 'input', moveX: Math.cos(a), moveY: Math.sin(a), aimX: 9 + 5 * Math.cos(a), aimY: 7, fire: true });
+      guests.slice(0, 3).forEach((g, n) => session.setInput(g.alias, { t: 'input', moveX: Math.sin(a + n), moveY: Math.cos(a), aimX: 9, aimY: 7, fire: true }));
+      net.step(); // sends the state every third step, as the running server does
+      if (i % 60 === 59) await new Promise((r) => setTimeout(r, 5));
+    }
+    assert.equal(s.outcome, null);
+    net.broadcast();
+    for (const p of people) {
+      await p.b.waitFor((m) => m.t === 'state' && m.view.roomNumber === room && m.view.tick === s.tick);
+      const want = JSON.parse(JSON.stringify(session.viewFor(session.members.get(p.alias)), (_k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)));
+      assert.deepEqual(p.b.last('state').view, want, 'the changes rebuild exactly the view of this player');
+    }
+    const rates = people.map((p) => p.b.bytes / SECONDS);
+    worst = Math.max(worst, ...rates);
+    t.diagnostic(`room ${room}: ${s.enemies.length} enemies, ${Math.round(Math.max(...rates))} bytes/s per client (most)`);
+  }
+  t.diagnostic(`limit ${BYTES_PER_SECOND}, worst ${Math.round(worst)} bytes/s`);
+  assert.ok(worst <= BYTES_PER_SECOND, `${Math.round(worst)} bytes/s is above ${BYTES_PER_SECOND}`);
+
+  host.b.send({ t: 'leave' });
+  for (const p of people) {
+    p.b.sock.close();
+    await p.b.waitFor(() => p.b.closed);
   }
 });

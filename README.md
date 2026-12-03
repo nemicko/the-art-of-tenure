@@ -1,12 +1,39 @@
-# The Art of Tenure
+<h1 align="center"><img src="design/logo/banner.png" alt="The Art of Tenure" width="100%"></h1>
+
+<p align="center"><b>A satirical top-down browser shooter.</b> A faculty member fights through campus to shut down the AI server that is replacing the faculty – while one of the colleagues at their side secretly works for it.</p>
+
+<p align="center">
+  <a href="https://the-art-of-tenure-druw3.ondigitalocean.app/"><b>▶ Play in the browser</b></a> ·
+  <a href="#running-the-scaffold">Run locally</a> ·
+  <a href="aim/tenure/gameplay/tenure.gameplay.aim">Game rules</a> ·
+  <a href="aim/tenure/rotation_4/tenure.rotation_4.aim">Work of rotation 4</a> ·
+  <a href="AGENTS.md">How we work</a>
+</p>
 
 ## Domain
 
 https://the-art-of-tenure-druw3.ondigitalocean.app/
 
-## Next round
+## Current rotation
 
-The [Hörsaal demo intent](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim) defines the next round and its acceptance in AIM v7. The [role index](docs/work-packages/hoersaal-demo/README.md) links to each work package.
+**Rotation 4.** Who does what, how it is checked and when it is done: [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim). The earlier round, the [Hörsaal demo](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim), is finished; its [role index](docs/work-packages/hoersaal-demo/README.md) stays for reference. When a new rotation starts, Management changes this section to its intent (`tenure.rotation_4` CloseRotation step 4), and `AGENTS.md` rule 10 follows the link.
+
+**Oversight runs by itself.** The workflow [Rotation check](.github/workflows/rotation-check.yml) checks the records of the rotation on every pull request and writes the issue "Management overview" (label `management`) twice a day: what to request, receive and unblock, and which pull requests are open. Check by hand with `node scripts/rotation-status.js --check`. Name branches `<role>/<package id>-<short name>`.
+
+**New team or new role? Start here.**
+
+1. Fetch and merge `origin/main`, then read `AGENTS.md`.
+2. Find your role in the table and read the page in its last column.
+3. Run [`tenure.rotation_4#Process:TakeOverRole`](aim/tenure/rotation_4/tenure.rotation_4.aim). It ends in `RoleSwitch`, which tells you what to ask for, what to hand over and what to wait for.
+
+| Role | Work packages | Read first |
+| --- | --- | --- |
+| Development · Assets | A1 to A4, B2 | [`design/HANDOFF.md`](design/HANDOFF.md) (Textures), [`client/assets/README.md`](client/assets/README.md) |
+| Development · Online | O1 to O7, L1, S1, B1, V1, R1 | [`development/HANDOFF.md`](development/HANDOFF.md), [`docs/tasks/T20.md`](docs/tasks/T20.md) |
+| Quality Control | Q1 to Q9 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
+| Deployment | E1 to E4 | [`deploy/README.md`](deploy/README.md), section Deployment of [`development/HANDOFF.md`](development/HANDOFF.md) |
+| Game Design (proposed) | G1 to G4 | [`design/README.md`](design/README.md), View StartScreen of [`tenure.gameplay`](aim/tenure/gameplay/tenure.gameplay.aim) |
+| Management | M1 to M3, Record Decision | [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim) itself |
 
 ## Running the scaffold
 

@@ -8,7 +8,29 @@ services:
     restart: unless-stopped
     environment:
       TENURE_VERSION: ${TENURE_VERSION:-unknown}
-      TENURE_DATA_DIR: /data
+      # The server reads its SQLite file from DB_PATH; the Dockerfile sets
+      # the same value. It lies on the volume game-data, so it is kept.
+      DB_PATH: /data/tenure.sqlite
+      # TENURE_TEST_MODE must stay unset: test mode is never on at the shared
+      # URL (tenure TEST-MODE). deploy.sh rejects a version that reports it.
+    # The same check as the HEALTHCHECK in the Dockerfile. It is repeated here
+    # so that an older image without one is checked too. $$ leaves the variable
+    # to the container's shell. Healthy within 30 s (gate container-health).
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -qO- -T 2 "http://127.0.0.1:8080/version.json" | grep -qF "\"version\":\"$${TENURE_VERSION}\""
+          && wget -qO- -T 2 "http://127.0.0.1:8080/api/health" | grep -qF '"ok":true'
+      interval: 5s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    # Read-only root file system. The game writes only its database to /data
+    # (named volume, kept across deliveries) and SQLite temp files to /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
     volumes:
       - game-data:/data
     mem_limit: 192m
@@ -30,7 +52,11 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     mem_limit: 96m
-    depends_on: [game]
+    # The proxy starts only once the game is healthy. After a reboot the
+    # Docker daemon restarts both containers without this wait.
+    depends_on:
+      game:
+        condition: service_healthy
 
 volumes:
   game-data:

@@ -4,27 +4,30 @@ kind: intent
 parent: tenure
 nature: process
 status: draft
-owner: "Group 3 — Deployment"
+owner: "Deployment"
 ---
 
 # Release delivery
 
 ## Summary
 
-Delivery of a checked version to the shared browser-game environment. A version is one build of the game, identified once and handed over unchanged from verification to the shared browser URL. Anyone on the team can tell from the shared URL which version is running and look up how it was checked.
+Delivery of the game to the shared browser-game environment in two stages. The continuous stage delivers every build of `main` that passed its automated checks, by itself. The stable stage delivers a version that Quality Control has checked, started by a Deployer, and records it as a release. A version is one build of the game, identified once and handed over unchanged from the build to verification and to the shared browser URL. Anyone on the team can tell from the shared URL which version is running and look up whether and how it was checked.
 
 ## Requirements
 
-- **RELEASE-URL** — The shared browser-game URL serves the version identified in the release record. — from: proposed by Codex, 2026-12-01
+- **RELEASE-URL** — The shared browser-game URL is `https://the-art-of-tenure-druw3.ondigitalocean.app`. It serves the version that was delivered last: the newest build of `main`, or a stable release after a Deployer delivered one, until the next build of `main` is delivered. — from: proposed by Codex, 2026-12-01; URL from the project README, 2026-12-03; two stages by decision of the lecturer and the team, 2026-12-03; proposed by Deployment
 - **RELEASE-ID** — Every version carries one version identifier that names exactly one build of the game and the source revision it was built from. — from: proposed by Claude, 2026-12-01
-- **CHECKED-ONLY** — Only a version whose verification evidence from Quality Control records a passed round check for that same version identifier is delivered to the shared browser URL. — from: proposed by Claude, 2026-12-01
-- **SAME-BUILD** — The build delivered to the shared browser URL is the build that was verified, not a rebuild of the same source revision. — from: proposed by Claude, 2026-12-01
+- **CONTINUOUS-DELIVERY** — Every build of `main` that passed Build image is delivered to the shared browser URL without a person starting it. It is delivered by its image digest, the game is restarted on that image, the shared URL is checked for its version identifier, and a failed delivery is rolled back. An older build is never delivered over a newer one. The game is restarted also when the digest is the one that runs already. While the delivery target is not set up, or while the team has switched this stage off for DigitalOcean App Platform, this stage delivers nothing and reports that without failing. — from: decision of the lecturer and the team, 2026-12-03; proposed by Deployment; restart of an unchanged digest and the switch for App Platform proposed by Deployment, 2026-12-03, after review
+- **CHECKED-ONLY** — Only a version whose verification evidence from Quality Control records a passed round check for that same version identifier is delivered as a stable release. — from: proposed by Claude, 2026-12-01; limited to stable releases by decision of the lecturer and the team, 2026-12-03; proposed by Deployment
+- **EVIDENCE-FORM** — Deploy release reads the verification evidence of a stable release in one form and refuses the release unless the evidence is an issue of this repository that carries the label `qc-evidence`, was opened by a team member with access to the repository other than the Deployer who starts the delivery, names the version identifier in its title, states `Version`, `Digest` and `Verdict: Passed` each on one line of its own, shows the outcome Passed for every gate it lists as blocking, and whose text was never edited after it was opened. Which gates are listed and which are blocking is Quality Control's decision. Until Quality Control's evidence template has those three lines, every stable release is refused with an error that names this form. — from: proposed by Deployment, 2026-12-03; worded as what Deploy release reads, the Deployer's own evidence excluded, after review, 2026-12-03; the form is a proposal to Quality Control for its template
+- **SAME-BUILD** — Every delivery starts the image by its digest, never by a tag alone. The continuous stage starts the digest that Build image tested and pushed. The stable stage starts the digest named in the verification evidence and refuses a version identifier that names another digest by now. No stage delivers a rebuild of the same source revision. A rollback, too, starts what ran before by its digest. — from: proposed by Claude, 2026-12-01; extended to both stages by decision of the lecturer and the team, 2026-12-03; proposed by Deployment; rollback by digest proposed by Deployment, 2026-12-03, after review
+- **STABLE-TAG** — The image tag `stable` names only a digest that passed CHECKED-ONLY and was confirmed at the shared browser URL. The tag `latest` names the newest build of `main`. The tag of a version identifier is never moved. — from: decision of the lecturer and the team, 2026-12-03; proposed by Deployment
 - **TESTED-BUILD** — A version is handed over to Quality Control only after its automated tests passed and its started container reported that version and kept stored data when recreated. — from: proposed by Claude, 2026-12-01
 - **CONTAINER** — The game is delivered as a container image. — from: course requirement for the deployment group, 2026-12-01
 - **VERSION-VISIBLE** — A player at the shared browser URL can see the running version identifier, and the team can read it at the same URL without playing a round. — from: proposed by Claude, 2026-12-01
-- **RELEASE-RECORD** — Every delivery is recorded with its version identifier, its verification evidence, when it was delivered, who delivered it and which release it replaced. — from: proposed by Claude, 2026-12-01
-- **RESULTS-KEPT** — Leaderboard results recorded before a delivery are still shown in the shared leaderboard after it. — from: proposed by Claude, 2026-12-01
-- **ROLLBACK** — When a delivered version does not serve a playable round at the shared browser URL, the previously delivered version is served again and the release record says which version is running. — from: proposed by Claude, 2026-12-01
+- **RELEASE-RECORD** — Every stable release is recorded with its version identifier, its verification evidence, when it was delivered, who delivered it and which version it replaced. A delivery of the continuous stage is recorded in the summary of its run with its version identifier, its image digest and the version it replaced. — from: proposed by Claude, 2026-12-01; continuous stage by decision of the lecturer and the team, 2026-12-03; proposed by Deployment
+- **RESULTS-KEPT** — Leaderboard results recorded before a delivery are still shown in the shared leaderboard after it. On DigitalOcean App Platform, which keeps no files of the container, this holds only while the game stores its results in the database named by `DATABASE_URL`. Until the delivered image supports `DATABASE_URL` and the app sets it, every delivery to App Platform empties the leaderboard; each such delivery warns about it, and the team can switch the continuous stage off for App Platform. — from: proposed by Claude, 2026-12-01; note on App Platform proposed by Deployment, 2026-12-03, after tenure.rotation_4 decision M6; data loss until O1 noted by Deployment, 2026-12-03, after review
+- **ROLLBACK** — When a delivered version does not serve its version identifier and a playable round at the shared browser URL, what was served before is served again, in both stages, and the shared URL says which version is running. A Deployer can deliver the last stable release again at any time. — from: proposed by Claude, 2026-12-01; both stages by decision of the lecturer and the team, 2026-12-03; proposed by Deployment
 - **NO-SECRETS** — Access credentials for the shared environment are part of neither the delivered version nor the project repository. — from: proposed by Claude, 2026-12-01
 
 ## Persona: Deployer
@@ -35,13 +38,13 @@ A member of the deployment group who hands a checked version over to the shared 
 
 ### Access
 
-- Delivers a checked version — [invokes](aim:tenure.release#Process:DeliverRelease)
+- Delivers a checked version as a stable release — [invokes](aim:tenure.release#Process:DeliverRelease)
 
 ## Record: Release
 
 ### Summary
 
-One delivery of a version to the shared browser URL.
+One delivery of a stable release to the shared browser URL.
 
 ### Schema
 
@@ -68,37 +71,83 @@ replaces: ref(tenure.release#Release.version)
 
 ### Bindings
 
-- binds: `github:releases` — as: model — one GitHub Release per delivery, written by the Deploy release workflow
-- binds: `deploy/server/deploy.sh` — as: model — server-side log `/root/tenure/releases.log`
+- binds: `github:releases` — as: model — one GitHub Release per stable release, written by the Deploy release workflow
+- binds: `deploy/server/deploy.sh` — as: model — server-side log `/root/tenure/releases.log`, only with the delivery target `ssh`
+
+## Process: DeliverLatest
+
+### Summary
+
+The continuous stage: from a build of `main` that passed Build image to that build running at the shared browser URL. No person starts it and Quality Control has not checked the build.
+
+### Steps
+
+1. Take the version identifier of the finished Build image run and resolve its image digest — [satisfies](aim:tenure.release#Requirements[RELEASE-ID]), [satisfies](aim:tenure.release#Requirements[SAME-BUILD])
+2. Go on only when the tag `latest` names that digest — [satisfies](aim:tenure.release#Requirements[CONTINUOUS-DELIVERY])
+3. Start that digest at the shared browser URL in place of the running version, restarting the game also when the digest is unchanged, and keep the recorded leaderboard results; on DigitalOcean App Platform the results are kept only once the image supports `DATABASE_URL` and the app sets it, and until then the run warns that the leaderboard is emptied — [satisfies](aim:tenure.release#Requirements[CONTINUOUS-DELIVERY]), [satisfies](aim:tenure.release#Requirements[CONTAINER]), [satisfies](aim:tenure.release#Requirements[RESULTS-KEPT])
+4. Confirm at the shared browser URL that the version identifier shown is the delivered one, that a round can be started and that test mode is off — [satisfies](aim:tenure.release#Requirements[VERSION-VISIBLE]), [satisfies](aim:tenure.release#Requirements[RELEASE-URL])
+5. Write the version identifier, the digest and the replaced version into the summary of the run — [satisfies](aim:tenure.release#Requirements[RELEASE-RECORD])
+
+### Ensures
+
+- After a failed delivery, what was served before is served again — [satisfies](aim:tenure.release#Requirements[ROLLBACK])
+- No Release is recorded and the tag `stable` is not moved — [satisfies](aim:tenure.release#Requirements[STABLE-TAG])
+
+### On Error
+
+- When the delivery target is not set up, when the repository variable `DO_CONTINUOUS` is `off` for the target DigitalOcean App Platform, or when the tag `latest` names another digest, nothing is delivered and the run does not fail.
+- When what runs now cannot be named by its digest, nothing is delivered and the run fails, because a rollback could not start it again.
+- When step 3 or step 4 fails, what was served before is started again and the run fails.
+
+### Bindings
+
+- binds: `.github/workflows/deploy-latest.yml` — as: handler
+- binds: `deploy/deliver.sh` — as: handler — both delivery targets, the check of the shared URL and the rollback
+- binds: `deploy/deliver.test.sh` — as: test
+- binds: `deploy/pin-image.js` — as: handler — sets the digest in the DigitalOcean app spec
+- binds: `deploy/pin-image.test.js` — as: test
+- binds: `.do/app.yaml` — as: model — proposed app spec, not applied
+- binds: `.github/workflows/build.yml` — as: handler — builds the version and moves the tag `latest`
 
 ## Process: DeliverRelease
 
 ### Summary
 
-From a version handed over by Quality Control to that version running at the shared browser URL.
+The stable stage: from a version handed over by Quality Control to that version running at the shared browser URL, named `stable` and recorded as a release.
 
 ### Steps
 
 1. Take over the version identifier and the verification evidence handed over by Quality Control — [satisfies](aim:tenure.release#Requirements[RELEASE-ID])
-2. Confirm that the evidence records a passed round check for exactly this version identifier — [satisfies](aim:tenure.release#Requirements[CHECKED-ONLY])
-3. Start the verified container image at the shared browser URL in place of the running version, keeping the recorded leaderboard results — [satisfies](aim:tenure.release#Requirements[SAME-BUILD]), [satisfies](aim:tenure.release#Requirements[CONTAINER]), [satisfies](aim:tenure.release#Requirements[RESULTS-KEPT])
-4. Confirm at the shared browser URL that the version identifier shown is the delivered one and that a round can be started — [satisfies](aim:tenure.release#Requirements[VERSION-VISIBLE]), [satisfies](aim:tenure.release#Requirements[RELEASE-URL])
-5. Record the delivery — [mutates](aim:tenure.release#Record:Release), [satisfies](aim:tenure.release#Requirements[RELEASE-RECORD])
+2. Confirm that the evidence records a passed round check for exactly this version identifier, names the image digest that the version identifier resolves to and was not opened by the Deployer who starts the delivery — [satisfies](aim:tenure.release#Requirements[CHECKED-ONLY]), [satisfies](aim:tenure.release#Requirements[EVIDENCE-FORM]), [satisfies](aim:tenure.release#Requirements[SAME-BUILD])
+3. Start the verified container image at the shared browser URL in place of the running version, keeping the recorded leaderboard results; on DigitalOcean App Platform the results are kept only once the image supports `DATABASE_URL` and the app sets it, and until then the run warns that the leaderboard is emptied — [satisfies](aim:tenure.release#Requirements[SAME-BUILD]), [satisfies](aim:tenure.release#Requirements[CONTAINER]), [satisfies](aim:tenure.release#Requirements[RESULTS-KEPT])
+4. Confirm at the shared browser URL that the version identifier shown is the delivered one, that a round can be started and that test mode is off — [satisfies](aim:tenure.release#Requirements[VERSION-VISIBLE]), [satisfies](aim:tenure.release#Requirements[RELEASE-URL])
+5. Move the tag `stable` to the delivered digest — [satisfies](aim:tenure.release#Requirements[STABLE-TAG])
+6. Record the delivery — [mutates](aim:tenure.release#Record:Release), [satisfies](aim:tenure.release#Requirements[RELEASE-RECORD])
 
 ### Ensures
 
-- After a failed delivery the previously delivered version is served at the shared browser URL, and no release is recorded for the failed version — [satisfies](aim:tenure.release#Requirements[ROLLBACK])
+- After a failed delivery the previously delivered version is served at the shared browser URL, the tag `stable` is not moved and no release is recorded for the failed version — [satisfies](aim:tenure.release#Requirements[ROLLBACK])
 
 ### On Error
 
-- When step 2 finds no passed round check for the version identifier, the version is not delivered and goes back to Quality Control.
+- When step 2 finds no passed round check for the version identifier, or another image digest, the version is not delivered and goes back to Quality Control.
 - When step 3 or step 4 fails, the previously delivered version is started again and no release is recorded for the failed version.
+- When a variable or secret of the delivery target is missing, nothing is delivered and every missing name is reported.
 
 ### Bindings
 
 - binds: `.github/workflows/deploy.yml` — as: handler
-- binds: `deploy/server/deploy.sh` — as: handler
+- binds: `deploy/check-evidence.js` — as: handler — step 2
+- binds: `deploy/evidence-query.graphql` — as: handler — what step 2 reads from the evidence issue
+- binds: `deploy/check-evidence.test.js` — as: test
+- binds: `deploy/fixtures/qc-evidence-example.md` — as: model — the evidence form that step 2 reads (EVIDENCE-FORM); a proposal to Quality Control
+- binds: `.github/ISSUE_TEMPLATE/qc-evidence.md` — as: model — Quality Control's evidence template; step 2 accepts its issues once it has the form above
+- binds: `deploy/deliver.sh` — as: handler — steps 3 and 4 and the rollback, for both delivery targets
+- binds: `deploy/deliver.test.sh` — as: test
+- binds: `deploy/pin-image.js` — as: handler — delivery target `digitalocean`
+- binds: `deploy/server/deploy.sh` — as: handler — delivery target `ssh`
 - binds: `.github/workflows/build.yml` — as: handler — builds the version that steps 1 and 3 refer to
 - binds: `Dockerfile` — as: model — the container image of the game
 - binds: `deploy/smoke-test.sh` — as: test
-- binds: `deploy/server/compose.yml` — as: model
+- binds: `deploy/server/compose.yml` — as: model — delivery target `ssh`
+- binds: `deploy/README.md` — as: model — runbook "First delivery, step by step"

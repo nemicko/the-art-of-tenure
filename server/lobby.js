@@ -17,12 +17,13 @@ export class Lobby {
    * onResult  : called with the Result of a finished online round (the game server stores it, ONLINE-RESULT)
    * newCode, newSeed : injectable for tests
    */
-  constructor({ roomsData, version = 'dev', onResult = () => {}, newCode = defaultCode, newSeed = randomSeed, maxSessions = 100 }) {
+  constructor({ roomsData, version = 'dev', onResult = () => {}, newCode = defaultCode, newSeed = randomSeed, draw, maxSessions = 100 }) {
     this.roomsData = roomsData;
     this.version = version;
     this.onResult = onResult;
     this.newCode = newCode;
     this.newSeed = newSeed;
+    this.draw = draw;
     this.maxSessions = maxSessions;
     this.sessions = new Map(); // code -> Session
     this.where = new Map(); // alias -> code
@@ -42,11 +43,7 @@ export class Lobby {
     }
     if (!session) return this.#error(client, 'You are not in a round.', 'not-in-session');
 
-    if (msg.t === 'claim') {
-      const why = session.claim(client.alias, msg.actor);
-      if (why) return this.#error(client, `This role is not possible (${why}).`, why);
-    } else if (msg.t === 'release') session.release(client.alias);
-    else if (msg.t === 'start') {
+    if (msg.t === 'start') {
       if (client.alias !== session.host) return this.#error(client, 'Only the player who created the round starts it.', 'not-host');
       const why = session.start();
       if (why) return this.#error(client, `The round is already running (${why}).`, why);
@@ -66,6 +63,7 @@ export class Lobby {
       seed: msg.seed ?? this.newSeed(),
       host: client,
       version: this.version,
+      draw: this.draw,
       onFinish: (result) => this.onResult(result),
     });
     this.sessions.set(code, session);
@@ -145,8 +143,9 @@ export class Lobby {
   }
 
   #announce(session) {
-    const members = [...session.members.values()].map((m) => ({ alias: m.alias, actor: m.actor }));
-    const msg = { t: 'lobby', code: session.code, started: session.started, host: session.host, members, free: session.freeActors() };
+    // CONTROLLER-HIDDEN: who is there, never which Actor someone has.
+    const members = [...session.members.values()].map((m) => ({ alias: m.alias }));
+    const msg = { t: 'lobby', code: session.code, started: session.started, host: session.host, members };
     for (const m of session.members.values()) m.send(msg);
   }
 

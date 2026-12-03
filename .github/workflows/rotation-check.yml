@@ -1,0 +1,78 @@
+name: Rotation check
+
+# The automatic oversight of Management (tenure.rotation_4 AUTO-OVERSIGHT).
+# On a pull request it checks the records of the current rotation and lists the changed files that
+# lie outside the area of the package named in the branch. It fails only for an error in the records.
+# Twice a day it writes one issue, "Management overview", that says what to request, receive and unblock.
+on:
+  pull_request:
+  schedule:
+    - cron: '0 6,14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Changed files
+        env:
+          BASE: ${{ github.base_ref }}
+        run: git diff --name-only "origin/$BASE...HEAD" > "$RUNNER_TEMP/changed.txt"
+
+      - name: Check the records and the area
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: node scripts/rotation-status.js --check --branch "$BRANCH" --files "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  overview:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Report
+        run: node scripts/rotation-status.js --report > "$RUNNER_TEMP/report.md"
+
+      - name: Open pull requests
+        run: |
+          {
+            echo "## Open pull requests"
+            echo
+            gh pr list --state open --limit 50 --json number,title,headRefName,isDraft,updatedAt \
+              --jq '.[] | "- #\(.number) \(.title) (`\(.headRefName)`, \(if .isDraft then "draft" else "ready" end), updated \(.updatedAt))"'
+            echo
+            echo "_Updated by the workflow Rotation check. Management reads this issue twice a day (tenure.rotation_4 DAILY-SYNC)._"
+          } >> "$RUNNER_TEMP/report.md"
+
+      - name: Write the overview issue
+        run: |
+          gh label create management --description "Overview of Management (tenure.rotation_4)" --color 5319e7 2>/dev/null || true
+          number=$(gh issue list --label management --state open --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file "$RUNNER_TEMP/report.md"
+          else
+            gh issue create --label management --title "Management overview" --body-file "$RUNNER_TEMP/report.md"
+          fi

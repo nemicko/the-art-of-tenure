@@ -1,0 +1,291 @@
+/* Loading screen, start screen and logo (Game Design).
+   Colours and type are Style ServerRoom (aim/tenure/tenure.aim); the tokens are
+   the ones of design/mockups/mockup.html. Red is not used here (THREAT-RED). */
+
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 800;
+  font-display: swap;
+  src: url('assets/fonts/barlow-condensed-800-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'VT323';
+  font-display: swap;
+  src: url('assets/fonts/vt323-latin.woff2') format('woff2');
+}
+
+:root {
+  --sr-page: #1b1d1f;
+  --sr-panel: #222628;
+  --sr-line: #3d4a4c;
+  --sr-ink: #ece8df;
+  --sr-muted: #8fa3a3;
+  --sr-signal: #f2b632;
+  --sr-faculty: #e8913a;
+  --sr-machine: #4fd1d9;
+  --sr-teal: #2a9ca4;
+  --sr-title: 'Barlow Condensed', 'Arial Narrow', Impact, sans-serif;
+  --sr-pixel: 'VT323', 'Courier New', ui-monospace, monospace;
+}
+
+/* The round header uses the same title face as the logo. */
+#round-screen .titles h1 { font-family: var(--sr-title); font-weight: 800; letter-spacing: -0.01em; }
+
+/* --- Loading screen ------------------------------------------------------- */
+
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--sr-page);
+  color: var(--sr-muted);
+  font-family: var(--sr-pixel);
+  font-size: clamp(18px, 1.6vw, 24px);
+  transition: opacity 0.38s ease;
+}
+.boot[hidden] { display: none; }
+.boot.leaving { opacity: 0; }
+.boot::after { /* scan lines */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.22) 2px 3px);
+}
+
+.boot-inner { width: min(40rem, 88vw); }
+.boot-mark { display: block; width: 72px; height: 72px; margin-bottom: 1.2rem; animation: boot-pulse 1.2s steps(2) infinite; }
+.boot-head { margin: 0 0 0.8rem; color: var(--sr-machine); letter-spacing: 0.08em; }
+.boot-head span { color: var(--sr-muted); }
+.boot-log { list-style: none; margin: 0 0 1.2rem; padding: 0; min-height: 8.5em; white-space: pre; overflow: hidden; }
+.boot-log li { line-height: 1.2; }
+.boot-log li.ok { color: #b9cccb; }
+.boot-log li.alert { margin-top: 0.4rem; color: var(--sr-signal); animation: boot-blink 0.6s steps(2) 3; }
+.boot-bar { height: 14px; border: 2px solid var(--sr-line); padding: 2px; }
+.boot-fill {
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(90deg, var(--sr-signal) 0 10px, #c99520 10px 14px);
+  transition: width 0.25s steps(6);
+}
+.boot-foot { display: flex; justify-content: space-between; margin: 0.4rem 0 0; white-space: pre; }
+.boot-percent { color: var(--sr-signal); }
+.boot-skip { opacity: 0.6; }
+
+@keyframes boot-pulse { 50% { opacity: 0.55; } }
+@keyframes boot-blink { 50% { opacity: 0; } }
+
+/* --- Start screen --------------------------------------------------------- */
+
+#name-screen.start:not([hidden]) {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-columns: 100%;
+  width: 100%;
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--sr-page);
+  color: var(--sr-ink);
+  font-family: var(--sr-pixel);
+  animation: start-in 0.6s ease both;
+}
+
+.start-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.start-shade { /* dims the room so the title reads: darker in the middle and at the edges, scan lines on top */
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0 2px, rgba(0, 0, 0, 0.18) 2px 3px),
+    radial-gradient(ellipse 55% 42% at 50% 46%, rgba(27, 29, 31, 0.86), rgba(27, 29, 31, 0.5) 70%, rgba(27, 29, 31, 0.15)),
+    linear-gradient(to bottom, rgba(27, 29, 31, 0.55), rgba(27, 29, 31, 0) 30%, rgba(27, 29, 31, 0) 70%, rgba(27, 29, 31, 0.7));
+}
+
+.start-top, .start-center, .start-foot { position: relative; z-index: 1; }
+
+.start-top { display: flex; justify-content: flex-end; padding: 1.2rem 1.5rem 0; }
+
+.start-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 1rem;
+  text-align: center;
+}
+
+/* The logo: the mark, then "THE ART OF" over "TENURE" with a cyan glitch. */
+.logo {
+  display: flex;
+  align-items: center;
+  gap: clamp(0.8rem, 2vw, 1.6rem);
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0;
+}
+.logo-mark svg { display: block; width: clamp(72px, 10vw, 132px); height: auto; filter: drop-shadow(0 0 0 transparent); }
+.logo-mark circle { transform-origin: 32px 32px; animation: reticle 6s ease-in-out infinite; }
+.logo-words { display: flex; flex-direction: column; align-items: flex-start; line-height: 0.82; }
+.logo-small {
+  padding-left: 0.3rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 4px solid var(--sr-signal);
+  color: var(--sr-signal);
+  font-family: var(--sr-pixel);
+  font-size: clamp(1.4rem, 2.6vw, 2.4rem);
+  font-weight: 400;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.logo-big {
+  position: relative;
+  color: var(--sr-ink);
+  font-family: var(--sr-title);
+  font-weight: 800;
+  font-size: clamp(5rem, 15vw, 11.5rem);
+  letter-spacing: -0.02em;
+}
+.logo-big::before, .logo-big::after { /* two slices of the word, shifted in machine colours */
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.logo-big::before { /* a slice of the word pushed sideways, with a cyan fringe */
+  color: var(--sr-ink);
+  background: var(--sr-page);
+  text-shadow: -0.045em 0 var(--sr-machine);
+  clip-path: inset(56% 0 30% 0);
+  transform: translateX(0.06em);
+  animation: glitch-a 5s steps(1) infinite;
+}
+.logo-big::after { color: var(--sr-ink); background: var(--sr-page); text-shadow: 0.05em 0 var(--sr-teal); clip-path: inset(100% 0 0 0); animation: glitch-b 5s steps(1) infinite; }
+
+@keyframes glitch-a {
+  0%, 100% { clip-path: inset(56% 0 30% 0); transform: translateX(0.06em); }
+  62% { clip-path: inset(20% 0 66% 0); transform: translateX(-0.08em); }
+  64% { clip-path: inset(66% 0 16% 0); transform: translateX(0.12em); }
+  66% { clip-path: inset(56% 0 30% 0); transform: translateX(0.06em); }
+}
+@keyframes glitch-b {
+  0%, 100% { clip-path: inset(100% 0 0 0); transform: none; }
+  63% { clip-path: inset(30% 0 52% 0); transform: translateX(0.1em); }
+  65% { clip-path: inset(100% 0 0 0); transform: none; }
+}
+@keyframes reticle { 0%, 100% { transform: scale(1); } 50% { transform: scale(0.86); } }
+
+.tagline { max-width: 48rem; margin: 0.2rem 0 0.6rem; color: #c9d6d4; font-size: clamp(1.15rem, 1.7vw, 1.5rem); letter-spacing: 0.02em; }
+
+.start-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(30rem, 92vw);
+  padding: 1.1rem 1.3rem;
+  background: rgba(34, 38, 40, 0.86);
+  border: 1px solid var(--sr-line);
+}
+.start-panel[hidden] { display: none; }
+.start-panel label { color: var(--sr-signal); font-size: 1.2rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.start-row { display: flex; gap: 0.5rem; width: 100%; }
+
+.start input, .start button {
+  border-radius: 0;
+  font-family: var(--sr-pixel);
+  font-size: 1.3rem;
+}
+.start input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.7rem;
+  background: #161a1c;
+  border: 1px solid var(--sr-line);
+  color: var(--sr-ink);
+}
+.start input:focus-visible, .start button:focus-visible { outline: 2px solid var(--sr-signal); outline-offset: 2px; }
+.start .error { min-height: 1.2em; color: var(--sr-signal); font-size: 1.1rem; }
+
+.start-go {
+  padding: 0.45rem 1.1rem;
+  background: var(--sr-signal);
+  border: 1px solid var(--sr-signal);
+  color: #1b1d1f;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.start-go:hover { background: #ffc94d; }
+.start-main {
+  width: 100%;
+  padding: 0.7rem 1rem;
+  font-family: var(--sr-title) !important;
+  font-size: 2rem !important;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 0 #9c7313;
+  transition: transform 0.06s, box-shadow 0.06s;
+}
+.start-main:active { transform: translateY(3px); box-shadow: 0 1px 0 #9c7313; }
+
+.start-who { margin: 0; color: var(--sr-muted); font-size: 1.25rem; }
+.start-who strong { color: var(--sr-faculty); font-weight: 400; }
+.start-press { margin: 0; color: var(--sr-muted); font-size: 1.1rem; animation: boot-pulse 1.4s steps(2) infinite; }
+.start-press .key { padding: 0 0.4rem; border: 1px solid var(--sr-line); border-bottom-width: 3px; color: var(--sr-ink); }
+
+.start-more { display: flex; gap: 0.5rem; width: 100%; }
+.start-second {
+  flex: 1;
+  padding: 0.4rem 0.6rem;
+  background: transparent;
+  border: 1px solid var(--sr-line);
+  color: var(--sr-ink);
+  cursor: pointer;
+}
+.start-second:hover { border-color: var(--sr-signal); color: var(--sr-signal); }
+
+.start-link { padding: 0; background: none; border: none; color: var(--sr-muted); cursor: pointer; text-decoration: underline dotted; font-size: 1.1rem !important; }
+.start-link:hover { color: var(--sr-signal); }
+
+.start-sound {
+  padding: 0.35rem 0.8rem;
+  background: rgba(34, 38, 40, 0.86);
+  border: 1px solid var(--sr-line);
+  color: var(--sr-ink);
+  cursor: pointer;
+}
+.start-sound[aria-pressed='false'] { color: var(--sr-muted); }
+
+.start-foot {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0 1.5rem 1rem;
+  color: var(--sr-muted);
+  font-size: 1.05rem;
+}
+.start-credit { opacity: 0.7; }
+
+/* The version label (VERSION-PLACE) sits in the footer row of the start screen. */
+body:has(#name-screen:not([hidden])) .app-version { z-index: 2; font-family: var(--sr-pixel); font-size: 1.05rem; color: var(--sr-muted); opacity: 0.85; right: 1.5rem; bottom: 1rem; }
+
+@keyframes start-in { from { opacity: 0; } }
+
+@media (max-width: 640px) {
+  .start-credit { display: none; }
+  .start-row { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot-mark, .start-press, .logo-mark circle, .logo-big::before, .logo-big::after, #name-screen.start { animation: none !important; }
+}
