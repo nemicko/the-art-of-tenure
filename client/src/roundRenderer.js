@@ -278,7 +278,20 @@ export class RoundRenderer {
     const w = (b.maxX - b.minX) * T;
     const h = (b.maxY - b.minY) * T;
     const halfHealth = srv.hp <= TUNING.serverMaxHealth / 2 && assets.has('server-damaged', 'flat');
-    if (!assets.draw(ctx, halfHealth ? 'server-damaged' : 'server', 'flat', x, y, this.zoom, performance.now() / 1000)) {
+    // A strip for the event of the moment (ring, call, hit), the destroyed strip at zero health, else the idle one.
+    const anim = fx.serverAnim;
+    const now = performance.now();
+    let key = halfHealth ? 'server-damaged' : 'server';
+    let time = now / 1000;
+    if (srv.hp <= 0 && assets.has('server-destroyed', 'flat')) {
+      key = 'server-destroyed';
+      this.destroyedAt ??= now;
+      time = Math.min((now - this.destroyedAt) / 1000, 0.7); // holds the last frame
+    } else if (anim && now - anim.start < anim.seconds * 1000 && assets.has(anim.key, 'flat')) {
+      key = anim.key;
+      time = (now - anim.start) / 1000;
+    } else if (srv.hp > 0) this.destroyedAt = null;
+    if (!assets.draw(ctx, key, 'flat', x, y, this.zoom, time)) {
       const sprite = SPRITES.server;
       const px = Math.max(2, Math.round(Math.min(w, h) / 8));
       sprite.rows.forEach((row, ry) =>
@@ -533,6 +546,16 @@ export class RoundRenderer {
     const [x, y] = this.pt(p.x, p.y);
     const angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
     const left = Math.cos(angle) < 0;
+    // A jammed weapon (WEAPON-JAM): the strip with the amber X, spark and smoke; it lies pointing at the viewer, so it turns by a quarter more.
+    const jamKey = `weapon-${w}-jammed`;
+    if (p.jam && assets.has(jamKey, 'flat')) {
+      ctx.save();
+      ctx.translate(Math.round(x + Math.cos(angle) * 0.42 * 32 * this.zoom), Math.round(y + Math.sin(angle) * 0.42 * 32 * this.zoom + 0.1 * 32 * this.zoom));
+      ctx.rotate(angle - Math.PI / 2);
+      assets.draw(ctx, jamKey, 'flat', 0, 0, this.zoom * 0.9, performance.now() / 1000);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(Math.round(x + Math.cos(angle) * 0.42 * 32 * this.zoom), Math.round(y + Math.sin(angle) * 0.42 * 32 * this.zoom + 0.1 * 32 * this.zoom));
     ctx.rotate(left ? angle + Math.PI : angle);

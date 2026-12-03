@@ -102,7 +102,7 @@
         "fps": 6,
         "anchor": [
           0.5,
-          0.6
+          0.66
         ]
       },
       "iso": {
@@ -1001,7 +1001,7 @@
         "fps": 6,
         "anchor": [
           0.5,
-          0.6
+          0.66
         ]
       },
       "iso": {
@@ -1030,7 +1030,7 @@
         "fps": 12,
         "anchor": [
           0.5,
-          0.63
+          0.66
         ]
       },
       "iso": {
@@ -1059,7 +1059,7 @@
         "fps": 10,
         "anchor": [
           0.5,
-          0.6
+          0.66
         ]
       },
       "iso": {
@@ -1900,7 +1900,7 @@
         "fps": 12,
         "anchor": [
           0.5,
-          0.6
+          0.63
         ]
       },
       "iso": {
@@ -1929,7 +1929,7 @@
         "fps": 12,
         "anchor": [
           0.5,
-          0.6
+          0.63
         ]
       },
       "iso": {
@@ -2490,6 +2490,209 @@
         ],
         "frames": 4,
         "fps": 10,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "server-ring": {
+      "file": "server-ring.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (server-ring, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 4,
+        "fps": 8,
+        "anchor": [
+          0.5,
+          0.64
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "server-call": {
+      "file": "server-call.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (server-call, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 4,
+        "fps": 6,
+        "anchor": [
+          0.5,
+          0.63
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "server-hit": {
+      "file": "server-hit.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (server-hit, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 2,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.63
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "server-destroyed": {
+      "file": "server-destroyed.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (server-destroyed, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 6,
+        "fps": 8,
+        "anchor": [
+          0.5,
+          0.63
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "weapon-red-pen-jammed": {
+      "file": "weapon-red-pen-jammed.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (weapon-red-pen-jammed, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 4,
+        "fps": 8,
+        "anchor": [
+          0.5,
+          0.53
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "weapon-chalk-shotgun-jammed": {
+      "file": "weapon-chalk-shotgun-jammed.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (weapon-chalk-shotgun-jammed, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 4,
+        "fps": 8,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "weapon-citation-gun-jammed": {
+      "file": "weapon-citation-gun-jammed.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (weapon-citation-gun-jammed, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 4,
+        "fps": 8,
+        "anchor": [
+          0.5,
+          0.53
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
         "anchor": [
           0.5,
           0.8

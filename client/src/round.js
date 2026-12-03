@@ -401,6 +401,16 @@ export class RoundGame {
     (this.fx.effects ??= []).push({ key, x, y, tile, scale, start: performance.now(), seconds });
   }
 
+  /** The strip the Server plays for an event; a ring or a call is not cut short by a hit (view only). */
+  serverAnimation(key, strong) {
+    const def = assets.manifest?.textures?.[key]?.flat;
+    if (!def || !assets.has(key, 'flat')) return;
+    const now = performance.now();
+    const cur = this.fx.serverAnim;
+    if (!strong && cur && cur.strong && now - cur.start < cur.seconds * 1000) return;
+    this.fx.serverAnim = { key, start: now, seconds: def.frames / Math.max(1, def.fps), strong };
+  }
+
   /** The spawn strip of an enemy that appears in the room (new id in the state). */
   trackSpawns() {
     const s = this.state;
@@ -454,8 +464,14 @@ export class RoundGame {
       else if (ev.type === 'exit-locked') this.say('The exit is locked');
       else if (ev.type === 'exit-unlocked') this.say('The exit is open again');
       else if (ev.type === 'back-shot') this.say(`Back shot! −${ev.damage} health`);
-      else if (ev.type === 'server-hit') this.fx.flash.server = 0.1;
-      else if (ev.type === 'server-calls-drones') this.say('Server: To support you, two colleagues from the chatbot department have been called in.');
+      else if (ev.type === 'server-hit') {
+        this.fx.flash.server = 0.1;
+        this.serverAnimation('server-hit', false);
+      } else if (ev.type === 'server-ring') this.serverAnimation('server-ring', true);
+      else if (ev.type === 'server-calls-drones') {
+        this.serverAnimation('server-call', true);
+        this.say('Server: To support you, two colleagues from the chatbot department have been called in.');
+      }
       else if (ev.type === 'exposed') {
         this.say('The Impostor is exposed! Its sabotages are over.');
         this.logOut(ev);
