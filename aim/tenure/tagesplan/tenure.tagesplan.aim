@@ -1,0 +1,65 @@
+---
+aim: tenure.tagesplan
+kind: intent
+parent: tenure
+nature: project
+status: draft
+---
+
+# Tagesplan: Abschluss des Spiels
+
+## Summary
+
+Heute entsteht aus dem Stand von `main` (Merge von PR #19, `668e2e1`) das ausgelieferte Spiel unter dem gemeinsamen Link. Fünf Gruppen arbeiten gleichzeitig: Architect und Projektmanager, Development 1 (Multiplayer), Development 2 (Assets einbinden), Quality Control und Deployment. Jede Gruppe hat ein Arbeitspaket als Kind dieses Intents. Spielregeln und Werte liegen in `tenure.gameplay`, der Mehrspieler in `tenure.online`, Ergebnisse in `tenure.results`, die Prüfung in `tenure.verification`, die Auslieferung in `tenure.release`. Dieser Plan legt nur fest, wer was bis wann liefert.
+
+Der Stand zu Beginn: 188 automatische Tests (187 bestanden, 1 als offener Befund `todo`), die CI baut und veröffentlicht das Image bei jedem Merge auf `main`, das Spiel ist einzeln und online spielbar. Nicht vorhanden sind ein Browsertest im Repository, ein Nachweis von Quality Control, eine Auslieferung auf den gemeinsamen Server (der Link antwortet nicht), die Texturstreifen für Zustände und die Entscheidungen von Game Design, das heute keine eigene Gruppe hat.
+
+## Requirements
+
+- **DAY-GOAL** — Am Ende des Tages läuft unter dem gemeinsamen Link eine Version, deren Version im Spiel und in `/version.json` gleich ist, deren Image von der CI gebaut wurde und für die Quality Control einen Nachweis mit „bestanden“ ausgestellt hat. Jede blockierende Prüfung ist bestanden oder vom Projektmanager mit Grund und Rolle für später zurückgestellt. — from: Projektmanager, 2026-12-03
+- **THREE-BLOCKS** — Der Tag hat drei Blöcke. In Block A werden Entscheidungen getroffen und Lücken geschlossen, die andere aufhalten. In Block B setzen alle parallel um und merken ihren Stand in kleinen Pull Requests. In Block C gilt der Einfrierpunkt (FREEZE): nur Korrekturen, die Quality Control gefunden hat, dann Prüfung, Auslieferung und Lieferprüfung. Wer Block A nicht abwarten muss, beginnt sofort mit Block B. — from: Projektmanager, 2026-12-03
+- **FREEZE** — Mit dem Beginn von Block C ist ein Release-Kandidat benannt: ein Commit auf `main`, sein Image und seine zwölfstellige Versionskennung. Danach gehen nur Korrekturen zu einem Befund von Quality Control in `main`, jede mit Verweis auf den Befund. Jede neue Kennung beginnt die Prüfung der betroffenen Fälle von vorn. — from: Projektmanager, 2026-12-03
+- **MAIN-GREEN** — `main` bleibt grün. Ein Pull Request wird erst gemergt, wenn die CI auf ihm bestanden hat, und ein Merge, der `main` rot macht, wird zurückgenommen, bevor etwas anderes gemergt wird. — from: Projektmanager, 2026-12-03
+- **SCOPE-OUT** — Heute nicht gebaut werden: Terminals, SI-Netz, Scanner, Schleusen-Abstimmung, Director und Items aus `Anforderungen` (sie haben keine Anforderungen im Modell und keine Karten dafür), die Zoomstufen der Kamera, der Umbau auf PostgreSQL (außer der Projektmanager entscheidet in Block A anders) und das Aufräumen der alten Endpunkte des Gerüsts. Wer etwas davon vermisst, legt es als offene Frage im Übergabedokument ab. — from: Projektmanager, 2026-12-03
+- **DECISION-RIGHTS** — Entscheidungen, die Game Design betreffen, trifft heute der Architect und Projektmanager, weil es keine Gruppe Game Design gibt. Er hält jede im zuständigen Intent als beschriftete Anforderung fest (`decided by Architect for Game Design`). Entscheidungen zu Prüfung trifft Quality Control, zu Auslieferung Deployment, zu Mehrspieler Development 1, zu Assets Development 2. — from: Projektmanager, 2026-12-03
+- **HANDOFF** — Jede Gruppe nennt zu ihrem Ergebnis die AIM-Adressen, den Commit, den Prüfbefehl mit Ergebnis und die offenen Entscheidungen mit der zuständigen Rolle, in `<rolle>/HANDOFF.md` oder im Pull Request. — from: `AGENTS.md`, Regel 8
+
+## Persona: Projektmanager
+
+### Summary
+
+Der Architect, der heute den Tag steuert: Reihenfolge, Einfrierpunkt, Merge-Reihenfolge und Entscheidungen.
+
+### Access
+
+- Verantwortet den Tagesablauf — [invokes](aim:tenure.tagesplan#Process:FinishToday)
+
+## Process: FinishToday
+
+### Summary
+
+Vom Stand von `main` zur ausgelieferten, geprüften Version.
+
+### Steps
+
+1. Block A: Der Architect entscheidet die offenen Fragen und schreibt die Anforderungen — [needs](aim:tenure.tagesplan.architect#Output:DayDecisions)
+2. Block B: Development 1 und Development 2 setzen um, Quality Control baut Browsertest, Skript und Fälle auf dem Stand von `main`, Deployment stellt den Server und die Einstellungen her — [needs](aim:tenure.tagesplan.dev_multiplayer#Output:MultiplayerBuild), [needs](aim:tenure.tagesplan.dev_assets#Output:AssetsBuild), [needs](aim:tenure.tagesplan.deployment#Output:DeliveryReady)
+3. Einfrierpunkt: Der Architect benennt den Release-Kandidaten — [satisfies](aim:tenure.tagesplan#Requirements[FREEZE])
+4. Block C: Quality Control prüft den Kandidaten und stellt den Nachweis aus — [needs](aim:tenure.tagesplan.qa#Output:CandidateEvidence)
+5. Deployment liefert den Kandidaten mit dem Nachweis-Link aus und Quality Control prüft die Lieferung — [needs](aim:tenure.tagesplan.deployment#Output:LiveRelease), [satisfies](aim:tenure.tagesplan#Requirements[DAY-GOAL])
+6. Der Architect schreibt das Übergabedokument des Tages — [produces](aim:tenure.tagesplan#Output:DayHandoff)
+
+## Output: DayHandoff
+
+### Summary
+
+Das Übergabedokument am Ende des Tages.
+
+### Format
+
+- document
+
+### Ensures
+
+- Nennt die ausgelieferte Version mit Commit und Image-Digest, den Nachweis-Link von Quality Control, den Stand jeder blockierenden Prüfung und jede zurückgestellte Prüfung mit Grund und Rolle — [satisfies](aim:tenure.tagesplan#Requirements[DAY-GOAL])
+- Nennt die offenen Entscheidungen und Aufgaben für die Zeit nach heute mit der zuständigen Rolle — [satisfies](aim:tenure.tagesplan#Requirements[HANDOFF])

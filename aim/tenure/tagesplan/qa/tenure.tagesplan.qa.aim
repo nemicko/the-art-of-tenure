@@ -1,0 +1,54 @@
+---
+aim: tenure.tagesplan.qa
+kind: intent
+parent: tenure.tagesplan
+nature: project
+status: draft
+owner: "Quality Control"
+---
+
+# Arbeitspaket Quality Control
+
+## Summary
+
+Quality Control prüft heute den Release-Kandidaten und stellt den Nachweis aus, den Deployment als `qc_evidence` braucht. Der Stand: 188 automatische Tests laufen in der CI vor dem Bauen, und ein Container-Smoke-Test läuft nach dem Bauen. Es fehlen ein Browsertest im Repository, ein Skript, das je Gate „Passed“ oder „Failed“ ausgibt, die aufgezeichneten Fälle aus `tenure.verification`, die Labels und Issues, und die Statustabelle in `verification/HANDOFF.md` stammt von der ersten Runde (`66afce0`). Quality Control schreibt keine Anforderungen in fremde Intents, es meldet Befunde mit AIM-Adresse an die zuständige Rolle (FINDING-ROUTED).
+
+## Requirements
+
+- **QA-LABELS** — Block A. Im Repository gibt es die Labels `qc-evidence`, `qc-delivery`, `qc-finding`, `game-design`, `architect`, `development`, `deployment` und `quality-control`, damit die Vorlagen unter `.github/ISSUE_TEMPLATE/` funktionieren. — from: `verification/HANDOFF.md`, Aufgabe 1
+- **QA-FINDINGS** — Block A. Jeder heute bekannte Befund ist ein Issue mit der Vorlage `qc-finding`, der zuständigen Rolle und der AIM-Adresse: das Verhalten der Drohne am Deckungsrand (`tenure.gameplay` DRONE-DISTANCE, Beispiel D4), die Annahmen von `test/support/enemyHarness.js` (Körperradius 0,3, Kontakt 0,7, Schüsse der Drohne treffen sofort und ohne Zielzeit, die Kiste blockiert die Sicht nicht), `/api/health` mit der Version aus `package.json` (`version-visible`), die Weitergabe von Rollen und freien Rollen an andere Spieler (`tenure.online` VISIBLE-STATE), der Platzhalter des geschlossenen Ausgangs in Rot (THREAT-RED), die Abweichung des Start-Bildschirms von der View, der nicht antwortende gemeinsame Link und die fehlenden Einstellungen für „Deploy release“. — from: Quality Control, 2026-12-03, Prüfung von `main` bei `668e2e1`
+- **QA-HARNESS** — Block B. `test/support/enemyHarness.js` und `shared/enemyAI.js` stimmen mit `tenure.gameplay` überein (Körperradius 0,4, Kontakt bei Körperberührung, die Kiste blockiert die Sicht, die Drohne zielt 0,5 s vor jedem Schuss und ihr Schuss fliegt mit 6 Kacheln pro Sekunde), oder der Harness entfällt, weil `test/scene.test.js` dieselben Fälle in der echten Simulation prüft. Nach der Entscheidung von ARCH-DRONE-EDGE ändert Quality Control die Steuerung der Drohne, und der Test D4 in `test/scene.test.js` ist kein `todo` mehr. — from: `docs/tasks/T17.md`, offener Befund
+- **QA-BROWSER** — Block B. Im Repository liegt ein Browsertest (Vorschlag `verification/browser.mjs`, ohne zusätzliche Pakete, mit dem installierten Chrome über die Debug-Schnittstelle und der WebSocket-Schnittstelle von Node 24), der gegen ein Image oder eine URL läuft und diese Fälle prüft: Alias eingeben und behalten, Runde starten, Bewegen, Zielen und Feuern, Waffe aufnehmen und wechseln, Ausgang öffnet erst nach dem Säubern, Waffe blockieren und auf allen drei Wegen reparieren, Beschuldigen, Server zerstören und Sieg, Niederlage, Ergebnis in der Rangliste, englischer Text, nur die flache Ansicht, eine Online-Runde mit zwei Spielern. Die Fälle mit Imposter und Sabotagen laufen im Testmodus mit festem Seed. Der Test läuft in der CI als eigener Auftrag und gibt je Fall bestanden oder nicht aus. Bisher gibt es nur Skripte außerhalb des Repositorys, die nicht in der CI laufen. — from: Quality Control, 2026-12-03, Lücke im Stand der Tests
+- **QA-SMOKE** — Block B. `verification/smoke.sh <Image oder Digest>` startet das Image einmal ohne und einmal mit Testmodus, prüft `/version.json`, die Version im Spiel, `/api/health`, `/api/config` (Testmodus aus), Alias eintragen und Fehlerfälle, Level-Export, Ergebnis einreichen und in der Rangliste finden, eine WebSocket-Anmeldung, Erstellen und Starten einer Online-Runde, Benutzer ohne Rechte und Daten nach dem Neustart, und gibt je Gate eine Zeile „Passed“ oder „Failed“ aus. Der Rückgabewert ist 0 nur, wenn alle Gates der Stufen Build und Candidate bestehen, die heute blockieren. — from: `verification/HANDOFF.md`, Aufgabe 5
+- **QA-REVIEW** — Block B. Eine unabhängige Prüfung im frischen, lesenden Reviewer-Modus (AIM §11) liest `server/session.js`, `server/lobby.js`, `server/net.js`, `shared/resultRules.js` und `shared/sim.js` gegen `tenure.online` und `tenure.results` und meldet Abweichungen als Befund. Sie ändert nichts. Der Bericht ist verlinkt. — from: `tenure.hoersaal_demo` DEMO-ACCEPTANCE, übertragen auf den Tag
+- **QA-FLAKY** — Block B. Die Testsuite läuft zwanzigmal hintereinander in der CI-Umgebung. Der einzige uhrabhängige Test (`test/net.test.js`, Schritte und Nachrichten pro Sekunde) besteht jedes Mal oder wird so umgebaut, dass er nicht mehr von der Uhr abhängt. — from: Quality Control, 2026-12-03, Prüfung von `test/net.test.js`
+- **QA-CASES** — Block C, auf dem Release-Kandidaten. Jeder Fall aus `tenure.verification` ist mit Seed und Einstellungen des Testmodus gespielt und beschrieben (REPEATABLE): WIN-CASE, LOSS-CASE, JAM-CASE für alle drei Reparaturwege, IMPOSTOR-CASE, SABOTAGE-CASE für jede Aktion mit `firstPlayable` (weapon-jam, exit-lock, back-shot) mit Tell-, Wirkungs- und Endzeit aus dem Protokoll, SABOTAGE-PACE über protokollierte Runden, RESULT-CASE, FRESH-ROUNDS mit zwei Runden ohne festen Seed, dazu die Gegner-Fälle G1, G2, D1 bis D4 und W1 aus `design/hoersaal-demo/SCENE.md` mit der Toleranz von TIME-TOLERANCE. Kein Fall wird nachträglich geändert; ein neuer Lauf ist ein neuer Eintrag. — from: `tenure.verification`, Requirements und QualityGate
+- **QA-EVIDENCE** — Block C. Zu genau einem Release-Kandidaten gibt es genau einen Nachweis als Issue mit der Vorlage `qc-evidence`: Versionskennung, Image-Digest (SAME-VERSION), alle Fälle mit Ergebnis, der Stand jeder Gate-Zeile, die Befunde mit Links und das Urteil. Sein Link ist das `qc_evidence` für „Deploy release“. Wird der Kandidat ersetzt, entsteht ein neuer Nachweis. — from: `tenure.verification` EVIDENCE-LINK
+- **QA-STATUS** — Block C. Die Tabelle „Status“ und die „Requirement coverage“ in `verification/HANDOFF.md` nennen den Kandidaten statt `66afce0` und zeigen je Gate Passed, Failed oder Zurückgestellt mit Grund und Rolle. — from: `verification/HANDOFF.md`, Aufgabe 6
+- **QA-DELIVERY** — Block C, nach der Auslieferung. Mit der Vorlage `qc-delivery` ist belegt: Das Image am gemeinsamen Link hat den Digest des Nachweises (`same-digest`), Spiel und `/version.json` zeigen die ausgelieferte Version (`live-version`), `/api/config` meldet den Testmodus aus, und ein Ergebnis, das vor einer erneuten Auslieferung eingetragen wurde, steht danach noch in der Rangliste (`results-kept`, RESULTS-KEPT-CASE). Quality Control trägt dazu vor der zweiten Auslieferung ein Ergebnis am Link ein. Ein Rückfall auf die frühere Version (ROLLBACK) wird einmal mit Deployment erprobt. — from: `tenure.verification` RESULTS-KEPT-CASE, VERSION-CASE; `tenure.release` ROLLBACK
+
+## Organisation: QualityControl
+
+### Summary
+
+Die Gruppe, die heute die Rolle Quality Control übernimmt.
+
+### Access
+
+- Verantwortet den Nachweis und die Lieferprüfung — [produces](aim:tenure.tagesplan.qa#Output:CandidateEvidence)
+
+## Output: CandidateEvidence
+
+### Summary
+
+Der Nachweis zu einem Release-Kandidaten und die Prüfung seiner Auslieferung.
+
+### Format
+
+- document — Issues mit den Vorlagen `qc-evidence` und `qc-delivery`, `verification/HANDOFF.md`
+
+### Ensures
+
+- Der Nachweis nennt Versionskennung und Digest, alle aufgezeichneten Fälle mit Seed und Einstellungen, den Stand jeder Gate-Zeile und das Urteil, und er ist über einen Link erreichbar — [satisfies](aim:tenure.tagesplan.qa#Requirements[QA-CASES]), [satisfies](aim:tenure.tagesplan.qa#Requirements[QA-EVIDENCE]), [satisfies](aim:tenure.tagesplan.qa#Requirements[QA-STATUS])
+- Browsertest und Skript prüfen jeden neuen Kandidaten ohne Handarbeit, bis auf die Fälle, die ein Mensch ansieht — [satisfies](aim:tenure.tagesplan.qa#Requirements[QA-BROWSER]), [satisfies](aim:tenure.tagesplan.qa#Requirements[QA-SMOKE])
+- Die Lieferprüfung belegt Digest, Version, ausgeschalteten Testmodus und erhaltene Ergebnisse — [satisfies](aim:tenure.tagesplan.qa#Requirements[QA-DELIVERY])
