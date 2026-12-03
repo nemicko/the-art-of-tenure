@@ -229,7 +229,14 @@ export async function installHarness() {
       if (target) {
         const sees = hasLineOfSight(tiles, p, target);
         const d = dist(p, target);
-        const mv = sees && d <= keep ? { x: 0, y: 0 } : goTo(target);
+        let mv = sees && d <= keep ? { x: 0, y: 0 } : goTo(target);
+        // SERVER-ATTACKS: the Server aims a salvo at where the player stands, so against it the computer Controller keeps moving sideways.
+        if (target.isServer && sees && d <= keep + 1) {
+          const dx = (target.x - p.x) / (d || 1);
+          const dy = (target.y - p.y) / (d || 1);
+          const side = Math.floor(v.tick / 36) % 2 ? 1 : -1;
+          mv = freeDirection(v, { x: -dy * side, y: dx * side }) ?? mv;
+        }
         return { moveX: mv.x, moveY: mv.y, aimX: target.x, aimY: target.y, fire: sees && d <= weapon.rangeTiles + (target.isServer ? 1 : 0) };
       }
       if (kind !== 'run') return {};
