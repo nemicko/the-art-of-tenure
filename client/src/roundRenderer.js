@@ -239,6 +239,7 @@ export class RoundRenderer {
 
     if (state.server) this.flatServer(state.server, fx);
     for (const c of state.chests) this.chest(c);
+    for (const h of state.packs ?? []) this.healthPack(h);
     const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
     for (const a of order) this.flatActor(a, fx);
     for (const entry of fx.logout ?? []) this.logoutFigure(entry);
@@ -252,6 +253,7 @@ export class RoundRenderer {
     }
     this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
+    this.effects(fx);
     this.flatCrosshair(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;
@@ -361,7 +363,7 @@ export class RoundRenderer {
     // Each Ally may have its own texture (ALLY-LOOK): ally-1 for a1, and so on, else the shared "ally".
     const own = kind === 'ally' ? `ally-${String(a.id).replace(/\D/g, '')}` : kind;
     const base = assets.has(own, 'flat') ? own : kind;
-    const key = glitching && assets.has(`${base}-tell`, 'flat') ? `${base}-tell` : this.stateKey(a, base);
+    const key = glitching && assets.has(`${base}-tell`, 'flat') ? `${base}-tell` : (flash || hurt) && assets.has(`${base}-hit`, 'flat') ? `${base}-hit` : this.stateKey(a, base);
     if (this.texturedActor(key, x, y, { white: flash || hurt, glitching, phase })) return this.flatMuzzle(a, x, y, 2);
     const sprite = SPRITES[kind];
     const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
@@ -470,6 +472,27 @@ export class RoundRenderer {
     ctx.fillRect(x - r, y - r * 0.8, r * 2, r * 1.4);
     ctx.fillStyle = '#6b4a14';
     ctx.fillRect(x - r, y - r * 0.2, r * 2, r * 0.25);
+  }
+
+  /** A health pack on the floor (HEALTH-PACK): a cup of coffee that steams. */
+  healthPack(h) {
+    const { ctx } = this;
+    const [x, y] = this.pt(h.x, h.y);
+    if (assets.draw(ctx, 'health-pack', 'flat', x, y, this.zoom * 1.5, performance.now() / 1000)) return;
+    const r = 0.22 * 32 * this.zoom;
+    ctx.fillStyle = '#f2dcb0';
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = '#9e6328';
+    ctx.fillRect(x - r * 0.6, y - r * 0.9, r * 1.2, r * 0.5);
+  }
+
+  /** Short picture effects: muzzle flash, impacts, spawns, the chest and the door opening. They only look. */
+  effects(fx) {
+    const now = performance.now();
+    for (const e of fx.effects ?? []) {
+      const [x, y] = this.pt(e.x, e.y);
+      assets.draw(this.ctx, e.key, 'flat', x, y, this.zoom * e.scale, (now - e.start) / 1000);
+    }
   }
 
   healthBar(x, y, max, hp, color, width) {

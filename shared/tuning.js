@@ -18,6 +18,8 @@ export const TUNING = Object.freeze({
   timeLimitSeconds: 600,
   wrongAccusationSeconds: 60,
   roomClearHeal: 15,
+  healthPackHeal: 20,
+  healthPackDropPercent: 20,
   allyDamage: 4,
   allyShotsPerSecond: 2,
   falseTellSeconds: 1,

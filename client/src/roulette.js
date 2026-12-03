@@ -92,7 +92,7 @@ export class Roulette {
       ctx.rotate(i * per + per / 2);
       ctx.translate(r * 0.66, 0);
       ctx.rotate(Math.PI / 2);
-      assets.draw(ctx, `weapon-${this.segments[i]}`, 'flat', 0, 0, 0.6);
+      assets.draw(ctx, `weapon-${this.segments[i]}`, 'flat', 0, 0, 0.9);
       ctx.restore();
     }
     ctx.restore();

@@ -152,6 +152,7 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
   state.cleared = false;
   state.enemies = list;
   state.shots = [];
+  state.packs = []; // health packs of the room (HEALTH-PACK)
   state.chests = room.chests.map((cell, i) => ({
     id: `c${number}-${i + 1}`,
     ...tileCenter(cell),
@@ -230,6 +231,7 @@ export function observe(state) {
     allies: state.allies.map((a) => ({ ...a })),
     enemies: state.enemies.map((e) => ({ ...e })),
     chests: state.chests.map((c) => ({ ...c })),
+    packs: (state.packs ?? []).map((h) => ({ ...h })),
     shots: state.shots.map((s) => ({ ...s })),
   };
 }
@@ -283,6 +285,7 @@ export function step(state, controllers = {}) {
     if (state.server) actServer(state);
   }
   moveShots(state);
+  collectPacks(state);
   settle(state);
   passExit(state);
   impostorStep(state);
@@ -843,10 +846,33 @@ function finish(state, result, reason) {
   state.events.push({ type: result === 'win' ? 'won' : 'lost', reason });
 }
 
+/** HEALTH-PACK: the player touching a pack (within twice the body radius of its centre) takes it and regains health. */
+function collectPacks(state) {
+  if (!state.packs?.length) return;
+  const p = state.player;
+  const reach = TUNING.bodyRadiusTiles * 2;
+  const rest = [];
+  for (const pack of state.packs) {
+    if (p.hp > 0 && Math.hypot(pack.x - p.x, pack.y - p.y) <= reach) {
+      const heal = Math.min(TUNING.healthPackHeal, TUNING.playerMaxHealth - p.hp);
+      p.hp += heal;
+      state.events.push({ type: 'pack-taken', heal, hp: p.hp, x: pack.x, y: pack.y });
+    } else rest.push(pack);
+  }
+  state.packs = rest;
+}
+
 /** Removes the defeated, opens the exit of a cleared room and ends the round on a loss. */
 function settle(state) {
   const p = state.player;
-  for (const e of state.enemies.filter((x) => x.hp <= 0)) state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
+  for (const e of state.enemies.filter((x) => x.hp <= 0)) {
+    state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
+    // HEALTH-PACK: the drop is drawn from the seed, the room and the enemy, so it needs no random state.
+    if (createRng(hashSeed(`${state.seed}:pack:${state.roomNumber}:${e.id}`)).next() * 100 < TUNING.healthPackDropPercent) {
+      state.packs.push({ id: `h${state.roomNumber}-${e.id}`, x: e.x, y: e.y });
+      state.events.push({ type: 'pack-dropped', x: e.x, y: e.y });
+    }
+  }
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
   if (state.server && state.server.hp <= 0) finish(state, 'win', 'serverDestroyed'); // a win beats a loss in the same step

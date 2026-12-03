@@ -31,6 +31,7 @@ The player-facing actions and outcomes within one round: fighting through rooms,
 - **LEVEL-CURVE** — The rooms follow the idea in Record RoomPlan: learn, first doubt, loss of sight, hardest fight and last chance to accuse, finale. There is no fight until the player has entered a room and its entrance has closed. — from: proposed by Claude, 2026-12-02
 - **ROOM-LOCK** — The exit of a room opens only after all its enemies are defeated. Clearing a room gives the player the heal in Record Tuning, up to the maximum health. — from: proposed by Claude, 2026-12-02
 - **SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is visible whenever the player is in the final room. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning. A ring shot flies with serverShotSpeedTilesPerSec and ends at the first wall, cover, chest or body of the player, or after serverShotRangeTiles. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P8); shot speed and range added, proposed by Management, 2026-12-03 (tenure.rotation_4 M2)
+- **HEALTH-PACK** (proposed) — A defeated enemy leaves a health pack with the chance healthPackDropPercent in Record Tuning, drawn from the seed of the round and the enemy so that the same round always drops the same packs. The pack lies where the enemy was defeated, drawn as a cup of coffee. When the centre of the player comes within twice bodyRadiusTiles of the pack, the player regains healthPackHeal, up to the maximum health, and the pack is gone. Allies cannot take it, and it stays only until the room is left. It is no weapon, changes no time and no sabotage, and the room-clear heal of roomClearHeal stays as it is. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms 20 health and 20 %
 - **WEAPON-RARITY** (proposed) — Every weapon of Record Weapon has a rarity, common or gold. The red-pen, the chalk-shotgun and the citation-gun are common; the beer-bottle is gold and looks like a golden bottle of beer. A gold weapon does not appear anywhere but in a chest. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms the values
 - **CHEST-ROULETTE** (proposed) — When a round is drawn, each chest of rooms 2 and 3 holds a common weapon, or with the chance goldChestChance of 5 % the gold weapon. The draw uses the seed of the round and changes no other draw. When the player presses E at a chest, a wheel spins in the middle of the screen and slowly stops on the weapon of that chest; the weapon of the wheel is the weapon the player gets, and the wheel changes nothing but its look. A gold result shows a golden flash. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms 5 %
 - **WEAPON-CHOICE** — The player starts with the red-pen and finds the other weapons of Record Weapon in the chests of rooms 2 and 3. At most two weapons are carried: E picks up and replaces the held weapon if both places are full, Q switches; neither works while the held weapon is jammed (JAM-NO-SWAP). Ammunition is unlimited. — from: proposed by Claude, 2026-12-02
@@ -106,6 +107,10 @@ value: decimal required min(0)
   - value: 60
 - **roomClearHeal** — Health points the player regains for a cleared room.
   - value: 15
+- **healthPackHeal** — Proposed (HEALTH-PACK). Health points a health pack gives, up to the maximum health.
+  - value: 20
+- **healthPackDropPercent** — Proposed (HEALTH-PACK). Chance in percent that a defeated enemy leaves a health pack.
+  - value: 20
 - **allyDamage** — Damage of an Ally shot.
   - value: 4
 - **allyShotsPerSecond** — Shots of an Ally per second.
