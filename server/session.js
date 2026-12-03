@@ -212,7 +212,9 @@ export class Session {
       chests: s.chests.map((c) => ({ id: c.id, x: c.x, y: c.y, weapon: c.weapon, taken: c.taken })),
       shots: s.shots.map((x) => ({ id: x.id, owner: x.owner.startsWith('a') ? 'ally' : x.owner, x: x.x, y: x.y })),
       server: s.server ? { x: s.server.x, y: s.server.y, hp: s.server.hp, box: s.server.box } : null,
-      glitch: { ...s.glitch }, // a tell and a false tell look the same
+      // A tell and a false tell look the same. Sorted, because the simulation enters the Impostor first
+      // and the order of the keys would name it.
+      glitch: Object.fromEntries(Object.entries(s.glitch).sort(([a], [b]) => (a < b ? -1 : 1))),
       // The red aim line of a back shot is part of the tell (it shows where the shot comes from).
       tellLine: tellLine(s),
       sabotageStarted: s.sabotage.started, // Shift works after the first tell
