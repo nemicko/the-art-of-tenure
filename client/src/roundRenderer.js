@@ -6,7 +6,7 @@ import { PROJECTIONS } from '/shared/projection.js';
 import { assets } from './assets.js';
 import { ENEMIES, TUNING } from '/shared/tuning.js';
 import { ENEMY_RADIUS, PLAYER_RADIUS, heldWeapon } from '/shared/sim.js';
-import { TILE_CHARS } from '/shared/room.js';
+import { TILE_CHARS, isSolidAt } from '/shared/room.js';
 import { tellLine } from '/shared/sim.js';
 
 const MARGIN = 28;
@@ -206,6 +206,8 @@ export class RoundRenderer {
     }
     // The room sign on the back wall.
     const [sx, sy] = this.pt(1, 0.18);
+    const signTexture = state.room?.number != null && this.tileTexture(`sign-${state.room.number}`, 1, 0);
+    if (!signTexture) {
     ctx.fillStyle = F.sign;
     ctx.fillRect(Math.round(sx), Math.round(sy), Math.ceil(4.6 * T), Math.ceil(0.64 * T));
     ctx.strokeStyle = F.wallEdge;
@@ -215,6 +217,7 @@ export class RoundRenderer {
     ctx.font = `bold ${Math.max(9, Math.round(0.36 * T))}px "Courier New", monospace`;
     ctx.textBaseline = 'middle';
     ctx.fillText((this.signText ?? '').toUpperCase(), Math.round(sx + 0.25 * T), Math.round(sy + 0.34 * T));
+    }
 
     // Desks (cover): top with a short front face.
     for (let ty = 0; ty < room.height; ty++) {
@@ -227,10 +230,26 @@ export class RoundRenderer {
       }
     }
 
+    // The coffee machine of the faculty kitchen (marker K, room 1): a static prop (KITCHEN-PROPS).
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        if (room.tiles[ty][tx] === TILE_CHARS.COFFEE_MACHINE) this.tileTexture('coffee-machine', tx, ty);
+      }
+    }
+
     if (state.server) this.flatServer(state.server, fx);
-    for (const c of state.chests.filter((x) => !x.taken)) this.chest(c);
-    const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
-    for (const a of order) this.flatActor(a, fx);
+    for (const c of state.chests) this.chest(c);
+    for (const h of state.packs ?? []) this.healthPack(h);
+    const cat = this.updateCat(state);
+    const order = [...state.enemies, ...state.allies, state.player, cat].sort((a, b) => a.y - b.y);
+    for (const a of order) {
+      if (a === cat) {
+        this.drawCat(cat);
+        continue;
+      }
+      this.flatActor(a, fx);
+      if (a.id === 'player') this.heldWeapon(a);
+    }
     for (const entry of fx.logout ?? []) this.logoutFigure(entry);
     for (const e of state.enemies) {
       const [x, y] = this.pt(e.x, e.y);
@@ -242,6 +261,7 @@ export class RoundRenderer {
     }
     this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
+    this.effects(fx);
     this.flatCrosshair(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;
@@ -257,7 +277,8 @@ export class RoundRenderer {
     const [x, y] = this.pt((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
     const w = (b.maxX - b.minX) * T;
     const h = (b.maxY - b.minY) * T;
-    if (!assets.draw(ctx, 'server', 'flat', x, y, this.zoom)) {
+    const halfHealth = srv.hp <= TUNING.serverMaxHealth / 2 && assets.has('server-damaged', 'flat');
+    if (!assets.draw(ctx, halfHealth ? 'server-damaged' : 'server', 'flat', x, y, this.zoom, performance.now() / 1000)) {
       const sprite = SPRITES.server;
       const px = Math.max(2, Math.round(Math.min(w, h) / 8));
       sprite.rows.forEach((row, ry) =>
@@ -350,7 +371,7 @@ export class RoundRenderer {
     // Each Ally may have its own texture (ALLY-LOOK): ally-1 for a1, and so on, else the shared "ally".
     const own = kind === 'ally' ? `ally-${String(a.id).replace(/\D/g, '')}` : kind;
     const base = assets.has(own, 'flat') ? own : kind;
-    const key = this.stateKey(a, base);
+    const key = glitching && assets.has(`${base}-tell`, 'flat') ? `${base}-tell` : (flash || hurt) && assets.has(`${base}-hit`, 'flat') ? `${base}-hit` : this.stateKey(a, base);
     if (this.texturedActor(key, x, y, { white: flash || hurt, glitching, phase })) return this.flatMuzzle(a, x, y, 2);
     const sprite = SPRITES[kind];
     const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
@@ -452,12 +473,93 @@ export class RoundRenderer {
     const { ctx } = this;
     const [x, y] = this.pt(c.x, c.y);
     const [tx, ty] = this.pt(Math.floor(c.x), Math.floor(c.y));
-    if (assets.draw(ctx, 'chest', 'flat', tx, ty, this.zoom)) return;
+    if (assets.draw(ctx, c.taken ? 'chest-empty' : 'chest', 'flat', tx, ty, this.zoom)) return;
+    if (c.taken) return;
     const r = 0.38 * 32 * this.zoom;
     ctx.fillStyle = C.chest;
     ctx.fillRect(x - r, y - r * 0.8, r * 2, r * 1.4);
     ctx.fillStyle = '#6b4a14';
     ctx.fillRect(x - r, y - r * 0.2, r * 2, r * 0.25);
+  }
+
+  /**
+   * PET-CAT: a cat runs behind the player. It lives only in this view: no body, no target, no shot stops at it,
+   * and nothing in the round reads it. It keeps out of walls and cover, and jumps to the player when it is left behind.
+   */
+  updateCat(state) {
+    const now = performance.now();
+    const p = state.player;
+    let cat = this.cat;
+    if (!cat || cat.room !== state.roomNumber) {
+      cat = this.cat = { x: p.x - 0.8, y: p.y, facing: 1, moving: false, room: state.roomNumber, at: now, isCat: true, id: 'cat' };
+    }
+    const dt = Math.min(0.1, (now - cat.at) / 1000);
+    cat.at = now;
+    const dx = p.x - cat.x;
+    const dy = p.y - cat.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 7) {
+      cat.x = p.x - 0.8; cat.y = p.y; // left behind: it catches up at once
+    } else if (dist > 1.1) {
+      const step = Math.min(dist - 1.0, 5.5 * dt);
+      const nx = cat.x + (dx / dist) * step;
+      const ny = cat.y + (dy / dist) * step;
+      const open = (x, y) => !isSolidAt(state.room, x, y, state.exitOpen);
+      if (open(nx, cat.y)) cat.x = nx;
+      if (open(cat.x, ny)) cat.y = ny;
+      cat.moving = true;
+      if (Math.abs(dx) > 0.15) cat.facing = dx > 0 ? 1 : -1;
+    } else cat.moving = false;
+    return cat;
+  }
+
+  drawCat(cat) {
+    const { ctx } = this;
+    const [x, y] = this.pt(cat.x, cat.y);
+    const key = cat.moving && assets.has('cat-walk', 'flat') ? 'cat-walk' : 'cat-idle';
+    if (!assets.has(key, 'flat')) return; // no placeholder: a missing cat is simply not there
+    ctx.save();
+    ctx.translate(x, y);
+    if (cat.facing < 0) ctx.scale(-1, 1);
+    assets.draw(ctx, key, 'flat', 0, 0, this.zoom * 1.5, performance.now() / 1000);
+    ctx.restore();
+  }
+
+  /** The held weapon in the hand of the player, turned towards the aim (the icon of the weapon, laid flat). */
+  heldWeapon(p) {
+    const w = p.weapons?.[p.held];
+    if (!w || p.hp <= 0 || !assets.has(`weapon-${w}`, 'flat')) return;
+    const { ctx } = this;
+    const [x, y] = this.pt(p.x, p.y);
+    const angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
+    const left = Math.cos(angle) < 0;
+    ctx.save();
+    ctx.translate(Math.round(x + Math.cos(angle) * 0.42 * 32 * this.zoom), Math.round(y + Math.sin(angle) * 0.42 * 32 * this.zoom + 0.1 * 32 * this.zoom));
+    ctx.rotate(left ? angle + Math.PI : angle);
+    if (left) ctx.scale(1, -1); // the gun never stands upside down
+    assets.draw(ctx, `weapon-${w}`, 'flat', 0, 0, this.zoom * 0.7);
+    ctx.restore();
+  }
+
+  /** A health pack on the floor (HEALTH-PACK): a cup of coffee that steams. */
+  healthPack(h) {
+    const { ctx } = this;
+    const [x, y] = this.pt(h.x, h.y);
+    if (assets.draw(ctx, 'health-pack', 'flat', x, y, this.zoom * 1.5, performance.now() / 1000)) return;
+    const r = 0.22 * 32 * this.zoom;
+    ctx.fillStyle = '#f2dcb0';
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = '#9e6328';
+    ctx.fillRect(x - r * 0.6, y - r * 0.9, r * 1.2, r * 0.5);
+  }
+
+  /** Short picture effects: muzzle flash, impacts, spawns, the chest and the door opening. They only look. */
+  effects(fx) {
+    const now = performance.now();
+    for (const e of fx.effects ?? []) {
+      const [x, y] = this.pt(e.x, e.y);
+      assets.draw(this.ctx, e.key, 'flat', x, y, this.zoom * e.scale, (now - e.start) / 1000);
+    }
   }
 
   healthBar(x, y, max, hp, color, width) {
@@ -473,7 +575,8 @@ export class RoundRenderer {
     const { ctx } = this;
     const [x, y] = this.pt(s.x, s.y);
     // The shots of the player and of the Allies are ink rounds, the others are red (threats).
-    const key = s.owner === 'player' || s.owner === 'ally' || /^a\d$/.test(s.owner) ? 'shot-player' : 'shot-enemy';
+    const ally = s.owner === 'ally' || /^a\d$/.test(s.owner);
+    const key = ally && assets.has('shot-ally', 'flat') ? 'shot-ally' : s.owner === 'player' || ally ? 'shot-player' : 'shot-enemy';
     if (assets.draw(ctx, key, 'flat', x, y, this.zoom, performance.now() / 1000)) return;
     ctx.fillStyle = s.owner === 'player' ? C.shotPlayer : C.shotEnemy;
     const r = Math.max(2, 3 * this.zoom);

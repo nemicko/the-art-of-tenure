@@ -248,4 +248,6 @@ canvas[hidden] { display: none; }
 .lobby input { text-transform: none; }
 #lobby-code { text-transform: uppercase; width: 6rem; }
 #lobby-members { padding-left: 1.2rem; }
+#round-screen canvas.roulette { width: 260px; height: 300px; }
+.roulette { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; image-rendering: pixelated; }
 .logout-feed { position: absolute; z-index: 3; left: 12px; bottom: 44px; margin: 0; padding: 0; list-style: none; color: #e0a64a; font-size: 0.85rem; pointer-events: none; }
