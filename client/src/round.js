@@ -8,7 +8,7 @@ import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
 import { sceneRound } from '/shared/scene.js';
 import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, startSabotage, step, timeLeft } from '/shared/sim.js';
-import { randomSeed } from '/shared/rng.js';
+import { roundSeed } from '/shared/roundSeed.js';
 import { REPAIR, ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
 import { GENERATOR_VERSION } from '/shared/levelGenerator.js';
 import { resultFromRound } from '/shared/resultRules.js';
@@ -162,11 +162,11 @@ export class RoundGame {
       this.onLeaveOnline?.();
       return;
     }
-    const fromUrl = new URLSearchParams(location.search).get('seed');
+    const urlSeed = this.testMode ? new URLSearchParams(location.search).get('seed') : null; // TEST-MODE only (SEED-EVERY-ROUND)
     $('test-panel').hidden = !this.testMode;
     if (this.mode === 'run' && this.testMode) {
       // A tester fixes the seed, the Impostor and the first room; the round is marked and never submitted.
-      const seed = $('test-seed').value.trim() || fromUrl || randomSeed();
+      const seed = roundSeed({ testMode: true, field: $('test-seed').value, urlSeed });
       this.state = createRound({
         roomsData: this.roomsData,
         seed,
@@ -176,11 +176,11 @@ export class RoundGame {
       });
       $('test-seed').value = seed;
     } else if (this.mode === 'run') {
-      // A whole round: a fresh seed each time unless the URL fixes one (FRESH-ROUNDS).
-      this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? randomSeed() });
+      // A whole round: a fresh seed each time (FRESH-ROUNDS, SEED-EVERY-ROUND).
+      this.state = createRound({ roomsData: this.roomsData, seed: roundSeed() });
     } else {
       // The lecture hall scene of Game Design: fixed tiles for the player and the enemies, no Allies (DEMO-SCOPE).
-      this.state = sceneRound(this.roomsData, { ...DEMO_SCENE, seed: fromUrl ?? DEMO_SCENE.seed });
+      this.state = sceneRound(this.roomsData, { ...DEMO_SCENE, seed: roundSeed({ testMode: this.testMode, urlSeed, fallback: DEMO_SCENE.seed }) });
     }
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
