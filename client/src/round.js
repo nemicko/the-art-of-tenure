@@ -17,6 +17,7 @@ import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 import { Roulette } from './roulette.js';
+import { PixelHud } from './ui/hud.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -102,6 +103,7 @@ export class RoundGame {
     this.canvas = $('round-flat');
     this.renderer = new RoundRenderer(this.canvas); // the one view (FLAT-VIEW)
     this.roulette = new Roulette(this.canvas.parentElement); // the wheel of a weapon chest (CHEST-ROULETTE)
+    this.pixelHud = new PixelHud(this.canvas.parentElement); // the pixel HUD over the play field (issue #40)
     this.roomsData = null;
     this.state = null;
     this.running = false;
@@ -599,5 +601,6 @@ export class RoundGame {
     $('hud-time').classList.toggle('late', timeLeft(s) < 60);
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);
+    this.pixelHud.draw(s, { roulette: this.roulette.active });
   }
 }
