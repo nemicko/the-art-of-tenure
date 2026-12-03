@@ -6,7 +6,8 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 // Numbered migrations (tenure STORE-LOCAL): each only adds, so every stored Alias and Result is kept
-// and the previously delivered version still works on the migrated database.
+// and the previously delivered version still works on the migrated database. The tables players and levels
+// of the scaffold stay for that reason; nothing reads or writes them any more (O5).
 const MIGRATIONS = [
   {
     id: 1,
@@ -85,12 +86,6 @@ export function openDatabase(path) {
   migrate(db);
 
   const stmt = {
-    playerByName: db.prepare('SELECT id, name, created_at AS createdAt FROM players WHERE name = ?'),
-    playerById: db.prepare('SELECT id, name, created_at AS createdAt FROM players WHERE id = ?'),
-    insertPlayer: db.prepare('INSERT INTO players (name) VALUES (?)'),
-    touchPlayer: db.prepare(
-      "UPDATE players SET last_seen_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-    ),
     aliasByName: db.prepare('SELECT alias, key_hash AS keyHash, created_at AS createdAt FROM aliases WHERE alias = ?'),
     insertAlias: db.prepare('INSERT INTO aliases (alias, key_hash) VALUES (?, ?)'),
     resultById: db.prepare(`SELECT ${RESULT_COLUMNS} FROM results WHERE id = ?`),
@@ -100,32 +95,9 @@ export function openDatabase(path) {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ),
     leaderboard: db.prepare(`SELECT ${RESULT_COLUMNS} FROM results ${RANK_ORDER} LIMIT ?`),
-    levelBySeed: db.prepare('SELECT data FROM levels WHERE seed = ? AND generator_version = ?'),
-    insertLevel: db.prepare(
-      'INSERT OR IGNORE INTO levels (seed, generator_version, width, height, data) VALUES (?, ?, ?, ?, ?)',
-    ),
-    listLevels: db.prepare(
-      `SELECT seed, generator_version AS generatorVersion, width, height, created_at AS createdAt
-       FROM levels ORDER BY created_at DESC LIMIT ?`,
-    ),
   };
 
   return {
-    /** Returns the existing player with this name (case-insensitive) or creates one. */
-    findOrCreatePlayer(name) {
-      const existing = stmt.playerByName.get(name);
-      if (existing) {
-        stmt.touchPlayer.run(existing.id);
-        return { player: existing, created: false };
-      }
-      const { lastInsertRowid } = stmt.insertPlayer.run(name);
-      return { player: stmt.playerById.get(Number(lastInsertRowid)), created: true };
-    },
-
-    getPlayer(id) {
-      return stmt.playerById.get(id) ?? null;
-    },
-
     /** Registers an Alias with the hash of its key. Returns false if the Alias is taken (any letter case). */
     registerAlias(alias, keyHash) {
       try {
@@ -152,25 +124,6 @@ export function openDatabase(path) {
 
     leaderboard(limit = 100) {
       return stmt.leaderboard.all(limit);
-    },
-
-    getLevel(seed, generatorVersion) {
-      const row = stmt.levelBySeed.get(seed, generatorVersion);
-      return row ? JSON.parse(row.data) : null;
-    },
-
-    saveLevel(level) {
-      stmt.insertLevel.run(
-        level.seed,
-        level.generatorVersion,
-        level.width,
-        level.height,
-        JSON.stringify(level),
-      );
-    },
-
-    listLevels(limit = 50) {
-      return stmt.listLevels.all(limit);
     },
 
     close() {

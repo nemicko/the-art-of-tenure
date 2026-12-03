@@ -32,55 +32,19 @@ test('health check', async () => {
   assert.equal((await res.json()).version, 'test');
 });
 
-test('name input registers a player once', async () => {
-  const first = await post('/api/players', { name: '  Prof.   Müller ' });
-  assert.equal(first.status, 201);
-  const player = await first.json();
-  assert.equal(player.name, 'Prof. Müller');
-
-  const again = await post('/api/players', { name: 'prof. müller' });
-  assert.equal(again.status, 200);
-  assert.equal((await again.json()).id, player.id);
-
-  const fetched = await fetch(`${base}/api/players/${player.id}`);
-  assert.equal((await fetched.json()).name, 'Prof. Müller');
-});
-
 test('invalid names are refused', async () => {
-  for (const name of ['', 'a', 'x'.repeat(25), '<b>hi</b>', null]) {
-    const res = await post('/api/players', { name });
-    assert.equal(res.status, 400, `name ${JSON.stringify(name)}`);
+  for (const alias of ['', 'a', 'x'.repeat(25), '<b>hi</b>', null]) {
+    const res = await post('/api/aliases', { alias });
+    assert.equal(res.status, 400, `alias ${JSON.stringify(alias)}`);
     assert.ok((await res.json()).error);
   }
 });
 
-test('level is generated, stored and exported', async () => {
-  const created = await post('/api/levels', { seed: 'api-seed' });
-  assert.equal(created.status, 201);
-  const level = await created.json();
-  assert.equal(level.seed, 'api-seed');
-
-  const list = await (await fetch(`${base}/api/levels`)).json();
-  assert.ok(list.some((l) => l.seed === 'api-seed'));
-
-  const json = await fetch(`${base}/api/levels/api-seed?format=json`);
-  assert.deepEqual(await json.json(), level);
-
-  const xml = await fetch(`${base}/api/levels/api-seed?format=xml&download=1`);
-  assert.match(xml.headers.get('content-type'), /application\/xml/);
-  assert.match(xml.headers.get('content-disposition'), /level-api-seed-v1\.xml/);
-  assert.match(await xml.text(), /<level seed="api-seed"/);
-});
-
-test('level without seed gets a random one', async () => {
-  const res = await post('/api/levels', {});
-  assert.equal(res.status, 201);
-  assert.match((await res.json()).seed, /^[a-z0-9]+$/);
-});
-
-test('bad seed and bad format are refused', async () => {
-  assert.equal((await post('/api/levels', { seed: 'no spaces' })).status, 400);
-  assert.equal((await fetch(`${base}/api/levels/ok?format=yaml`)).status, 400);
+test('the scaffold endpoints are gone (O5)', async () => {
+  for (const path of ['players', 'players/1', 'levels', 'levels/abc']) {
+    assert.equal((await fetch(`${base}/api/${path}`)).status, 404, path);
+    assert.equal((await post(`/api/${path}`, { name: 'Somebody', seed: 'abc' })).status, 404, path);
+  }
 });
 
 test('the room maps are served', async () => {

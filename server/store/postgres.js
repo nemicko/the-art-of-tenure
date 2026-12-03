@@ -31,21 +31,6 @@ const MIGRATIONS = [
     version                  TEXT NOT NULL,
     submitted_at             TEXT COLLATE "C" NOT NULL
   );
-  CREATE TABLE players (
-    id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name_key   TEXT COLLATE "C" NOT NULL UNIQUE,
-    name       TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  );
-  CREATE TABLE levels (
-    seed              TEXT COLLATE "C" NOT NULL,
-    generator_version INTEGER NOT NULL,
-    width             INTEGER NOT NULL,
-    height            INTEGER NOT NULL,
-    data              TEXT NOT NULL,
-    created_at        TEXT NOT NULL,
-    PRIMARY KEY (seed, generator_version)
-  );
 `,
   },
 ];
@@ -101,16 +86,6 @@ export function openPostgres(url, { schema } = {}) {
   const store = {
     ready: false,
 
-    /** Returns the existing player with this name (case-insensitive) or creates one. */
-    async findOrCreatePlayer(name) {
-      const columns = 'id, name, created_at AS "createdAt"';
-      const row = await one(`INSERT INTO players (name_key, name, created_at) VALUES ($1, $2, $3) ON CONFLICT (name_key) DO NOTHING RETURNING ${columns}`, [foldAlias(name), name, now()]);
-      if (row) return { player: row, created: true };
-      return { player: await one(`SELECT ${columns} FROM players WHERE name_key = $1`, [foldAlias(name)]), created: false };
-    },
-
-    getPlayer: (id) => one('SELECT id, name, created_at AS "createdAt" FROM players WHERE id = $1', [id]),
-
     /** Registers an Alias with the hash of its key. Returns false if the Alias is taken (any letter case). */
     async registerAlias(alias, keyHash) {
       const { rowCount } = await pool.query('INSERT INTO aliases (alias_key, alias, key_hash, created_at) VALUES ($1, $2, $3, $4) ON CONFLICT (alias_key) DO NOTHING', [foldAlias(alias), alias, keyHash, now()]);
@@ -130,18 +105,6 @@ export function openPostgres(url, { schema } = {}) {
       ),
 
     leaderboard: async (limit = 100) => (await pool.query(`SELECT ${RESULT_COLUMNS} FROM results ${RANK_ORDER} LIMIT $1`, [limit])).rows,
-
-    async getLevel(seed, generatorVersion) {
-      const row = await one('SELECT data FROM levels WHERE seed = $1 AND generator_version = $2', [seed, generatorVersion]);
-      return row ? JSON.parse(row.data) : null;
-    },
-
-    async saveLevel(level) {
-      await pool.query('INSERT INTO levels (seed, generator_version, width, height, data, created_at) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING', [level.seed, level.generatorVersion, level.width, level.height, JSON.stringify(level), now()]);
-    },
-
-    listLevels: async (limit = 50) =>
-      (await pool.query('SELECT seed, generator_version AS "generatorVersion", width, height, created_at AS "createdAt" FROM levels ORDER BY created_at DESC LIMIT $1', [limit])).rows,
 
     /** Runs fn(client) in one transaction (the copy script). */
     async transaction(fn) {
