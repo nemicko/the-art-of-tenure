@@ -59,6 +59,8 @@ A member of the Quality Control role, or an agent working for it, who checks a r
 
 One check a version must pass, in the order of its stage: Definition before implementation starts, Build on every commit to main, Candidate before handover to the Deployer, Delivery after the version is live. `responsible` is the role that must make the gate pass, `checks` the AIM address or file it checks. Quality Control runs every gate of the stages Candidate and Delivery and checks the others.
 
+A gate proposed elsewhere, such as in the project intent of a rotation, becomes a row here only when Quality Control adopts it; its words then name the row it was adopted from. `responsible` names the role. Where a rotation splits a role, for example Development into Development · Assets and Development · Online, the project intent of that rotation names who within the role answers for each gate (`tenure.rotation_4#Record:GateOwner`, `tenure.rotation_4#Record:NewGate`).
+
 ### Schema
 
 ```schema
@@ -96,16 +98,41 @@ checks: string required
   - responsible: Architect
   - blocking: true
   - checks: "tenure#Requirements[FRESH-ROUNDS]"
-- **unit-tests** — The automated tests run before the image is built, and no image is built when one fails. It blocks once Deployment states it as a requirement of the release intent.
+- **unit-tests** — The automated tests (`npm test`) run in `.github/workflows/build.yml` before the image is built, and no image is built or pushed when one fails. Blocking since 2026-12-03, because Deployment stated it as TESTED-BUILD in the release intent (Quality Control, `tenure.rotation_4` Q1).
   - stage: Build
   - responsible: Deployment
-  - blocking: false
-  - checks: ".github/workflows/build.yml"
+  - blocking: true
+  - checks: "tenure.release#Requirements[TESTED-BUILD]"
 - **image-contract** — The image serves the game on port 8080 as a non-root user, answers `/version.json` with its version and revision, keeps data only under `/data` and starts within 192 MB of memory with every Linux capability dropped.
   - stage: Build
   - responsible: Deployment
   - blocking: true
   - checks: "tenure.release#Requirements[CONTAINER]"
+- **assets-complete** — Every key in `client/assets/manifest.json` has a `file`, the file exists, and its size is `frame width × frames` by `frame height`. In the running game no key falls back to the shape. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[assets-complete]`; in rotation 4 Development · Assets answers for it.
+  - stage: Build
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.gameplay#Requirements[LOOK]"
+- **assets-scale** — The opaque pixels of player, ally-1 to ally-3, grunt and drone are at least 24 px high in their 32 px frame; slide-bot fills at least 36 of 48 px and Server at least 48 of 64 px. The thresholds are Management's proposal of the Game Design decision "figures fill their frame" (`tenure.rotation_4#Record:ProposedValue`) until Game Design states them in `tenure.gameplay`. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[assets-scale]`; in rotation 4 Development · Assets answers for it.
+  - stage: Build
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.gameplay#Requirements[FLAT-VIEW]"
+- **e2e-smoke** — The browser checks of Quality Control run against the built image in `.github/workflows/build.yml` before the push, and a failure pushes nothing. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[e2e-smoke]`; the checks are Quality Control's (`tenure.rotation_4` Q3), the step in the workflow is Deployment's (E1).
+  - stage: Build
+  - responsible: QualityControl
+  - blocking: true
+  - checks: "tenure.release#Requirements[TESTED-BUILD]"
+- **latest-tag** — `:latest` names the newest image pushed from main; no workflow delivers by `latest`. Only the second half follows from SAME-BUILD; the first is a convenience for the team that no requirement of `tenure.release` states yet, so the gate does not block. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[latest-tag]`.
+  - stage: Build
+  - responsible: Deployment
+  - blocking: false
+  - checks: "tenure.release#Requirements[SAME-BUILD]"
+- **container-health** — The image reports healthy within 30 s; an unhealthy delivery is rolled back. The 30 s are Management's proposal (`tenure.rotation_4#Record:ProposedValue`) until Deployment states a time in `tenure.release`. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[container-health]`.
+  - stage: Build
+  - responsible: Deployment
+  - blocking: true
+  - checks: "tenure.release#Requirements[ROLLBACK]"
 - **version-visible** — The running game shows the version identifier, and it is the one in `/version.json` and in the Build image run summary.
   - stage: Candidate
   - responsible: Development
@@ -161,15 +188,15 @@ checks: string required
   - responsible: Development
   - blocking: true
   - checks: "tenure.verification#Requirements[JAM-CASE]"
-- **sabotage-case** — The cases of SABOTAGE-CASE pass for every action in Record Sabotage. It blocks once test mode exists.
+- **sabotage-case** — The cases of SABOTAGE-CASE pass for every action in Record Sabotage. Blocking since 2026-12-03, because test mode exists (`tenure` TEST-MODE).
   - stage: Candidate
   - responsible: Development
-  - blocking: false
+  - blocking: true
   - checks: "tenure.verification#Requirements[SABOTAGE-CASE]"
-- **sabotage-pace** — Over logged rounds, the Impostor keeps the first-sabotage second, the gap, the active limit, the cooldowns, the maximum per round and the first room of every action, and starts at least the stated minimum of sabotages before the final room. It blocks once test mode logs these times.
+- **sabotage-pace** — Over logged rounds, the Impostor keeps the first-sabotage second, the gap, the active limit, the cooldowns, the maximum per round and the first room of every action, and starts at least the stated minimum of sabotages before the final room. Blocking since 2026-12-03, because test mode logs these times (`tenure` TEST-MODE).
   - stage: Candidate
   - responsible: Development
-  - blocking: false
+  - blocking: true
   - checks: "tenure.gameplay#Requirements[SABOTAGE-PACE]"
 - **result-case** — The case of RESULT-CASE passes.
   - stage: Candidate
@@ -181,6 +208,31 @@ checks: string required
   - responsible: Development
   - blocking: true
   - checks: "tenure#Requirements[FRESH-ROUNDS]"
+- **online-round** — Two browsers join one round by its code and see the same room. The game server decides every Hit and the outcome, and stores the Result itself (`tenure.online` ONLINE-RESULT). Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[online-round]`; in rotation 4 Development · Online answers for it.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.online#Requirements[SERVER-AUTHORITY]"
+- **online-visible-state** — No message to a browser names the Impostor before its player may know it, neither by a field nor by the order of fields. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[online-visible-state]`; in rotation 4 Development · Online answers for it.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: true
+  - checks: "tenure.online#Requirements[VISIBLE-STATE]"
+- **online-reconnect** — A browser that reconnects within 30 s gets its role back. The 30 s are the value built in T20d and proposed by Management (`tenure.rotation_4#Record:ProposedValue`); `tenure.online` does not state a reconnect yet, so the gate does not block. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[online-reconnect]`; in rotation 4 Development · Online answers for it.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.online#Requirements[REMOTE-CONTROLLER]"
+- **online-store** — With `DATABASE_URL` set, Aliases and Results go to PostgreSQL, earlier ones are carried over in the order of the leaderboard, and `/api/health` answers 503 while the database is unreachable. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[online-store]`; in rotation 4 Development · Online answers for it.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.online#Requirements[ONLINE-STORE]"
+- **online-load** — With 10 clients in one round (4 players and 6 computer Controllers or spectators), the game server sends each browser at most the bytes per second that STATE-BUDGET allows. Adopted by Quality Control, 2026-12-03, from `tenure.rotation_4#Record:NewGate[online-load]`, checking STATE-BUDGET in place of SERVER-AUTHORITY, because Decision M7 has since been written into `tenure.online` as that requirement; in rotation 4 Development · Online answers for it.
+  - stage: Candidate
+  - responsible: Development
+  - blocking: false
+  - checks: "tenure.online#Requirements[STATE-BUDGET]"
 - **same-digest** — The image running at the shared browser URL has the digest named in the Evidence, not only the same version tag.
   - stage: Delivery
   - responsible: Deployment
