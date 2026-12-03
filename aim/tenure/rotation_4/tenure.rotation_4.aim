@@ -39,7 +39,7 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **DECISION-FIRST** — A work package that depends on a row of Record Decision starts only when that row is `decided`. Management decides each row by the `by` it states, writes the decision into the owning intent and links the pull request in the row. — from: Management, 2026-12-03
 - **DAILY-SYNC** — Every role fetches `origin/main`, merges it into its branch and reads this intent before every pull request (AGENTS.md rule 1). Management checks open pull requests at least twice a day. It updates the statuses here and names the merge order of open pull requests in its own pull request. — from: Management, 2026-12-03
 - **LANDING** — The first screen after the Alias is the start screen of Game Design (G1, View StartScreen), and its start action is two main choices, Single player and Multiplayer, with no map. Single player starts a whole round (rooms 1 to 5) with one click. Multiplayer opens the lobby of `tenure.online`. The level viewer (seed field, "Generate level", the JSON and XML downloads and the drawn map) is on no screen. The lecture hall demo is no main choice: it is reached by `?demo=1` and by one small secondary link on the landing (Decision M10). The screen wears Style ServerRoom and the logo, and every text on it is English. Game Design (G1) builds the screen and its two buttons; Development · Online (L1) wires them to the round and the lobby and removes the level viewer. — from: Management, 2026-12-03, from playing the app; made one screen with G1 after the merge of `main`, because G1 already builds a start screen
-- **SEED-EVERY-ROUND** — Every normal single-player round and every restart ("Again") draws a new random Seed. Outside test mode no URL parameter and no input field fixes the Seed. In test mode the field of the test panel wins over the URL parameter `seed`, and that over a random Seed (`tenure#Requirements[TEST-MODE]`, `tenure#Requirements[RANDOM-FROM-SEED]`, `tenure#Requirements[FRESH-ROUNDS]`). The same Seed with the same inputs gives the same round, as `shared/sim.js` already does. — from: Management, 2026-12-03, from playing the app
+- **SEED-EVERY-ROUND** — Every normal single-player round and every restart ("Again") draws a new random Seed. Outside test mode no URL parameter and no input field fixes the Seed. In test mode the field of the test panel wins over the URL parameter `seed`, and that over a random Seed (`tenure#Requirements[TEST-MODE]`, `tenure#Requirements[RANDOM-FROM-SEED]`, `tenure#Requirements[FRESH-ROUNDS]`). The same Seed with the same inputs gives the same round, as `shared/sim.js` already does. The outcome screen shows the Seed of the round that ended, so that a tester or a curious player can read it (Decision M11); S1 builds that line. — from: Management, 2026-12-03, from playing the app
 - **SOLO-ROUND** (proposed) — In a single-player round no computer Ally enters: the player fights alone, so there are no tells, sabotages or accusations in it. What multiplayer does with Allies and the Impostor is Decision M14. The rules of `tenure.gameplay` and the root intent that name Allies and the Impostor are rewritten by G4 as `proposed` (AGENTS.md rule 2), and nobody builds the removal before G4 and M14 are done. — from: the human, 2026-12-03 ("remove the 3 computer colleagues in single player"); consequences listed by Management
 - **BOSS-FIGHT** (proposed) — The fight against the Server is harder and has an end the player causes: it has stages with different attacks, it moves in the final room, and in its last stage the player sets off the blast that destroys it, followed by an explosion sequence (Decision M15). Game Design writes the rules and every number (G2); Development · Online builds them (B1); Development · Assets draws them (B2); Quality Control checks them (Q8). — from: the human, 2026-12-03
 - **VARIETY-AND-FEEL** (proposed) — Rounds differ more and feel rounder: more map variants per room (G3), at least one new enemy type, room events or hazards, chests with more to find and more of them, and polish such as hit sounds, screen shake, the boss's entrance and short breathers between rooms (G2, V1, B2). — from: the human, 2026-12-03
@@ -227,7 +227,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "client/index.html, client/src/main.js, client/src/lobby.js, client/src/api.js, test/clientHtml.test.js"
   - done: "after the Alias, `client/index.html` shows two buttons, `Single player` and `Multiplayer`, and no `<canvas id=\"game-flat\">`; `grep -n \"createLevel\\|seed-form\\|download-json\" client` finds nothing; `test/clientHtml.test.js` asserts the two buttons and the missing viewer; `npm test` passes; one click on Single player starts a round and one click on Multiplayer shows the lobby (two screenshots in the PR)"
   - status: Open
-- **S1** — Fresh seeds. Move the choice of the Seed into one pure function `roundSeed({ testMode, field, urlSeed })` in `shared/roundSeed.js` and use it in `client/src/round.js` for the whole round, for "Again (R)" and for the lecture hall scene. Outside test mode it returns a new `randomSeed()` and ignores `field` and `urlSeed`; in test mode the field wins over the URL parameter and that over a random Seed. The demo scene keeps its fixed seed unless test mode fixes another.
+- **S1** — Fresh seeds. Move the choice of the Seed into one pure function `roundSeed({ testMode, field, urlSeed })` in `shared/roundSeed.js` and use it in `client/src/round.js` for the whole round, for "Again (R)" and for the lecture hall scene. Outside test mode it returns a new `randomSeed()` and ignores `field` and `urlSeed`; in test mode the field wins over the URL parameter and that over a random Seed. The demo scene keeps its fixed seed unless test mode fixes another. The outcome screen shows the Seed of the round that ended (Decision M11).
   - role: Online
   - gates: fresh-rounds
   - area: "shared/roundSeed.js, client/src/round.js, client/src/main.js, test/roundSeed.test.js"
@@ -266,7 +266,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M13, M14
   - area: "aim/tenure/gameplay/**, aim/tenure/tenure.aim, aim/tenure/online/**, aim/tenure/results/**"
   - done: "each rule listed here says what holds in single player and in multiplayer, marked `proposed`, the impact set of each is checked (AIM §12) and `node scripts/rotation-status.js --check` passes"
-  - status: Blocked
+  - status: Open
 - **B1** — Build the boss fight in the simulation as G2 writes it: stages with their attacks, movement of the Server in the final room, the detonation and the explosion sequence, then the win. The Server stays driven by the rules and deterministic (`tenure#Requirements[SHARED-RULES]`); test mode can start the fight at a chosen stage.
   - role: Online
   - gates: boss-case, stated-values
@@ -579,7 +579,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "Decision M4 `decided`: JAM-REPAIR and CONTROLS-LEGEND as built"
   - for_package: G2
   - ready_when: "Decision M4 is `decided`"
-  - status: Waiting
+  - status: Ready
 - **H22** — Decisions M13 and M14: Allies and Impostor in single player and in multiplayer. Game Design receives them from Management.
   - giver: Management
   - receiver: GameDesign
@@ -587,7 +587,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "Decision M13 (no computer Allies in single player, decided) and Decision M14 (what multiplayer keeps)"
   - for_package: G4
   - ready_when: "Decisions M13 and M14 are `decided`"
-  - status: Waiting
+  - status: Ready
 - **H23** — The rules of the boss. Online asks Game Design.
   - giver: GameDesign
   - receiver: Online
@@ -911,7 +911,7 @@ status: enum(open, decided) required
   - owner: "tenure.gameplay JAM-REPAIR, CONTROLS-LEGEND"
   - by: "day 2"
   - recommendation: "Accept them as built and state them in JAM-REPAIR and CONTROLS-LEGEND."
-  - status: open
+  - status: decided
 - **M5** — Does a player see during a round that a figure has a human Controller?
   - owner: "tenure.online (open question)"
   - by: "day 2; blocks O4"
@@ -947,7 +947,7 @@ status: enum(open, decided) required
   - owner: "tenure RANDOM-FROM-SEED, TEST-MODE"
   - by: "day 3; blocks nothing: S1 fixes the fault whichever way this goes"
   - recommendation: "No. A normal round always draws a fresh Seed, as RANDOM-FROM-SEED states. The outcome screen shows the Seed of the round that ended, so a tester or a curious player can read it; typing a Seed stays a test-mode function."
-  - status: open
+  - status: decided
 - **M12** — Each room has only two map variants (and a mirror) in `design/rooms/rooms.json`, so rounds can feel alike even with fresh Seeds.
   - owner: "tenure.gameplay ROOM-MAPS, Record RoomPlan"
   - by: "rotation 5; blocks nothing"
@@ -962,7 +962,7 @@ status: enum(open, decided) required
   - owner: "tenure.gameplay IMPOSTOR-ONE, tenure.online REMOTE-CONTROLLER"
   - by: "before G4 starts; blocks G4, R1, Q9"
   - recommendation: "Multiplayer keeps them: a round has the Impostor as one human player among the others, with tells, sabotage and accusation as written, and no computer Ally. In single player the Impostor, the tells, the sabotage and the accusation do not exist, and the round is won by destroying the Server. Game Design (G4) says exactly what changes."
-  - status: open
+  - status: decided
 - **M15** — How does the player destroy the boss at the end?
   - owner: "tenure.gameplay BOSS-DETONATE, BOSS-FINALE"
   - by: "decided by the human, 2026-12-03; blocks G2"
