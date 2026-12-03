@@ -1,0 +1,46 @@
+# PROPOSAL by Deployment, 2026-12-03. Not applied: nobody in the Deployment role
+# has DigitalOcean access. The DO admin compares it with the running app
+#   doctl apps spec get <app-id>
+# and applies it with
+#   doctl apps update <app-id> --spec .do/app.yaml
+# Keep the name, region and DATABASE_URL of the running app where they differ.
+# Runbook: deploy/README.md, "First delivery, step by step".
+#
+# After the first delivery the workflows replace `tag: latest` in the running
+# app by the digest of the delivered build (deploy/pin-image.js), so the app
+# never runs "whatever latest is now". Applying this file again puts the tag
+# back until the next delivery.
+name: the-art-of-tenure
+region: fra
+
+services:
+  - name: game
+    image:
+      registry_type: GHCR
+      registry: nemicko
+      repository: the-art-of-tenure
+      tag: latest
+    instance_count: 1
+    # The smallest size: 1 shared CPU, 512 MB. The game stays within 192 MB.
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    http_port: 8080
+    # App Platform uses this check and ignores the HEALTHCHECK of the image.
+    # A new deployment takes over only when it passes.
+    health_check:
+      http_path: /version.json
+      initial_delay_seconds: 5
+      period_seconds: 10
+      timeout_seconds: 3
+      failure_threshold: 6
+    envs:
+      # TENURE_VERSION is not set here: the image carries its own version.
+      # TENURE_TEST_MODE is not set here: test mode stays off at the shared URL.
+      #
+      # App Platform keeps no files. Without DATABASE_URL every deployment and
+      # every restart empties the leaderboard (tenure.release RESULTS-KEPT).
+      # The admin sets the value in the DigitalOcean control panel or keeps the
+      # encrypted value that `doctl apps spec get` shows. The value never
+      # enters this repository (NO-SECRETS).
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET

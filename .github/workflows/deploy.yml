@@ -1,7 +1,11 @@
 name: Deploy release
 
-# Ships a version that Quality Control has checked to the shared URL.
-# Started by hand; never runs on push.
+# Stable stage: delivers a version that Quality Control has checked, names it
+# :stable and records the release. Started by hand; never runs on push.
+# It refuses anything but a passed, unedited QC evidence issue for exactly this
+# version and image digest (tenure.release CHECKED-ONLY, SAME-BUILD,
+# EVIDENCE-FORM). The continuous stage is deploy-latest.yml.
+# Runbook: deploy/README.md, "First delivery, step by step".
 on:
   workflow_dispatch:
     inputs:
@@ -9,37 +13,72 @@ on:
         description: "Version identifier (12-char commit SHA from the Build image run)"
         required: true
       qc_evidence:
-        description: "Link to Quality Control's passed round check for exactly this version"
+        description: "Link to Quality Control's passed QC evidence issue for exactly this version"
         required: true
 
+# Shared with deploy-latest.yml: one delivery at a time.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
-permissions:
-  contents: write
-  packages: read
+permissions: {}
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # the GitHub Release
+      packages: write # moving the tag :stable
+      issues: read # reading the QC evidence issue
     environment:
       name: production
       url: https://${{ vars.TENURE_HOST }}
+    defaults:
+      run:
+        # bash with -e and pipefail: no failure hides behind a pipe.
+        shell: bash
     env:
+      # Inputs and variables reach the scripts only as environment variables,
+      # never as text pasted into a script.
       VERSION: ${{ inputs.version }}
       QC_EVIDENCE: ${{ inputs.qc_evidence }}
       TENURE_HOST: ${{ vars.TENURE_HOST }}
+      DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'digitalocean' }}
     steps:
-      - name: Check inputs
+      - name: Only from main
         run: |
-          [[ "$VERSION" =~ ^[0-9a-f]{12}$ ]] || { echo "::error::version must be the 12-char commit SHA"; exit 1; }
-          [[ "$QC_EVIDENCE" =~ ^https?://[^[:space:]]+$ ]] || { echo "::error::qc_evidence must be a link"; exit 1; }
-          [ -n "$TENURE_HOST" ] || { echo "::error::repository variable TENURE_HOST is missing"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Deploy release runs from main only, not from $GITHUB_REF_NAME"; exit 1; }
 
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - name: Check the configuration
+        env:
+          DO_APP_ID: ${{ vars.DO_APP_ID }}
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          DEPLOY_SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          code=0
+          missing=$(bash deploy/deliver.sh config) || code=$?
+          if [ "$code" -eq 3 ]; then
+            for name in $missing; do
+              case "$name" in
+                DIGITALOCEAN_ACCESS_TOKEN|DEPLOY_SSH_KEY) kind=secret ;;
+                *) kind=variable ;;
+              esac
+              echo "::error title=Missing configuration::The $kind $name is not set (target $DEPLOY_TARGET). See deploy/README.md, \"First delivery, step by step\"."
+            done
+            exit 1
+          fi
+          [ "$code" -eq 0 ] || { echo "$missing"; exit 1; }
+
+      - name: Check inputs
+        run: |
+          [[ "$VERSION" =~ ^[0-9a-f]{12}$ ]] || { echo "::error::version must be the 12-char commit SHA"; exit 1; }
+          node deploy/check-evidence.js number
 
       - name: Source revision
         id: rev
@@ -53,56 +92,67 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve the checked image by digest
+      - name: Resolve the image by digest
         id: image
         run: |
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           digest=$(docker buildx imagetools inspect "$repo:$VERSION" --format '{{.Manifest.Digest}}')
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no image for version $VERSION"; exit 1; }
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           echo "ref=$repo@$digest" >> "$GITHUB_OUTPUT"
 
-      - name: SSH setup
+      # Nothing below runs unless the Evidence passed for this version and
+      # names the digest resolved above.
+      - name: Check the QC evidence
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          number=$(node deploy/check-evidence.js number)
+          gh api graphql -F owner="${GITHUB_REPOSITORY%%/*}" -F name="${GITHUB_REPOSITORY#*/}" \
+            -F number="$number" -F query=@deploy/evidence-query.graphql > "$RUNNER_TEMP/evidence.json" || true
+          node deploy/check-evidence.js check "$RUNNER_TEMP/evidence.json"
+
+      - name: Install doctl
+        if: env.DEPLOY_TARGET == 'digitalocean'
+        uses: digitalocean/action-doctl@v2
+        with:
+          # The token is given to deliver.sh only, not stored by this action.
+          no_auth: true
+
+      - name: Deliver to the shared URL
+        id: deliver
+        env:
+          IMAGE: ${{ steps.image.outputs.ref }}
+          DO_APP_ID: ${{ vars.DO_APP_ID }}
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          DEPLOY_SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
           DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: bash deploy/deliver.sh "$VERSION" "$IMAGE"
 
-      - name: Deploy on the server
-        id: deploy
+      # :stable follows only a version that passed the Evidence check above
+      # and was confirmed at the shared URL.
+      - name: Name the image stable
+        env:
+          REPO: ${{ steps.image.outputs.repo }}
+          DIGEST: ${{ steps.image.outputs.digest }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
-            "${{ vars.DEPLOY_SSH_TARGET }}" "deploy $VERSION ${{ steps.image.outputs.ref }}" | tee deploy.out
-          grep '^PREVIOUS_VERSION=' deploy.out | sed 's/^PREVIOUS_VERSION=/previous=/' >> "$GITHUB_OUTPUT"
-
-      - name: Check the shared URL
-        run: |
-          for i in $(seq 1 20); do
-            if curl -fsS --max-time 10 "https://$TENURE_HOST/version.json" | grep -q "\"version\": *\"$VERSION\""; then
-              echo "https://$TENURE_HOST serves $VERSION"; exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::https://$TENURE_HOST does not serve $VERSION"; exit 1
-
-      - name: Roll back after a failed check
-        if: failure() && steps.deploy.outcome == 'success'
-        run: |
-          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
-            "${{ vars.DEPLOY_SSH_TARGET }}" "rollback"
+          docker buildx imagetools create --tag "$REPO:stable" "$REPO@$DIGEST"
+          now=$(docker buildx imagetools inspect "$REPO:stable" --format '{{.Manifest.Digest}}')
+          [ "$now" = "$DIGEST" ] || { echo "::error::the tag stable is $now, expected $DIGEST"; exit 1; }
 
       - name: Release record
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PREVIOUS: ${{ steps.deploy.outputs.previous }}
+          PREVIOUS: ${{ steps.deliver.outputs.previous }}
           IMAGE: ${{ steps.image.outputs.ref }}
           REVISION: ${{ steps.rev.outputs.sha }}
         run: |
           delivered_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
           tag="release-$(date -u +%Y%m%d-%H%M%S)-$VERSION"
-          cat > notes.md <<NOTES
+          cat > "$RUNNER_TEMP/notes.md" <<NOTES
           | Field | Value |
           |---|---|
           | version | \`$VERSION\` |
@@ -113,10 +163,6 @@ jobs:
           | deliveredBy | @$GITHUB_ACTOR |
           | replaces | \`${PREVIOUS:-none}\` |
           | url | https://$TENURE_HOST |
+          | target | $DEPLOY_TARGET |
           NOTES
-          gh release create "$tag" --target "$REVISION" --title "Delivered $VERSION" --notes-file notes.md --latest
-          rm -f ~/.ssh/deploy_key
-
-      - name: Remove SSH key
-        if: always()
-        run: rm -f ~/.ssh/deploy_key
+          gh release create "$tag" --target "$REVISION" --title "Delivered $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest
