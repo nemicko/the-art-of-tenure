@@ -1,0 +1,131 @@
+name: Deploy latest
+
+# Continuous stage: every green Build image run on main goes to the shared URL
+# by itself (tenure.release CONTINUOUS-DELIVERY). It delivers by digest and
+# only the build that :latest names, so an older run never overtakes a newer
+# one. It writes no GitHub Release; this run's summary is the record.
+# The checked stage is deploy.yml (Deploy release).
+# Runbook: deploy/README.md, "First delivery, step by step".
+on:
+  workflow_run:
+    workflows: ["Build image"]
+    types: [completed]
+
+# Shared with deploy.yml: one delivery at a time.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  deploy:
+    # Only a successful build of a push to main of this repository.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: production
+      url: https://${{ vars.TENURE_HOST }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      TENURE_HOST: ${{ vars.TENURE_HOST }}
+      DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET || 'digitalocean' }}
+    steps:
+      # The scripts come from main as it is now, not from the built commit.
+      - uses: actions/checkout@v4
+
+      # Until an admin has set the target up, this stage does nothing and
+      # stays green.
+      - name: Check the configuration
+        id: config
+        env:
+          DO_APP_ID: ${{ vars.DO_APP_ID }}
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          DEPLOY_SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          code=0
+          missing=$(bash deploy/deliver.sh config) || code=$?
+          if [ "$code" -eq 3 ]; then
+            echo "::notice title=Not delivered::Target $DEPLOY_TARGET is not set up; missing: $(echo $missing). See deploy/README.md, \"First delivery, step by step\"."
+            exit 0
+          fi
+          [ "$code" -eq 0 ] || { echo "$missing"; exit 1; }
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+        if: steps.config.outputs.ready == 'true'
+
+      - uses: docker/login-action@v3
+        if: steps.config.outputs.ready == 'true'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve the image by digest
+        id: image
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no commit SHA from the Build image run"; exit 1; }
+          version=${HEAD_SHA::12}
+          repo="ghcr.io/${GITHUB_REPOSITORY,,}"
+          digest=$(docker buildx imagetools inspect "$repo:$version" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no image for version $version"; exit 1; }
+          latest=$(docker buildx imagetools inspect "$repo:latest" --format '{{.Manifest.Digest}}' 2>/dev/null) || latest=none
+          if [ "$latest" != "$digest" ]; then
+            echo "::notice title=Not delivered::The tag latest is $latest, not version $version ($digest). A newer build is delivered by its own run."
+            exit 0
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "ref=$repo@$digest" >> "$GITHUB_OUTPUT"
+
+      - name: Install doctl
+        if: steps.image.outputs.ref != '' && env.DEPLOY_TARGET == 'digitalocean'
+        uses: digitalocean/action-doctl@v2
+        with:
+          # The token is given to deliver.sh only, not stored by this action.
+          no_auth: true
+
+      - name: Deliver to the shared URL
+        id: deliver
+        if: steps.image.outputs.ref != ''
+        env:
+          VERSION: ${{ steps.image.outputs.version }}
+          IMAGE: ${{ steps.image.outputs.ref }}
+          DO_APP_ID: ${{ vars.DO_APP_ID }}
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          DEPLOY_SSH_TARGET: ${{ vars.DEPLOY_SSH_TARGET }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: bash deploy/deliver.sh "$VERSION" "$IMAGE"
+
+      - name: Summary
+        if: steps.image.outputs.ref != ''
+        env:
+          VERSION: ${{ steps.image.outputs.version }}
+          IMAGE: ${{ steps.image.outputs.ref }}
+          PREVIOUS: ${{ steps.deliver.outputs.previous }}
+        run: |
+          {
+            echo "### Delivered latest (not checked by Quality Control)"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| version | \`$VERSION\` |"
+            echo "| image | \`$IMAGE\` |"
+            echo "| replaces | \`${PREVIOUS:-none}\` |"
+            echo "| url | https://$TENURE_HOST |"
+            echo "| target | $DEPLOY_TARGET |"
+          } >> "$GITHUB_STEP_SUMMARY"
