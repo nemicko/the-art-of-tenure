@@ -84,7 +84,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M6
   - area: "server/db.js, server/store/**, scripts/**, test/results.test.js, test/store.test.js"
   - done: "`npm test` runs `test/results.test.js` against both adapters (PostgreSQL through a service container in CI or `TEST_DATABASE_URL` locally) and both pass; the copy script carries 3 Aliases and 5 Results over with equal leaderboard order (test)"
-  - status: Blocked
+  - status: Open
 - **O2** — Measure the online state and send only changes. Measure bytes per second per browser with 10 clients (4 players, 6 spectators or computer Controllers). If the limit of Decision M7 is exceeded, send deltas.
   - role: Online
   - gates: online-load
@@ -104,7 +104,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M5
   - area: "server/session.js, shared/protocol.js, client/src/round.js, client/src/lobby.js"
   - done: "one test per visible or hidden case of M5; `npm test` passes"
-  - status: Blocked
+  - status: Open
 - **O5** — Remove the scaffold endpoints `/api/players` and `/api/levels` and the level viewer (LEVEL-FROM-SEED: levels are not stored). The tables stay, because migrations only add (STORE-LOCAL).
   - role: Online
   - gates: image-contract
@@ -143,7 +143,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M1
   - area: "shared/enemyAI.js, test/enemyAI.test.js"
   - done: "`test/enemyAI.test.js` has a D4 test that passes; same seed and inputs give the same actions twice (test)"
-  - status: Blocked
+  - status: Open
 - **Q5** — Fix the Windows test: `test/tuning.test.js` line 55 turns `\r\n` into `\r\r\n` on a CRLF checkout. Normalise first: `aim.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')`.
   - role: QualityControl
   - gates: unit-tests
@@ -411,17 +411,17 @@ status: enum(open, decided) required
   - owner: "tenure.gameplay DRONE-DISTANCE"
   - by: "first day; blocks Q4, O6"
   - recommendation: "Sight wins over distance: a drone with sight holds its position and aims even nearer than 4 tiles, and retreats only while it keeps sight. Example D4 in SCENE.md stays as written."
-  - status: open
+  - status: decided
 - **M2** — Missing values: speed and range of the Server's ring shots, and the speed of Ally shots.
   - owner: "tenure.gameplay Record:Tuning"
   - by: "first day; blocks O6"
   - recommendation: "Take Development's values as rows: serverShotSpeedTilesPerSec 9, serverShotRangeTiles 14; Ally shots like the player's 14 tiles/s."
-  - status: open
+  - status: decided
 - **M3** — Body size of slide-bot and Server (BODY).
   - owner: "tenure.gameplay Record:Tuning"
   - by: "first day; blocks O6, A3"
   - recommendation: "Radius in tiles that matches the frame: slide-bot 0.6, Server 1.0 (it stands on 2 × 2 tiles)."
-  - status: open
+  - status: decided
 - **M4** — Repair keys 1, 2, 3 and Space, waiting as the default way, and the minigame pause after a miss are built but not stated.
   - owner: "tenure.gameplay JAM-REPAIR, CONTROLS-LEGEND"
   - by: "day 2"
@@ -431,17 +431,17 @@ status: enum(open, decided) required
   - owner: "tenure.online (open question)"
   - by: "day 2; blocks O4"
   - recommendation: "Only at the end of the round, on the outcome screen, so that the Impostor deduction keeps working."
-  - status: open
+  - status: decided
 - **M6** — Store of the online version: PostgreSQL now (ONLINE-STORE) or SQLite for longer?
   - owner: "tenure STORE-LOCAL, tenure.online ONLINE-STORE"
   - by: "day 2; blocks O1, E4"
   - recommendation: "SQLite stays the default. PostgreSQL is used as soon as Deployment has the team's `DATABASE_URL` on the server; the same image supports both (O1)."
-  - status: open
+  - status: decided
 - **M7** — Limit for the online state per browser.
   - owner: "tenure.online"
   - by: "day 2; blocks O2"
   - recommendation: "At most 20 KB/s per browser with 10 clients; measure first and adjust once."
-  - status: open
+  - status: decided
 - **M8** — Controller contract (`docs/work-packages/hoersaal-demo/controller-contract.md`, now with `repairWay`, `repairPress` and `accuse`).
   - owner: "tenure ACTOR-CONTROL"
   - by: "day 3"

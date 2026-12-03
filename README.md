@@ -1,5 +1,9 @@
 # The Art of Tenure
 
+## Domain
+
+https://the-art-of-tenure-druw3.ondigitalocean.app/
+
 ## Next round
 
 The [Hörsaal demo intent](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim) defines the next round and its acceptance in AIM v7. The [role index](docs/work-packages/hoersaal-demo/README.md) links to each work package.
