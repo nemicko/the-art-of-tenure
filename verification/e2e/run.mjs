@@ -32,6 +32,11 @@ const SEEDS = {
   impostor: 'qa-e2e-impostor',
 };
 
+// Outside test mode every round draws a fresh Seed and ignores ?seed= (FRESH-ROUNDS, SEED-EVERY-ROUND).
+// win-case therefore fixes the browser's random source instead: the game still draws its Seed, the same
+// one on every run of the checks, so the case stays repeatable without a test-mode setting.
+const NORMAL_RANDOM = Number(process.env.E2E_NORMAL_RANDOM ?? 2);
+
 /** An error of the runner, not of the image: exit 2. */
 class RunnerError extends Error {}
 
@@ -94,7 +99,7 @@ async function getJSON(url, init) {
  * Opens the game in a new browser context and starts a round. When a step fails, the error names
  * the step, and the context is closed; page errors stay in `pageErrors` for the gates.
  */
-async function session(base, { seed } = {}) {
+async function session(base, { seed, random = null } = {}) {
   let step = 'create a player alias (POST /api/aliases)';
   let context = null;
   try {
@@ -106,6 +111,19 @@ async function session(base, { seed } = {}) {
       localStorage.setItem('tenure.player', p);
       localStorage.setItem('tenure.sound', 'off');
     }, JSON.stringify(player));
+    if (random !== null) {
+      // mulberry32: a fixed Math.random for this page, so the Seed the game draws is known in advance.
+      await context.addInitScript((start) => {
+        let a = start >>> 0;
+        Math.random = () => {
+          a = (a + 0x6d2b79f5) >>> 0;
+          let t = a;
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }, random);
+    }
     const page = await context.newPage();
     page.on('pageerror', (e) => pageErrors.push(`${base}: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && pageErrors.push(`${base}: console: ${m.text()}`));
@@ -132,7 +150,7 @@ async function session(base, { seed } = {}) {
 
 /**
  * Starts a round as a tester does: seed, Impostor and first room in the test panel (test mode),
- * or the seed of the URL (normal mode). The round is paused unless `live`.
+ * or the Seed the game draws itself (normal mode, FRESH-ROUNDS). The round is paused unless `live`.
  */
 async function begin(s, { seed, impostor = '', room = 1, controller = null, opts = {}, live = false }) {
   if (s.testMode) {
@@ -153,7 +171,8 @@ async function begin(s, { seed, impostor = '', room = 1, controller = null, opts
     },
     { controller, opts },
   );
-  if (sum.seed !== seed) throw new Error(`round started with seed ${sum.seed}, not ${seed}`);
+  if (s.testMode && sum.seed !== seed) throw new Error(`round started with seed ${sum.seed}, not ${seed}`);
+  if (!s.testMode && !sum.seed) throw new Error('the round started without a Seed');
   if (live) await s.page.evaluate(() => window.__e2e.resume());
   return sum;
 }
@@ -490,12 +509,12 @@ async function caseAllies(s, run) {
 
 async function caseWin(base, testRun) {
   const c = new Case('win-case');
-  c.seed = SEEDS.run;
-  c.settings = { testMode: false, url: base, seedFrom: '?seed= in the URL (normal mode keeps FRESH-ROUNDS without it)', controller: 'computer Controller "run"' };
-  const s = await session(base, { seed: SEEDS.run });
+  c.settings = { testMode: false, url: base, seedFrom: `drawn by the game (FRESH-ROUNDS) from a fixed Math.random, start ${NORMAL_RANDOM}`, controller: 'computer Controller "run"' };
+  const s = await session(base, { random: NORMAL_RANDOM });
   try {
     if (s.testMode) throw new Error('the normal-mode URL runs in test mode');
-    await begin(s, { seed: SEEDS.run, controller: 'run', opts: { switchInRooms: [4, 5] } });
+    const started = await begin(s, { controller: 'run', opts: { switchInRooms: [4, 5] } });
+    c.seed = started.seed;
     await ff(s, 60 * 600);
     const end = await summary(s);
     c.check('all rooms are cleared', end.roomsCleared === 4 && end.room === 5, { roomsCleared: end.roomsCleared, room: end.room }, '4 rooms cleared, final room reached');
@@ -505,7 +524,7 @@ async function caseWin(base, testRun) {
     c.check('the win outcome is shown', !ui.hidden && ui.outcome === 'Done' && /Server is destroyed/.test(ui.detail) && /The Impostor was colleague \d/.test(ui.detail) && /rooms cleared \d\/\d/.test(ui.detail), ui, 'outcome panel with the win, its reason, the round time, rooms cleared and the Impostor (ROUND-OUTCOME)');
     const board = await getJSON(`${base}/api/leaderboard?limit=1000`);
     const mine = board.results.filter((r) => r.alias === s.player.alias);
-    c.check('the result is in the leaderboard', mine.some((r) => r.outcome === 'win' && r.seed === SEEDS.run && r.roomsCleared === 5), { alias: s.player.alias, found: mine, submit: ui.submit }, 'a win under the alias with this seed in /api/leaderboard');
+    c.check('the result is in the leaderboard', mine.some((r) => r.outcome === 'win' && r.seed === started.seed && r.roomsCleared === 5), { alias: s.player.alias, found: mine, submit: ui.submit }, 'a win under the alias with this seed in /api/leaderboard');
     c.settings.alias = s.player.alias;
   } finally {
     await s.context.close();

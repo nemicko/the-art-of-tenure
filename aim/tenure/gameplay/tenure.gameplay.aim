@@ -362,25 +362,25 @@ firstRoom: integer required min(1)
 
 - **grunt** — The auto-grader. Runs at the player and damages them on contact.
   - attack: contact
-  - health: 20
-  - damage: 5
-  - attackSeconds: 1.0
+  - health: 24
+  - damage: 6
+  - attackSeconds: 0.8
   - speedTilesPerSec: 3
   - threat: 1
   - firstRoom: 1
 - **drone** — The chatbot drone. Keeps its distance and shoots confident nonsense.
   - attack: shot
-  - health: 30
-  - damage: 6
-  - attackSeconds: 1.5
+  - health: 36
+  - damage: 7
+  - attackSeconds: 1.2
   - speedTilesPerSec: 2.5
   - threat: 2
   - firstRoom: 2
 - **slide-bot** — A slow projector robot that is hard to stop.
   - attack: contact
-  - health: 100
-  - damage: 15
-  - attackSeconds: 1.5
+  - health: 120
+  - damage: 18
+  - attackSeconds: 1.2
   - speedTilesPerSec: 1.5
   - threat: 4
   - firstRoom: 3
