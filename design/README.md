@@ -10,6 +10,7 @@ The rules of the game live in [`tenure.gameplay`](../aim/tenure/gameplay/tenure.
 | `hoersaal-demo/` | The lecture hall demo: scene, start state and enemy examples for Development and Quality Control | Hörsaal-Demo SceneHandoff, GRUNT-CHASE, DRONE-DISTANCE, DRONE-SIGHT |
 | `assets-preview/` | Offline preview of the planned textures (voxel models drawn as 2D sprites), with a PNG export for `client/assets/manifest.json`; see its README | LOOK, FLAT-VIEW, ALLY-LOOK, LOG-OUT, THREAT-RED |
 | `logo/banner.png` | The logo as a 1280 × 400 banner (rendered at 2×) with the premise, for the project README | LOGO |
+| `logo/screens/` | Screenshots of the loading screen, the start screen with its two choices and the logo as an image, at 1440 × 900 and 390 × 844 (work package G1) | LOGO, LOADING, View StartScreen, `tenure.rotation_4` LANDING |
 | `../client/assets/logo/` | The logo (`logo.svg`) and the mark alone (`mark.svg`, also the browser icon), as the game serves them | LOGO, Style ServerRoom Mark |
 | `../docs/look/server-room-practice-range.jpg` | Photo of the prototype shown in class; the reference for colours and page layout | Knowledge LookReference |
 
