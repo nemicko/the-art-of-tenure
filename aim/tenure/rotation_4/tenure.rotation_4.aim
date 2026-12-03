@@ -47,6 +47,7 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **HANDOFF-ROWS** — Every dependency of a work package on a package or decision of another role is a row of Record Handoff: who gives, who receives, what is handed over, and the check that says it is ready. A `depends` entry of Record WorkPackage that crosses roles and has no row there is a gap that Management closes at the next DAILY-SYNC. — from: Management, 2026-12-03
 - **ROLE-SWITCH** — At the start of a session, and again before the end of it or before the agent takes another role, every agent runs Process RoleSwitch for its role. The process says what to hand over, what to ask for and what to wait for, using only Record Handoff and Record WorkPackage. An agent never needs to be told these by a human. — from: Management, 2026-12-03
 - **ASK-EARLY** — A receiver whose package has a Handoff row in status `Waiting` asks the giver in its first session, not when its own work is finished: it opens one request issue (template `handoff-request`, labels `handoff` and the giver's role) that names the row id, and sets the row to `Requested` in its pull request. A row is never requested twice. — from: Management, 2026-12-03
+- **ISSUES-FOR-ROLE** — Every open GitHub issue is addressed to a role by a label (`development-assets`, `development-online`, `quality-control`, `deployment`, `management` or `game-design`; an older `qc-finding` issue may carry `development` for both Development roles). A team reads, in its first session and again at every RoleSwitch, every open issue that carries the label of its role or names one of its package ids: request issues (`handoff`) in which it is the giver, findings (`qc-finding`), Evidence and delivery issues, and bugs. It answers each in its pull request (link, or a reason in the issue) and never closes an issue that another role opened; the opener closes it after the check. An issue without a role label is Management's to label. — from: the human, 2026-12-03 ("the new groups must observe the issues for their topic")
 - **GIVE-ON-DONE** — A giver who sets a package to Done sets, in the same pull request, every Handoff row it gives to `Ready`, names the commit, image or command that proves it in the row's `ready_when` outcome, and answers the open request issue with the link to that pull request. — from: Management, 2026-12-03
 - **WAIT-WITHOUT-GUESSING** — While a needed row is not `Ready`, the receiver works on packages that do not depend on it, or on the part of its own package that does not. It builds no stand-in for the missing result and invents no value (NO-UNSTATED-GAMEPLAY). When nothing else is left it sets its package to Blocked with the row id as the reason, and says so in its handoff. — from: Management, 2026-12-03
 - **LEAVE-READY** — A team that gives up a role leaves it so that the next team can continue without asking a person: in its last pull request every package it worked on has its true status, every Handoff row it gave is `Ready` or still `Waiting` with the reason, every request it opened is answered or named, and the four lines of RoleSwitch step 7 are in the pull request. Unfinished work stays on its branch, and the branch name is in the pull request. — from: Management, 2026-12-03
@@ -396,7 +397,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M10
   - area: "client/start.css, client/src/startScreen.js, client/assets/logo/**, client/assets/fonts/**, design/logo/**, design/README.md, client/index.html, client/src/main.js"
   - done: "at `/` the loading screen ends in the start screen with the logo; Enter or the button Single player opens a round, the button Multiplayer opens the lobby (LANDING) and Back returns to the start screen; no red on these screens (THREAT-RED); `npm test` passes; screenshots of the loading and start screen at 1440 × 900 and 390 × 844 in the pull request"
-  - status: InProgress
+  - status: Done
 
 ## Record: Handoff
 
@@ -554,7 +555,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`LANDING` in this intent: the first screen is the start screen of G1 with the buttons Single player and Multiplayer"
   - for_package: G1
   - ready_when: "LANDING exists in this intent and Decision M10 is `decided`"
-  - status: Ready
+  - status: Received
 - **H19** — The start screen with its two choices. Online asks Game Design.
   - giver: GameDesign
   - receiver: Online
@@ -562,7 +563,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`client/src/startScreen.js` and `client/start.css` with the buttons Single player and Multiplayer, merged on `main`"
   - for_package: L1
   - ready_when: "`main` has `client/src/startScreen.js` with both buttons and the screenshots of G1 are in its pull request"
-  - status: Waiting
+  - status: Ready
 - **H20** — Decision M12: two more map variants per room. Game Design receives it from Management.
   - giver: Management
   - receiver: GameDesign
@@ -645,6 +646,7 @@ What every agent does at the start of a session and again before it ends or befo
 ### Steps
 
 1. Run `git fetch --all --prune`, merge `origin/main` and read this intent again (DAILY-SYNC). Name your role as in Record WorkPackage.
+1a. Read your issues: `gh issue list --state open --label <your role label>` and `gh issue list --state open --search "<your package ids>"`, and the issue "Management overview". Note for each issue the package it belongs to, and answer it in the pull request of that package; an issue that no intent covers is an open question for the owning role, not a task you invent — [satisfies](aim:tenure.rotation_4#Requirements[ISSUES-FOR-ROLE])
 2. Ask first. For every row of Record Handoff with your role as `receiver` and status `Waiting`, open one request issue with the template `handoff-request` and set the row to `Requested` in your pull request — [satisfies](aim:tenure.rotation_4#Requirements[ASK-EARLY])
 3. Receive. For every row with your role as `receiver` and status `Ready`, run its `ready_when` yourself. Set the row to `Received` when it passes, or to `Requested` with the observed output when it does not — [satisfies](aim:tenure.rotation_4#Requirements[RECEIVE-CHECKED])
 4. Work on the open packages of your role in the order of Record WorkPackage, skipping those whose `depends` rows are not `Received` (or, for decisions, not `decided`) — [satisfies](aim:tenure.rotation_4#Requirements[WAIT-WITHOUT-GUESSING])
@@ -667,7 +669,7 @@ What a team does when it takes a role in the middle of the rotation, so that the
 
 1. Run `git fetch --all --prune` and `gh pr list`. Merge `origin/main` into a new branch for your role. Read `AGENTS.md` and the section "Current rotation" of the README — [satisfies](aim:tenure.rotation_4#Requirements[TAKEOVER-START])
 2. Read the page of your role (README table, last column) and the rows of Record WorkPackage with your role. For every package that is not Done, find its branch and open pull request with the package id and read `git diff origin/main...<ref>`. Continue on that branch's work instead of starting again
-3. Read the rows of Record Handoff in which your role is giver or receiver, and every open issue with the label `handoff` for your role
+3. Read the rows of Record Handoff in which your role is giver or receiver, and every open issue with the label of your role (ISSUES-FOR-ROLE), the `handoff` issues in which you are the giver first
 4. Run Process RoleSwitch from step 1 — [needs](aim:tenure.rotation_4#Process:RoleSwitch)
 5. Write in your first pull request who you are in this rotation (role and group) and the four lines of RoleSwitch step 7, so that the next change of role finds them — [satisfies](aim:tenure.rotation_4#Requirements[LEAVE-READY])
 

@@ -16,6 +16,7 @@
 //   { t: 'state', set, lists, events }   only what changed since the last one (stateEncoder, STATE-BUDGET)
 //   { t: 'actor-lost', actor }        the actor of this player is gone; the server draws another (ROLE-DRAW)
 //   { t: 'outcome', outcome, impostorId, result, controllers: [{ alias, actor }] }  who had which Actor, only now
+//   { t: 'ended', message }           the round is over without a result (the host left)
 //   { t: 'error', message, check }
 
 export const CLIENT_MESSAGES = Object.freeze(['create', 'join', 'start', 'input', 'leave']);

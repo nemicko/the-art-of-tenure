@@ -265,6 +265,9 @@ export class RoundGame {
     this.state = null;
     this.pendingSabotage = null;
     this.sendAt = 0;
+    this.fx = { flash: {}, hurt: 0, aimLine: true };
+    this.seenEnemies = null;
+    this.renderer.room = null; // the first state hands over its room
     $('round-overlay').hidden = true;
     $('round-submit').textContent = '';
     $('round-board').innerHTML = '';
@@ -366,6 +369,11 @@ export class RoundGame {
     if (!this.running) return;
     const dt = Math.min(0.25, (now - this.last) / 1000);
     this.last = now;
+    if (!this.state) {
+      // An online round whose first state is still on its way.
+      requestAnimationFrame((t) => this.frame(t));
+      return;
+    }
     this.acc += dt;
     let steps = 0;
     while (this.mode !== 'online' && this.acc >= DT && steps < 8) {
