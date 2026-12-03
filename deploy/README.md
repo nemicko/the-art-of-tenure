@@ -21,6 +21,8 @@ The picture shows only the stable stage (Deploy release). The continuous stage (
 
 Both stages deliver through `deploy/deliver.sh`: the image is named by its digest, and the shared URL must then serve a startable round of that version. `deliver.sh` checks over HTTPS, for both targets, the same things as `deploy.sh` checks inside the server (section Server, step 5): `/version.json` names the version, the start page loads `src/main.js`, `/src/main.js`, `/src/round.js` and `/shared/sim.js` are served, `/rooms.json` has `"rooms"`, `/api/config` reports `"testMode":false` and `/api/leaderboard` answers. If any of these fails, what ran before is put back, named by its digest.
 
+**What is live right now?** `bash deploy/status.sh [host]` is read only and changes nothing, so anyone on the team can run it. It needs curl and node; gh is optional. It prints the newest `main` with the state of its Build image run, the versions and digests of `:latest` and `:stable`, and the version at the shared URL. It ends with one verdict line. Exit code 0 means the live URL serves the newest `main` build. 1 means it is behind, and the line says where it hangs: no image yet, `:latest` not moved, or Deploy latest not run. 2 means something could not be read. Run it after every merge.
+
 ## Image tags
 
 All tags live in `ghcr.io/nemicko/the-art-of-tenure`. The GHCR package is **public**, so anyone (and the hosting platform) can pull without credentials; keep it public.
