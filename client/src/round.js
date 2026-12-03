@@ -17,6 +17,10 @@ import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 import { Roulette } from './roulette.js';
+import { PixelHud } from './ui/hud.js';
+import { renderOutcome, renderOutcomeDetail } from './ui/outcome.js';
+import { cursorFor, cursorMode, drawLegend, drawRepair, legendGroups } from './ui/controls.js';
+import { Alerts, feedLine } from './ui/alerts.js';
 import { createKitchenProp } from './props.js';
 
 const $ = (id) => document.getElementById(id);
@@ -103,6 +107,8 @@ export class RoundGame {
     this.canvas = $('round-flat');
     this.renderer = new RoundRenderer(this.canvas); // the one view (FLAT-VIEW)
     this.roulette = new Roulette(this.canvas.parentElement); // the wheel of a weapon chest (CHEST-ROULETTE)
+    this.pixelHud = new PixelHud(this.canvas.parentElement); // the pixel HUD over the play field (issue #40)
+    this.alerts = new Alerts(this.canvas.parentElement); // warnings, accusation, banner, event feed (issue 40)
     this.roomsData = null;
     this.state = null;
     this.running = false;
@@ -189,6 +195,7 @@ export class RoundGame {
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.seenEnemies = null; // spawn strips play again in a new round
+    this.alerts.reset();
     this.fx.prop = this.makeKitchenProp(); // KITCHEN-PROPS: the coffee machine of room 1, again from the start
     this.acc = 0;
     $('round-overlay').hidden = true;
@@ -270,6 +277,7 @@ export class RoundGame {
     this.sendAt = 0;
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.seenEnemies = null;
+    this.alerts.reset();
     this.renderer.room = null; // the first state hands over its room
     $('round-overlay').hidden = true;
     $('round-submit').textContent = '';
@@ -402,6 +410,7 @@ export class RoundGame {
     this.renderer.draw(this.state, this.fx);
     this.roulette.draw();
     this.renderHud();
+    this.alerts.update(this.state, dt, { accuse: this.accuse, canAccuse: this.mode !== 'online' || this.state.you?.actor === PLAYER_ID });
     this.renderTestLog();
     this.renderOnline();
     if (this.mode === 'online' && this.state && now - this.sendAt >= 33) this.sendInput(now);
@@ -460,6 +469,7 @@ export class RoundGame {
   consume() {
     for (const ev of this.state.events.splice(0)) {
       this.sound.play(ev.type === 'tell' ? `tell:${ev.sabotage}` : ev.type, soundFor(ev));
+      this.alerts.event(ev);
       if (ev.type === 'fire') {
         const pl = this.state.player;
         const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
@@ -539,7 +549,7 @@ export class RoundGame {
     if (ev.x === undefined) return;
     this.fx.logout = [...(this.fx.logout ?? []), { key: `ally-${String(ev.ally).replace(/\D/g, '')}`, x: ev.x, y: ev.y, left: 0.7, seconds: 0.7 }];
     const li = document.createElement('li');
-    li.textContent = `Colleague ${String(ev.ally).replace(/\D/g, '')} left the game`;
+    li.textContent = feedLine(ev).text;
     $('logout-feed').append(li);
     setTimeout(() => li.remove(), 5000);
   }
@@ -560,7 +570,8 @@ export class RoundGame {
     $('round-overlay').hidden = false;
     $('round-outcome').textContent = o.result === 'win' ? 'Done' : 'The faculty is finished';
     const imposter = this.state.impostorId ? `colleague ${this.state.impostorId.slice(1)}` : 'still unknown';
-    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} The Impostor was ${imposter}. Round time ${formatTime(roundTime(this.state))} · rooms cleared ${this.state.roomsCleared}${this.state.endless ? '' : `/${FINAL_ROOM - 1}`}`;
+    renderOutcomeDetail($('round-detail'), { reason: REASONS[o.reason] ?? o.reason, impostor: imposter, time: formatTime(roundTime(this.state)), cleared: this.state.roomsCleared, total: this.state.endless ? null : FINAL_ROOM - 1 }); // endless: no total (#63)
+    renderOutcome(this.state, { seconds: roundTime(this.state), alias: this.player?.alias });
     $('round-restart').focus();
     if (this.mode === 'online') $('round-submit').textContent = `The game server stores the result of the round.${this.controllersText()}`;
     else if (this.state.testMode) $('round-submit').textContent = 'Test mode: the result is not stored.';
@@ -604,6 +615,7 @@ export class RoundGame {
   renderRepair(s) {
     const jam = s.player.jam;
     $('repair-panel').hidden = !jam;
+    drawRepair($('repair-canvas'), jam, performance.now() / 1000);
     s.player.weapons.forEach((w, i) => $(`hud-weapon-${i}`).classList.toggle('jammed', Boolean(jam) && i === s.player.held));
     if (!jam) return;
     const way = jam.way;
@@ -649,5 +661,9 @@ export class RoundGame {
     $('hud-time').classList.toggle('late', !s.endless && timeLeft(s) < 60);
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);
+    this.pixelHud.draw(s, { roulette: this.roulette.active });
+    drawLegend($('legend-canvas'), legendGroups(s, { nearChest }), performance.now() / 1000);
+    const cursor = cursorFor(cursorMode(s, this.accuse));
+    if (this.canvas.parentElement.style.cursor !== cursor) this.canvas.parentElement.style.cursor = cursor;
   }
 }
