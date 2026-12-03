@@ -179,7 +179,6 @@ nameForm.addEventListener('submit', async (event) => {
 });
 
 $('change-name').addEventListener('click', showNameScreen);
-$('open-levels').addEventListener('click', enterLevelScreen);
 $('level-back').addEventListener('click', showStartScreen);
 
 // --- Level --------------------------------------------------------------------
