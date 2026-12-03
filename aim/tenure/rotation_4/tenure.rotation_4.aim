@@ -173,6 +173,19 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js"
   - done: "the three keys `ally-1-jam` to `ally-3-jam` have files and show while an Ally's weapon is jammed"
   - status: Blocked
+- **U1** — The UI designs of `design/assets-preview` in the game, part one: what needs no Ally (GitHub issue 40, rows 1 to 5 and 11 to 14, and the outcome screen without the reveal of Allies). Health bar, weapon slots, round clock, room progress, Server health, repair panel with the three ways, controls legend with key caps (keys 1, 2, 3 and Space by Decision M4), cursor and pixel font, each like its card in `design/assets-preview/ui.html` and in every state listed there, drawn from the state of the simulation only. Compare the start screen of G1 with `screens.html` and close only the gaps. All text stays English, red only for threats and alarms (THREAT-RED).
+  - role: Assets
+  - gates: assets-complete, controls
+  - area: "client/style.css, client/src/hud.js, client/src/outcome.js, client/src/roundRenderer.js, client/index.html, client/src/round.js, design/assets-preview/**, test/clientHtml.test.js, test/english.test.js"
+  - done: "per row and state one screenshot of the game next to its card in the pull request, in `/?demo=1` and in a full round at `/?run=1`; `npm test` passes including `test/clientHtml.test.js` and `test/english.test.js`; Build image is green; `client/index.html` and `client/src/round.js` are shared with G1, L1 and R1, so each change there is a small pull request of its own (FILE-AREAS)"
+  - status: Open
+- **U2** — The UI designs, part two: what shows Allies and the Impostor (GitHub issue 40, rows 6 to 10 and the reveal on the outcome screen). Allies panel, sabotage warnings with tell and lasting state, accusation prompt for Shift, banner of an exposed Impostor or a wrong accusation, event feed "Ally 2 left the game". M13 removes the computer Allies from single player and Decision M14 keeps the Impostor in multiplayer, so each element is drawn only where G4 says it exists, and nothing may name the Impostor before its player may know it (VISIBLE-STATE).
+  - role: Assets
+  - gates: assets-complete, allies
+  - depends: G4
+  - area: "client/style.css, client/src/hud.js, client/src/outcome.js, client/src/roundRenderer.js, client/index.html, client/src/round.js, design/assets-preview/**, test/clientHtml.test.js, test/english.test.js"
+  - done: "per element and state one screenshot next to its card, only for the modes in which G4 states the element; `npm test` passes; Build image is green"
+  - status: Blocked
 - **M4** — Confirm or reject the proposals of 2026-12-03 in `tenure.gameplay`, which Development · Assets added at the request of the human and which are marked `proposed`: WEAPON-RARITY, CHEST-ROULETTE (gold chance 5 %), HEALTH-PACK (20 health, 20 % drop), PET-CAT, and the weapon row beer-bottle (damage 1000000000 as "infinite", 2 shots per second, 10 tiles). Name the role that decides (Game Design is not held in this rotation, so Management takes it as for Record Decision). A confirmed value loses `proposed`; a rejected one is removed together with its code, its tests and its keys.
   - role: Management
   - gates: stated-values, rules-consistent
@@ -627,6 +640,14 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "the requirements of G4, so that the gates allies, impostor-case, jam-case, sabotage-case and sabotage-pace can be adapted"
   - for_package: Q9
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
+  - status: Waiting
+- **H29** — The rewritten rules for Allies and Impostor, for the screens that show them. Assets asks Game Design.
+  - giver: GameDesign
+  - receiver: Assets
+  - from_package: "G4"
+  - gives: "ALLIES, IMPOSTOR-EXPOSE, FALSE-TELL, ACCUSE-UNLOCK and LOG-OUT in `tenure.gameplay`, each saying what holds in single player and in multiplayer"
+  - for_package: U2
+  - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally, and IMPOSTOR-EXPOSE says what the screen shows in multiplayer"
   - status: Waiting
 - **H28** — The boss and the variety on `main`. Quality Control asks Online.
   - giver: Online
