@@ -38,6 +38,7 @@ export class Lobby {
     const net = new Net();
     net.on('lobby', (m) => this.onLobby(m));
     net.on('error', (m) => {
+      if (m.check === 'not-in-session') return; // an input that was on its way when the round ended
       this.error(m.message);
       if (m.check === 'alias-key') this.onUnknownAlias?.();
     });
@@ -117,7 +118,7 @@ export class Lobby {
     this.net?.close();
     this.net = null;
     this.game.stop();
-    this.show('level-screen');
+    this.show('name-screen');
   }
 
   error(text) {
