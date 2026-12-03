@@ -554,7 +554,7 @@
       }
     },
     "player-walk": {
-      "file": null,
+      "file": "player-walk.png",
       "kind": "figure",
       "description": "player: walking cycle. Falls back to the plain 'player' texture.",
       "flat": {
@@ -562,8 +562,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 4,
+        "fps": 8,
         "anchor": [
           0.5,
           0.75
@@ -583,7 +583,7 @@
       }
     },
     "player-shoot": {
-      "file": null,
+      "file": "player-shoot.png",
       "kind": "figure",
       "description": "player: shooting or attacking. Falls back to the plain 'player' texture.",
       "flat": {
@@ -591,8 +591,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 3,
+        "fps": 12,
         "anchor": [
           0.5,
           0.75
@@ -612,7 +612,7 @@
       }
     },
     "player-logout": {
-      "file": null,
+      "file": "player-logout.png",
       "kind": "figure",
       "description": "player: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'player' texture.",
       "flat": {
@@ -620,8 +620,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 7,
+        "fps": 10,
         "anchor": [
           0.5,
           0.75
@@ -641,7 +641,7 @@
       }
     },
     "ally-1-walk": {
-      "file": null,
+      "file": "ally-1-walk.png",
       "kind": "figure",
       "description": "ally-1: walking cycle. Falls back to the plain 'ally-1' texture.",
       "flat": {
@@ -649,8 +649,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 4,
+        "fps": 8,
         "anchor": [
           0.5,
           0.75
@@ -670,7 +670,7 @@
       }
     },
     "ally-1-shoot": {
-      "file": null,
+      "file": "ally-1-shoot.png",
       "kind": "figure",
       "description": "ally-1: shooting or attacking. Falls back to the plain 'ally-1' texture.",
       "flat": {
@@ -678,8 +678,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 3,
+        "fps": 12,
         "anchor": [
           0.5,
           0.75
@@ -699,7 +699,7 @@
       }
     },
     "ally-1-logout": {
-      "file": null,
+      "file": "ally-1-logout.png",
       "kind": "figure",
       "description": "ally-1: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'ally-1' texture.",
       "flat": {
@@ -707,8 +707,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 7,
+        "fps": 10,
         "anchor": [
           0.5,
           0.75
@@ -728,7 +728,7 @@
       }
     },
     "ally-2-walk": {
-      "file": null,
+      "file": "ally-2-walk.png",
       "kind": "figure",
       "description": "ally-2: walking cycle. Falls back to the plain 'ally-2' texture.",
       "flat": {
@@ -736,8 +736,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 4,
+        "fps": 8,
         "anchor": [
           0.5,
           0.75
@@ -757,7 +757,7 @@
       }
     },
     "ally-2-shoot": {
-      "file": null,
+      "file": "ally-2-shoot.png",
       "kind": "figure",
       "description": "ally-2: shooting or attacking. Falls back to the plain 'ally-2' texture.",
       "flat": {
@@ -765,8 +765,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 3,
+        "fps": 12,
         "anchor": [
           0.5,
           0.75
@@ -786,7 +786,7 @@
       }
     },
     "ally-2-logout": {
-      "file": null,
+      "file": "ally-2-logout.png",
       "kind": "figure",
       "description": "ally-2: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'ally-2' texture.",
       "flat": {
@@ -794,8 +794,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 7,
+        "fps": 10,
         "anchor": [
           0.5,
           0.75
@@ -815,7 +815,7 @@
       }
     },
     "ally-3-walk": {
-      "file": null,
+      "file": "ally-3-walk.png",
       "kind": "figure",
       "description": "ally-3: walking cycle. Falls back to the plain 'ally-3' texture.",
       "flat": {
@@ -823,8 +823,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 4,
+        "fps": 8,
         "anchor": [
           0.5,
           0.75
@@ -844,7 +844,7 @@
       }
     },
     "ally-3-shoot": {
-      "file": null,
+      "file": "ally-3-shoot.png",
       "kind": "figure",
       "description": "ally-3: shooting or attacking. Falls back to the plain 'ally-3' texture.",
       "flat": {
@@ -852,8 +852,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 3,
+        "fps": 12,
         "anchor": [
           0.5,
           0.75
@@ -873,7 +873,7 @@
       }
     },
     "ally-3-logout": {
-      "file": null,
+      "file": "ally-3-logout.png",
       "kind": "figure",
       "description": "ally-3: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'ally-3' texture.",
       "flat": {
@@ -881,8 +881,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 7,
+        "fps": 10,
         "anchor": [
           0.5,
           0.75
@@ -902,7 +902,7 @@
       }
     },
     "grunt-walk": {
-      "file": null,
+      "file": "grunt-walk.png",
       "kind": "figure",
       "description": "grunt: walking cycle. Falls back to the plain 'grunt' texture.",
       "flat": {
@@ -910,8 +910,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 4,
+        "fps": 8,
         "anchor": [
           0.5,
           0.72
@@ -931,7 +931,7 @@
       }
     },
     "grunt-shoot": {
-      "file": null,
+      "file": "grunt-shoot.png",
       "kind": "figure",
       "description": "grunt: shooting or attacking. Falls back to the plain 'grunt' texture.",
       "flat": {
@@ -939,8 +939,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 3,
+        "fps": 12,
         "anchor": [
           0.5,
           0.72
@@ -960,7 +960,7 @@
       }
     },
     "grunt-logout": {
-      "file": null,
+      "file": "grunt-logout.png",
       "kind": "figure",
       "description": "grunt: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'grunt' texture.",
       "flat": {
@@ -968,8 +968,8 @@
           32,
           32
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 5,
+        "fps": 10,
         "anchor": [
           0.5,
           0.72
@@ -989,7 +989,7 @@
       }
     },
     "drone-walk": {
-      "file": null,
+      "file": "drone-walk.png",
       "kind": "figure",
       "description": "drone: walking cycle. Falls back to the plain 'drone' texture.",
       "flat": {
@@ -1018,7 +1018,7 @@
       }
     },
     "drone-shoot": {
-      "file": null,
+      "file": "drone-shoot.png",
       "kind": "figure",
       "description": "drone: shooting or attacking. Falls back to the plain 'drone' texture.",
       "flat": {
@@ -1026,11 +1026,11 @@
           32,
           32
         ],
-        "frames": 4,
-        "fps": 6,
+        "frames": 3,
+        "fps": 12,
         "anchor": [
           0.5,
-          0.6
+          0.63
         ]
       },
       "iso": {
@@ -1047,7 +1047,7 @@
       }
     },
     "drone-logout": {
-      "file": null,
+      "file": "drone-logout.png",
       "kind": "figure",
       "description": "drone: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'drone' texture.",
       "flat": {
@@ -1055,8 +1055,8 @@
           32,
           32
         ],
-        "frames": 4,
-        "fps": 6,
+        "frames": 5,
+        "fps": 10,
         "anchor": [
           0.5,
           0.6
@@ -1076,7 +1076,7 @@
       }
     },
     "slide-bot-walk": {
-      "file": null,
+      "file": "slide-bot-walk.png",
       "kind": "figure",
       "description": "slide-bot: walking cycle. Falls back to the plain 'slide-bot' texture.",
       "flat": {
@@ -1084,8 +1084,8 @@
           48,
           48
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 4,
+        "fps": 5,
         "anchor": [
           0.5,
           0.67
@@ -1105,7 +1105,7 @@
       }
     },
     "slide-bot-shoot": {
-      "file": null,
+      "file": "slide-bot-shoot.png",
       "kind": "figure",
       "description": "slide-bot: shooting or attacking. Falls back to the plain 'slide-bot' texture.",
       "flat": {
@@ -1113,8 +1113,8 @@
           48,
           48
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 3,
+        "fps": 8,
         "anchor": [
           0.5,
           0.67
@@ -1134,7 +1134,7 @@
       }
     },
     "slide-bot-logout": {
-      "file": null,
+      "file": "slide-bot-logout.png",
       "kind": "figure",
       "description": "slide-bot: dissolving into warm pixels when defeated (LOG-OUT). Falls back to the plain 'slide-bot' texture.",
       "flat": {
@@ -1142,11 +1142,11 @@
           48,
           48
         ],
-        "frames": 2,
-        "fps": 2,
+        "frames": 5,
+        "fps": 10,
         "anchor": [
           0.5,
-          0.67
+          0.69
         ]
       },
       "iso": {
@@ -1163,7 +1163,7 @@
       }
     },
     "cover-1": {
-      "file": null,
+      "file": "cover-1.png",
       "kind": "tile",
       "description": "Cover look of room 1 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
       "flat": {
@@ -1192,7 +1192,7 @@
       }
     },
     "cover-2": {
-      "file": null,
+      "file": "cover-2.png",
       "kind": "tile",
       "description": "Cover look of room 2 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
       "flat": {
@@ -1221,7 +1221,7 @@
       }
     },
     "cover-3": {
-      "file": null,
+      "file": "cover-3.png",
       "kind": "tile",
       "description": "Cover look of room 3 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
       "flat": {
@@ -1250,7 +1250,7 @@
       }
     },
     "cover-4": {
-      "file": null,
+      "file": "cover-4.png",
       "kind": "tile",
       "description": "Cover look of room 4 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
       "flat": {
@@ -1279,9 +1279,125 @@
       }
     },
     "cover-5": {
-      "file": null,
+      "file": "cover-5.png",
       "kind": "tile",
       "description": "Cover look of room 5 (kitchen counter, seats, shelf, desk, rack). Falls back to 'desk'.",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "ally-1-tell": {
+      "file": "ally-1-tell.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (Typ 1, Vorschlag der Grafik) (ally-1-tell, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 6,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-2-tell": {
+      "file": "ally-2-tell.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (Typ 2, Vorschlag der Grafik) (ally-2-tell, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 6,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "ally-3-tell": {
+      "file": "ally-3-tell.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (Typ 3, Vorschlag der Grafik) (ally-3-tell, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 6,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.75
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "coffee-machine": {
+      "file": "coffee-machine.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (coffee-machine, aus den Modellen der Grafik)",
       "flat": {
         "frame": [
           32,
