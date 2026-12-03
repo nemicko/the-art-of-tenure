@@ -166,22 +166,27 @@ jobs:
             exit 0
           fi
           name=tenure-e2e-$GITHUB_RUN_ID
-          trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
-          # Same limits as the shared server; test mode is a start setting of
-          # the same image (TEST-MODE), never of the shared URL.
-          docker run -d --name "$name" -p 127.0.0.1::8080 --memory 192m --cap-drop ALL \
-            -e TENURE_TEST_MODE=1 "$REF" >/dev/null
-          url=http://$(docker port "$name" 8080/tcp | head -n1)
-          for _ in $(seq 1 30); do
-            curl -fsS --max-time 3 "$url/api/health" >/dev/null 2>&1 && break
-            sleep 1
-          done
-          if ! curl -fsS --max-time 3 "$url/api/health" >/dev/null; then
-            echo "::error::the container for the browser checks did not become healthy"
-            docker logs "$name" >&2 || true
-            exit 1
-          fi
-          if ! npm run verify:e2e -- "$url"; then
+          trap 'docker rm -f -v "$name" "$name-normal" >/dev/null 2>&1 || true' EXIT
+          # start NAME [ENV...]: starts the image with the limits of the shared
+          # server and prints its URL once /api/health answers.
+          start() {
+            local n=$1; shift
+            docker run -d --name "$n" -p 127.0.0.1::8080 --memory 192m --cap-drop ALL "$@" "$REF" >/dev/null
+            local u=http://$(docker port "$n" 8080/tcp | head -n1)
+            for _ in $(seq 1 30); do
+              curl -fsS --max-time 3 "$u/api/health" >/dev/null 2>&1 && { echo "$u"; return 0; }
+              sleep 1
+            done
+            echo "::error::the container $n for the browser checks did not become healthy" >&2
+            docker logs "$n" >&2 || true
+            return 1
+          }
+          # Test mode is a start setting of the same image (TEST-MODE), never
+          # of the shared URL. win-case needs a second container without it,
+          # because test-mode Results never reach the leaderboard.
+          url=$(start "$name" -e TENURE_TEST_MODE=1)
+          normal=$(start "$name-normal")
+          if ! npm run verify:e2e -- "$url" "$normal"; then
             docker logs "$name" >&2 || true
             exit 1
           fi
