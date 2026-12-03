@@ -5,27 +5,17 @@ title: "QC evidence: <version>"
 labels: qc-evidence
 ---
 
-<!-- Open this issue only after every case was run. Do not edit it afterwards: a new check is a new issue.
-     See aim/tenure/verification/tenure.verification.aim (Record: Evidence, Record: QualityGate).
-
-     Deploy release reads this issue (deploy/check-evidence.js, tenure.release EVIDENCE-FORM) and delivers only when
-     - the title names the version, and the issue carries the label qc-evidence and was opened by a team member,
-     - the three lines below are filled in exactly in this form, each once, and the verdict is Passed,
-     - Digest is the digest of the image that was checked (from the summary of the Build image run),
-     - every row of Cases with Blocking = yes has the outcome Passed,
-     - the text was never edited after the issue was opened. -->
-
-```text
-Version: <12-char version identifier>
-Digest: sha256:<64 hex characters>
-Verdict: <Passed or Failed>
-```
+<!-- Open this issue only after every case was run. Do not edit cases or verdict afterwards: a new check is a new issue.
+     See aim/tenure/verification/tenure.verification.aim (Record: Evidence, Record: QualityGate). -->
 
 | | |
 | --- | --- |
+| Version | `<12-char version identifier>` |
 | Source revision | `<full commit SHA>` |
+| Image digest | `ghcr.io/…@sha256:…` |
 | Checked at | `<YYYY-MM-DD HH:MM, time zone>` |
 | Checked by | `<name or agent>` |
+| **Verdict** | **Passed / Failed** |
 
 ## Cases
 

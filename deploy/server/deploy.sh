@@ -31,6 +31,8 @@ fi
 case "${1:-}" in */deploy.sh) shift ;; esac
 
 . "$BASE/.env"
+# The only repository whose images this server starts; set in .env.
+TENURE_IMAGE_REPO=${TENURE_IMAGE_REPO:-ghcr.io/nemicko/the-art-of-tenure}
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 matches() { printf '%s' "$1" | grep -Eq "$2"; }
@@ -109,7 +111,11 @@ start() { # version image channel: a fresh game container, then the proxy once t
 deliver() { # action version image channel
   action=$1; version=$2; image=$3; channel=$4
   matches "$version" '^[A-Za-z0-9._-]{1,64}$' || die "invalid version"
-  matches "$image" '^[a-z0-9][a-z0-9./_:-]{0,200}@sha256:[0-9a-f]{64}$' || die "invalid image (needs @sha256:<digest>)"
+  matches "$TENURE_IMAGE_REPO" '^[a-z0-9][a-z0-9./_-]{0,200}$' || die "invalid TENURE_IMAGE_REPO in .env"
+  case "$image" in
+    "$TENURE_IMAGE_REPO"@*) matches "${image#"$TENURE_IMAGE_REPO"@}" '^sha256:[0-9a-f]{64}$' ;;
+    *) false ;;
+  esac || die "invalid image (needs $TENURE_IMAGE_REPO@sha256:<digest>)"
   matches "$channel" '^(latest|stable)$' || die "invalid channel (latest or stable)"
 
   # Always pull by digest. A copy already here with that digest is the same image.

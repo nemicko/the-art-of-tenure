@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { pinImage } from './pin-image.js';
+import { pinImage, runningImage } from './pin-image.js';
 
 const digest = `sha256:${'ab'.repeat(32)}`;
 const image = `ghcr.io/nemicko/the-art-of-tenure@${digest}`;
@@ -56,4 +56,17 @@ test('an image named by a tag is refused', () => {
   for (const bad of ['ghcr.io/nemicko/the-art-of-tenure:latest', 'ghcr.io/nemicko/the-art-of-tenure', `docker.io/nemicko/x@${digest}`, '', undefined]) {
     assert.throws(() => pinImage(spec(), bad), /must be ghcr\.io/);
   }
+});
+
+test('running names the digest, the tag, or latest when the spec has neither', () => {
+  assert.deepEqual(runningImage(spec(), image), { tag: 'latest' });
+  assert.deepEqual(runningImage(spec({ registry_type: 'GHCR', registry: 'nemicko', repository: 'the-art-of-tenure', tag: '668e2e12323c' }), image), { tag: '668e2e12323c' });
+  assert.deepEqual(runningImage(spec({ registry_type: 'GHCR', registry: 'nemicko', repository: 'the-art-of-tenure' }), image), { tag: 'latest' });
+  assert.deepEqual(runningImage(spec({ registry_type: 'GHCR', registry: 'nemicko', repository: 'the-art-of-tenure', digest }), image), { digest });
+});
+
+test('running refuses what it cannot pass on safely', () => {
+  assert.throws(() => runningImage(spec({ registry_type: 'GHCR', repository: 'the-art-of-tenure', digest: 'sha256:x; id' }), image), /digest in the app spec/);
+  assert.throws(() => runningImage(spec({ registry_type: 'GHCR', repository: 'the-art-of-tenure', tag: 'a b' }), image), /tag in the app spec/);
+  assert.throws(() => runningImage(spec({ registry_type: 'GHCR', repository: 'other', tag: 'latest' }), image), /found 0/);
 });

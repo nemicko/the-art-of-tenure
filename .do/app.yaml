@@ -6,10 +6,12 @@
 # Keep the name, region and DATABASE_URL of the running app where they differ.
 # Runbook: deploy/README.md, "First delivery, step by step".
 #
-# After the first delivery the workflows replace `tag: latest` in the running
-# app by the digest of the delivered build (deploy/pin-image.js), so the app
-# never runs "whatever latest is now". Applying this file again puts the tag
-# back until the next delivery.
+# The image is named by its digest, never by a tag: a rollback puts this spec
+# back and must start exactly what ran before (tenure.release SAME-BUILD,
+# ROLLBACK). Deploy pins the digest of every delivered build itself
+# (deploy/pin-image.js). Before applying this file by hand, replace the
+# placeholder by the digest of the version the app should run:
+#   docker buildx imagetools inspect ghcr.io/nemicko/the-art-of-tenure:<version> --format '{{.Manifest.Digest}}'
 name: the-art-of-tenure
 region: fra
 
@@ -19,7 +21,9 @@ services:
       registry_type: GHCR
       registry: nemicko
       repository: the-art-of-tenure
-      tag: latest
+      # Placeholder; Deploy pins it. App Platform refuses the file until it is
+      # a real digest.
+      digest: "sha256:<64 hex: digest of the version to run>"
     instance_count: 1
     # The smallest size: 1 shared CPU, 512 MB. The game stays within 192 MB.
     instance_size_slug: apps-s-1vcpu-0.5gb
@@ -36,7 +40,8 @@ services:
       # TENURE_VERSION is not set here: the image carries its own version.
       # TENURE_TEST_MODE is not set here: test mode stays off at the shared URL.
       #
-      # App Platform keeps no files. Without DATABASE_URL every deployment and
+      # App Platform keeps no files. Until the image supports DATABASE_URL
+      # (Development · Online, O1) and this value is set, every deployment and
       # every restart empties the leaderboard (tenure.release RESULTS-KEPT).
       # The admin sets the value in the DigitalOcean control panel or keeps the
       # encrypted value that `doctl apps spec get` shows. The value never

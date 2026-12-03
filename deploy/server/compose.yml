@@ -8,7 +8,9 @@ services:
     restart: unless-stopped
     environment:
       TENURE_VERSION: ${TENURE_VERSION:-unknown}
-      TENURE_DATA_DIR: /data
+      # The server reads its SQLite file from DB_PATH; the Dockerfile sets
+      # the same value. It lies on the volume game-data, so it is kept.
+      DB_PATH: /data/tenure.sqlite
       # TENURE_TEST_MODE must stay unset: test mode is never on at the shared
       # URL (tenure TEST-MODE). deploy.sh rejects a version that reports it.
     # The same check as the HEALTHCHECK in the Dockerfile. It is repeated here

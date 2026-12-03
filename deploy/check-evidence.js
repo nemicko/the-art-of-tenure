@@ -11,8 +11,15 @@
 //       checks the answer to deploy/evidence-query.graphql for that issue
 //
 // Environment: GITHUB_REPOSITORY (owner/name), QC_EVIDENCE (link), and for
-// "check" also VERSION (12-char identifier) and IMAGE_DIGEST (sha256:…, the
-// digest that the tag :<version> resolves to).
+// "check" also VERSION (12-char identifier), IMAGE_DIGEST (sha256:…, the
+// digest that the tag :<version> resolves to), GITHUB_ACTOR (the Deployer who
+// started the run) and, for a re-run, TRIGGERING_ACTOR (who started it again).
+//
+// The Evidence format it reads is deploy/fixtures/qc-evidence-example.md. It is
+// a proposal to Quality Control for their template
+// .github/ISSUE_TEMPLATE/qc-evidence.md; until they adopt it, every Evidence
+// is refused with an error that says so. Which gates are blocking is Quality
+// Control's decision: any row the Evidence lists with Blocking = yes counts.
 //
 // Tests: node --test deploy/check-evidence.test.js
 import fs from 'node:fs';
@@ -23,7 +30,8 @@ const LABEL = 'qc-evidence';
 const TEAM = ['OWNER', 'MEMBER', 'COLLABORATOR'];
 const VERSION_RE = /^[0-9a-f]{12}$/;
 const DIGEST_RE = /^sha256:[0-9a-f]{64}$/;
-// The three lines of the template that this check reads.
+// The three lines of the Evidence format that this check reads.
+const FORMAT = 'deploy/fixtures/qc-evidence-example.md';
 const FIELDS = {
   Version: /^Version: ([0-9a-f]{12})$/,
   Digest: /^Digest: (sha256:[0-9a-f]{64})$/,
@@ -80,7 +88,7 @@ function parseBody(body) {
     }
     const m = format.exec(found[0].trimEnd());
     if (!m) {
-      errors.push(`the line "${shown(found[0].trim())}" is not in the form of the template (${format.source})`);
+      errors.push(`the line "${shown(found[0].trim())}" is not in the Evidence format (${format.source})`);
       continue;
     }
     fields[name] = m[1];
@@ -98,9 +106,11 @@ function parseBody(body) {
 }
 
 // -> list of reasons why this issue must not be delivered; empty = deliver
-function checkEvidence(response, { version, digest, link, repository }) {
+function checkEvidence(response, { version, digest, link, repository, actor }) {
   if (!VERSION_RE.test(version || '')) return ['VERSION must be the 12-char version identifier'];
   if (!DIGEST_RE.test(digest || '')) return ['IMAGE_DIGEST must be sha256:<64 hex>'];
+  const deployers = [].concat(actor || []).filter(Boolean);
+  if (deployers.length === 0) return ['GITHUB_ACTOR, the Deployer who starts the run, is not set'];
   const parsed = parseLink(link, repository);
   if (parsed.error) return [parsed.error];
 
@@ -126,6 +136,15 @@ function checkEvidence(response, { version, digest, link, repository }) {
     );
   }
 
+  // The check is Quality Control's: the Deployer cannot deliver on an Evidence
+  // of their own (CHECKED-ONLY).
+  const own = deployers.find((name) => issue.author && sameName(issue.author.login, name));
+  if (own) {
+    errors.push(
+      `the Evidence was opened by ${shown(own)}, who starts this delivery; the check of a stable release is Quality Control's, so it comes from someone else`,
+    );
+  }
+
   const title = String(issue.title || '');
   if (!new RegExp(`(^|[^0-9A-Za-z])${version}([^0-9A-Za-z]|$)`).test(title)) {
     errors.push(`the title does not name version ${version}: "${shown(title)}"`);
@@ -140,6 +159,11 @@ function checkEvidence(response, { version, digest, link, repository }) {
 
   const body = parseBody(issue.body);
   errors.push(...body.errors);
+  if (body.errors.length) {
+    errors.push(
+      `the Evidence is not in the Evidence format Deploy release reads (${FORMAT}): the lines "Version: <12 hex>", "Digest: sha256:<64 hex>" and "Verdict: Passed". That format is a proposal to Quality Control to adopt in .github/ISSUE_TEMPLATE/qc-evidence.md; until they do, no stable release can be delivered`,
+    );
+  }
   const { Version, Digest, Verdict } = body.fields;
   if (Version && Version !== version) {
     errors.push(`the Evidence is for version ${Version}, not for ${version}`);
@@ -189,6 +213,7 @@ function main(argv, env) {
       digest: env.IMAGE_DIGEST,
       link,
       repository,
+      actor: [env.GITHUB_ACTOR, env.TRIGGERING_ACTOR],
     });
     if (errors.length) fail(errors);
     const issue = response.data.repository.issue;

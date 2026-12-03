@@ -1,6 +1,7 @@
 // Tests of the delivery gate. Run: node --test deploy/check-evidence.test.js
-// The Evidence is built from the real issue template, so the template and the
-// check cannot drift apart unnoticed.
+// The Evidence is built from deploy/fixtures/qc-evidence-example.md, the
+// Evidence format Deploy release reads. It is a proposal to Quality Control;
+// their template .github/ISSUE_TEMPLATE/qc-evidence.md is theirs and not read here.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,25 +14,31 @@ import { checkEvidence, parseBody, parseLink } from './check-evidence.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const script = path.join(here, 'check-evidence.js');
-const template = fs
-  .readFileSync(path.join(here, '..', '.github', 'ISSUE_TEMPLATE', 'qc-evidence.md'), 'utf8')
-  .replace(/^---[\s\S]*?\n---\r?\n/, '');
+const example = fs.readFileSync(path.join(here, 'fixtures', 'qc-evidence-example.md'), 'utf8');
 
 const repository = 'nemicko/the-art-of-tenure';
 const version = '668e2e12323c';
 const digest = `sha256:${'ab'.repeat(32)}`;
 const otherDigest = `sha256:${'cd'.repeat(32)}`;
 const link = `https://github.com/${repository}/issues/41`;
-const expected = { version, digest, link, repository };
+const actor = 'deployer';
+const expected = { version, digest, link, repository, actor };
 
-// The template as Quality Control fills it in: three lines and one outcome per gate.
+// The example with other values: three lines and one outcome per gate.
 function filled({ v = version, d = digest, verdict = 'Passed', outcome = () => 'Passed' } = {}) {
-  return template
-    .replace('<12-char version identifier>', v)
-    .replace('sha256:<64 hex characters>', d)
-    .replace('<Passed or Failed>', verdict)
-    .replace(/^\| ([a-z-]+) \| (yes|no) \| \|/gm, (_, gate, blocking) => `| ${gate} | ${blocking} | ${outcome(gate, blocking)} |`);
+  return example
+    .replace(/^Version: .*$/m, `Version: ${v}`)
+    .replace(/^Digest: .*$/m, `Digest: ${d}`)
+    .replace(/^Verdict: .*$/m, `Verdict: ${verdict}`)
+    .replace(/^\| ([a-z-]+) \| (yes|no) \| Passed \|/gm, (_, gate, blocking) => `| ${gate} | ${blocking} | ${outcome(gate, blocking)} |`);
 }
+
+// The same Evidence with every value still a placeholder.
+const unfilled = example
+  .replace(/^Version: .*$/m, 'Version: <12-char version identifier>')
+  .replace(/^Digest: .*$/m, 'Digest: sha256:<64 hex characters>')
+  .replace(/^Verdict: .*$/m, 'Verdict: <Passed or Failed>')
+  .replace(/^\| ([a-z-]+) \| (yes|no) \| Passed \|/gm, '| $1 | $2 | |');
 
 function response(overrides = {}, body = filled()) {
   return {
@@ -61,7 +68,8 @@ function refused(res, pattern, exp = expected) {
   assert.ok(errors.some((e) => pattern.test(e)), `expected ${pattern}, got ${JSON.stringify(errors)}`);
 }
 
-test('a filled template with verdict Passed is accepted', () => {
+test('the example of the Evidence format with verdict Passed is accepted', () => {
+  assert.equal(filled(), example, 'the example names this version and digest and passes every gate');
   assert.deepEqual(checkEvidence(response(), expected), []);
 });
 
@@ -70,17 +78,57 @@ test('Windows line endings in the issue text are accepted', () => {
   assert.deepEqual(checkEvidence(response({}, body), expected), []);
 });
 
-test('the template as it is, not filled in, is refused', () => {
-  const errors = checkEvidence(response({}, template), expected);
+test('an Evidence with the placeholders left in is refused', () => {
+  const errors = checkEvidence(response({}, unfilled), expected);
   assert.ok(errors.length >= 4, JSON.stringify(errors));
 });
 
-test('the template has the three lines and blocking gates', () => {
+test('the example has the three lines and the blocking gates it lists', () => {
   const parsed = parseBody(filled());
   assert.deepEqual(parsed.errors, []);
   assert.deepEqual(parsed.fields, { Version: version, Digest: digest, Verdict: 'Passed' });
-  assert.ok(parsed.blocking.length >= 10);
+  assert.deepEqual(
+    parsed.blocking.map((row) => row.gate),
+    ['image-contract', 'version-visible', 'win-case', 'loss-case'],
+  );
   assert.ok(parsed.blocking.every((row) => row.outcome === 'Passed'));
+});
+
+test('any gates Quality Control lists count; the check has no gate list of its own', () => {
+  const body = filled().replace('| win-case | yes | Passed |', '| a-gate-qc-adds-later | yes | Passed |');
+  assert.deepEqual(checkEvidence(response({}, body), expected), []);
+  refused(response({}, body.replace('| a-gate-qc-adds-later | yes | Passed |', '| a-gate-qc-adds-later | yes | Failed |')), /blocking gate a-gate-qc-adds-later/);
+});
+
+test('an Evidence in the table form of the current QC template is refused and names the proposed format', () => {
+  const body = [
+    '| | |',
+    '| --- | --- |',
+    `| Version | \`${version}\` |`,
+    `| Image digest | \`ghcr.io/${repository}@${digest}\` |`,
+    '| **Verdict** | **Passed** |',
+    '',
+    '| Gate | Blocking | Outcome |',
+    '| --- | --- | --- |',
+    '| win-case | yes | Passed |',
+  ].join('\n');
+  const errors = checkEvidence(response({}, body), expected);
+  assert.ok(errors.some((e) => /exactly one line "Version/.test(e)), JSON.stringify(errors));
+  assert.ok(
+    errors.some((e) => e.includes('not in the Evidence format Deploy release reads (deploy/fixtures/qc-evidence-example.md)') && e.includes('proposal to Quality Control')),
+    JSON.stringify(errors),
+  );
+});
+
+test('a complete Evidence does not mention the format proposal', () => {
+  assert.ok(!checkEvidence(response({}, filled({ verdict: 'Failed' })), expected).some((e) => /Evidence format/.test(e)));
+});
+
+test('an Evidence opened by the Deployer who starts the delivery is refused (CHECKED-ONLY)', () => {
+  refused(response({ author: { login: 'deployer' } }), /opened by deployer, who starts this delivery/);
+  refused(response({ author: { login: 'Deployer' } }), /who starts this delivery/);
+  refused(response(), /GITHUB_ACTOR/, { ...expected, actor: '' });
+  refused(response({ author: { login: 'qc-member' } }), /opened by qc-member, who starts/, { ...expected, actor: ['deployer', 'qc-member'] });
 });
 
 test('verdict Failed is refused', () => {
@@ -88,7 +136,7 @@ test('verdict Failed is refused', () => {
 });
 
 test('"Passed / Failed" left as in an old template is refused', () => {
-  refused(response({}, filled({ verdict: 'Passed / Failed' })), /not in the form of the template/);
+  refused(response({}, filled({ verdict: 'Passed / Failed' })), /not in the Evidence format \(/);
 });
 
 test('an Evidence for another version is refused', () => {
@@ -103,7 +151,7 @@ test('a digest other than the one that would be delivered is refused (SAME-BUILD
 });
 
 test('a digest written as a full image reference is refused', () => {
-  refused(response({}, filled({ d: `ghcr.io/${repository}@${digest}` })), /not in the form of the template/);
+  refused(response({}, filled({ d: `ghcr.io/${repository}@${digest}` })), /not in the Evidence format \(/);
 });
 
 test('a failed, not run or empty blocking gate is refused even with verdict Passed', () => {
@@ -184,7 +232,7 @@ test('text of the issue cannot write workflow commands into the log', () => {
 });
 
 test('the command line: number, check passes, check refuses with exit 1', () => {
-  const env = { ...process.env, GITHUB_REPOSITORY: repository, QC_EVIDENCE: link, VERSION: version, IMAGE_DIGEST: digest };
+  const env = { ...process.env, GITHUB_REPOSITORY: repository, QC_EVIDENCE: link, VERSION: version, IMAGE_DIGEST: digest, GITHUB_ACTOR: actor };
   assert.equal(execFileSync(process.execPath, [script, 'number'], { env, encoding: 'utf8' }).trim(), '41');
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'evidence-'));
@@ -205,6 +253,11 @@ test('the command line: number, check passes, check refuses with exit 1', () => 
     fs.writeFileSync(broken, '');
     assert.equal(spawnSync(process.execPath, [script, 'check', broken], { env }).status, 1);
     assert.equal(spawnSync(process.execPath, [script, 'check', good], { env: { ...env, IMAGE_DIGEST: '' } }).status, 1);
+    const own = spawnSync(process.execPath, [script, 'check', good], { env: { ...env, GITHUB_ACTOR: 'qc-member' }, encoding: 'utf8' });
+    assert.equal(own.status, 1);
+    assert.match(own.stdout, /^::error title=QC evidence refused::the Evidence was opened by qc-member, who starts this delivery/m);
+    assert.equal(spawnSync(process.execPath, [script, 'check', good], { env: { ...env, GITHUB_ACTOR: '' } }).status, 1);
+    assert.equal(spawnSync(process.execPath, [script, 'check', good], { env: { ...env, TRIGGERING_ACTOR: 'qc-member' } }).status, 1);
     assert.equal(spawnSync(process.execPath, [script, 'number'], { env: { ...env, QC_EVIDENCE: 'https://example.com' } }).status, 1);
     assert.equal(spawnSync(process.execPath, [script], { env }).status, 2);
   } finally {
