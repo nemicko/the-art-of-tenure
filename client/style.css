@@ -323,3 +323,9 @@ canvas[hidden] { display: none; }
 #round-overlay .oc-note { margin: 6px 0 0; font-size: 15px; color: var(--sr-muted); }
 #round-overlay #round-restart:focus { outline: 1px solid var(--sr-ink); outline-offset: 2px; }
 /* ==== end of issue #40 rows 14-15 ==== */
+/* Repair panel, legend and cursor drawn as pixel canvases (client/src/ui/controls.js, issue #40) */
+.ui-px { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.ui-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+#repair-panel.repair { top: auto; right: auto; bottom: 60px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: transparent; display: block; }
+#repair-panel.repair[hidden] { display: none; }
+#round-screen footer.legend { flex-wrap: nowrap; padding: 0.4rem 1.2rem; }

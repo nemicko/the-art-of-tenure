@@ -19,6 +19,7 @@ import { RoundRenderer } from './roundRenderer.js';
 import { Roulette } from './roulette.js';
 import { PixelHud } from './ui/hud.js';
 import { renderOutcome, renderOutcomeDetail } from './ui/outcome.js';
+import { cursorFor, cursorMode, drawLegend, drawRepair, legendGroups } from './ui/controls.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -558,6 +559,7 @@ export class RoundGame {
   renderRepair(s) {
     const jam = s.player.jam;
     $('repair-panel').hidden = !jam;
+    drawRepair($('repair-canvas'), jam, performance.now() / 1000);
     s.player.weapons.forEach((w, i) => $(`hud-weapon-${i}`).classList.toggle('jammed', Boolean(jam) && i === s.player.held));
     if (!jam) return;
     const way = jam.way;
@@ -604,5 +606,8 @@ export class RoundGame {
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);
     this.pixelHud.draw(s, { roulette: this.roulette.active });
+    drawLegend($('legend-canvas'), legendGroups(s, { nearChest }), performance.now() / 1000);
+    const cursor = cursorFor(cursorMode(s, this.accuse));
+    if (this.canvas.parentElement.style.cursor !== cursor) this.canvas.parentElement.style.cursor = cursor;
   }
 }
