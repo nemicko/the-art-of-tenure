@@ -27,6 +27,7 @@ before(async () => {
     db,
     roomsData,
     version: 'v-net',
+    draw: () => null, // the tests give the roles themselves with session.give()
     autoStart: false, // the tests drive the steps themselves
     onResult: (r) => db.insertResult({ id: `online-test-${++n}-xxxxxxxx`, ...r }),
   });
@@ -102,7 +103,7 @@ test('bad messages are answered, too-large ones close the connection', async () 
   await b.waitFor(() => b.closed);
 });
 
-test('two browsers play one round: the host moves the player, the guest moves a claimed Ally', async () => {
+test('two browsers play one round: the host moves the player, the guest moves a drawn Ally', async () => {
   const h = await register('Net Host');
   const g = await register('Net Guest');
   const host = await browser(h.alias, h.key);
@@ -111,8 +112,7 @@ test('two browsers play one round: the host moves the player, the guest moves a 
   const { code } = await host.waitFor((m) => m.t === 'created');
   guest.send({ t: 'join', code });
   await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
-  guest.send({ t: 'claim', actor: 'a1' });
-  await host.waitFor((m) => m.t === 'lobby' && m.members.some((x) => x.actor === 'a1'));
+  net.lobby.sessions.get(code).give(g.alias, 'a1');
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
 
@@ -130,7 +130,7 @@ test('two browsers play one round: the host moves the player, the guest moves a 
   const v1 = host.last('state').view;
   assert.ok(v1.player.x > v0.player.x + 1, 'the player moved');
   const a1 = (v) => v.allies.find((a) => a.id === 'a1');
-  assert.ok(a1(v1).y > a1(v0).y + 1, 'the claimed Ally moved as its guest sent');
+  assert.ok(a1(v1).y > a1(v0).y + 1, 'the drawn Ally moved as its guest sent');
   assert.ok(Math.abs(a1(v1).x - a1(v0).x) < 0.01);
   assert.equal(guest.last('state').view.tick, v1.tick);
 
@@ -195,8 +195,7 @@ test('a player whose connection drops comes back to the round with their role an
   const { code } = await host.waitFor((m) => m.t === 'created');
   guest.send({ t: 'join', code });
   await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
-  guest.send({ t: 'claim', actor: 'a2' });
-  await guest.waitFor((m) => m.t === 'lobby' && m.members.some((x) => x.actor === 'a2'));
+  net.lobby.sessions.get(code).give(g.alias, 'a2');
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
   await pump(5);
@@ -227,7 +226,7 @@ test('a player who stays away too long is removed and the Actor is free again', 
   const { code } = await host.waitFor((m) => m.t === 'created');
   guest.send({ t: 'join', code });
   await guest.waitFor((m) => m.t === 'lobby' && m.members.length === 2);
-  guest.send({ t: 'claim', actor: 'a3' });
+  net.lobby.sessions.get(code).give(g.alias, 'a3');
   host.send({ t: 'start' });
   await guest.waitFor((m) => m.t === 'lobby' && m.started);
   guest.sock.terminate();
@@ -298,7 +297,7 @@ test('online-round: two browsers join by code, see the same room, and the game s
   s.allies.forEach((a, i) => Object.assign(a, { x: 10.5 + i, y: 1.5 }));
   await pump(1);
   await r.guest.waitFor((m) => m.t === 'state');
-  const shared = ({ view: { you, free, ...rest } }) => rest; // `you` and `free` are about the browser itself
+  const shared = ({ view: { you, ...rest } }) => rest; // `you` is about the browser itself
   assert.deepEqual(shared(r.guest.last('state')), shared(r.host.last('state')), 'both browsers see the same state');
 
   // What a browser claims about the state changes nothing.
@@ -348,8 +347,7 @@ test('online-visible-state: no message names the Impostor before its player may 
     const session = await r.start();
     const s = session.state;
     const imp = s.impostorId;
-    r.guest.send({ t: 'claim', actor: imp });
-    await flush(r.guest);
+    net.lobby.sessions.get(r.code).give(r.g.alias, imp);
     Object.assign(s, { roomNumber: 3, enemies: [], time: 25, tick: 1500 });
     r.guest.send({ t: 'input', sabotage: 'weapon-jam' }); // a human Impostor starts the tell itself
     await flush(r.guest);
@@ -380,8 +378,7 @@ test('online-visible-state: no message names the Impostor before its player may 
 test('online-reconnect: a browser that returns within 30 s gets its role back, after 30 s the role is free', async () => {
   for (const [seconds, kept] of [[29, true], [31, false]]) {
     const r = await pair(`Gate Back ${seconds}`);
-    r.guest.send({ t: 'claim', actor: 'a2' });
-    await flush(r.guest);
+    net.lobby.sessions.get(r.code).give(r.g.alias, 'a2');
     const session = await r.start();
     const s = session.state;
     s.enemies = [];

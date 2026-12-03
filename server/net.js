@@ -20,9 +20,10 @@ const MAX_MESSAGES_PER_SECOND = 120; // inputs arrive at the frame rate of the b
  *   roomsData : parsed design/rooms/rooms.json
  *   onResult  : stores the Result of a finished online round
  *   autoStart : false lets a test drive the steps itself with net.step() and net.broadcast()
+ *   draw      : how a guest draws a role, see Session (injectable for tests)
  */
-export function attachOnline({ server, db, roomsData, version = 'dev', onResult = () => {}, sendEvery = 3, autoStart = true }) {
-  const lobby = new Lobby({ roomsData, version, onResult });
+export function attachOnline({ server, db, roomsData, version = 'dev', onResult = () => {}, sendEvery = 3, autoStart = true, draw }) {
+  const lobby = new Lobby({ roomsData, version, onResult, draw });
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_PAYLOAD });
   const online = new Map(); // alias -> client
 
