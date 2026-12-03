@@ -9,6 +9,7 @@ class Assets {
     this.manifest = null;
     this.images = new Map(); // `${key}:${view}` -> HTMLImageElement
     this.loaded = false;
+    this.tints = new Map(); // `${key}:${view}:${frame}:${tint}` -> { canvas, anchor }, made once (A12)
   }
 
   /** Loads the manifest and every listed image. Never throws; problems go to the console. */
@@ -23,7 +24,7 @@ class Assets {
     }
     const jobs = [];
     for (const [key, def] of Object.entries(this.manifest.textures ?? {})) {
-      for (const [view, file] of [['flat', def.file], ['iso', def.fileIso]]) {
+      for (const [view, file] of [['flat', def.file]]) { // the game is 2D only (FLAT-VIEW)
         if (typeof file === 'string' && file) jobs.push(this.loadImage(key, view, file));
       }
     }
@@ -66,6 +67,39 @@ class Assets {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(img, frame * w, 0, w, h, Math.round(x - ax * w * scale), Math.round(y - ay * h * scale), Math.ceil(w * scale), Math.ceil(h * scale));
     return true;
+  }
+
+  /**
+   * A tinted copy of one frame, made once and kept: `white` (the hit flash) or `glitch` with a row phase 0 to 2 (the
+   * torn rows of a tell). The renderer used to make a canvas for every figure in every frame (A12).
+   */
+  tinted(key, view, time, tint, phase = 0) {
+    const img = this.images.get(`${key}:${view}`);
+    const cfg = this.manifest?.textures?.[key]?.[view];
+    if (!img || !cfg) return null;
+    const [w, h] = cfg.frame;
+    const frames = Math.max(1, cfg.frames ?? 1);
+    const index = cfg.fps > 0 && frames > 1 ? Math.floor(time * cfg.fps) % frames : 0;
+    const id = `${key}:${view}:${index}:${tint}${tint === 'glitch' ? phase % 3 : ''}`;
+    let hit = this.tints.get(id);
+    if (!hit) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const c = canvas.getContext('2d');
+      c.drawImage(img, index * w, 0, w, h, 0, 0, w, h);
+      c.globalCompositeOperation = 'source-atop';
+      if (tint === 'white') {
+        c.fillStyle = '#ffffff';
+        c.fillRect(0, 0, w, h);
+      } else if (tint === 'glitch') {
+        c.fillStyle = '#9fe8f2';
+        for (let ry = phase % 3; ry < h; ry += 3) c.fillRect(0, ry, w, 1);
+      }
+      hit = { canvas, anchor: cfg.anchor ?? [0.5, 0.5] };
+      this.tints.set(id, hit);
+    }
+    return hit;
   }
 
   /**

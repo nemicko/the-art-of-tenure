@@ -116,7 +116,7 @@ test('pathfinding aims at the next tile centre or directly at a same-tile target
   assert.deepEqual(nextStepToward(['.#.'], { x: 0.5, y: 0.5 }, { x: 2.5, y: 0.5 }), STAND);
 });
 
-test('Grunt pursues the player in the Lecture hall and deals 5 damage every 30 contact steps', () => {
+test('Grunt pursues the player in the Lecture hall and deals 6 damage every 30 contact steps', () => {
   const scene = createScene({ seed: 'lecture-hall', room: 2, variant: 'a', enemies: ['grunt'] });
   const [grunt] = scene.enemies;
   const distance = () => distanceBetween(grunt, scene.player);
@@ -131,7 +131,7 @@ test('Grunt pursues the player in the Lecture hall and deals 5 damage every 30 c
     step(scene, IDLE);
     if (scene.log.length > eventCount) assert.ok(distance() <= 0.7);
   }
-  assertAttackCadence(scene, 'grunt', 'contact', 5, ENEMY.grunt.attackSeconds * 30);
+  assertAttackCadence(scene, 'grunt', 'contact', 6, ENEMY.grunt.attackSeconds * 30);
 });
 
 test('Drone retreats below 4 tiles, holds at 4–6 and approaches above 6 when it sees the player', () => {
@@ -232,7 +232,7 @@ for (const variant of ['a', 'b']) {
       step(scene, IDLE);
       assert.equal(distanceBetween(drone, holdPosition), 0);
     }
-    assertAttackCadence(scene, 'drone', 'shot', 6, ENEMY.drone.attackSeconds * 30);
+    assertAttackCadence(scene, 'drone', 'shot', 7, ENEMY.drone.attackSeconds * 30);
   });
 
   test(`Lecture hall ${variant}: Drone retreats for multiple steps when the player advances`, () => {

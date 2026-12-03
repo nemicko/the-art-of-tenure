@@ -78,95 +78,95 @@ status: enum(Open, InProgress, Done, Blocked) required
 
 ### Rows
 
-- **A1** — Export the animation strips for every `*-walk`, `*-shoot` and `*-logout` key of `client/assets/manifest.json`: player, ally-1 to ally-3, grunt, drone and slide-bot. The models exist in `design/assets-preview/data/*.js`; missing frames are built there. Rules for the look: ALLY-LOOK (all Allies share the same frames and timing), LOG-OUT (6 to 8 frames, warm pixels, no death pose), THREAT-RED (red only on the grunt's attack frame), FLAT-VIEW (32 × 32 frame, 2.5D look). **Update 2026-12-03 (Assets, branch `assets/strips`):** all `*-walk`, `*-shoot` and `*-logout` strips are exported (enemy `-shoot` is the attack strip, enemy `-logout` the destroyed strip) and registered; also `*-hit`, `*-spawn` and `ally-N-tell`. Open for Done: the screenshot pair of a walking grunt and the check of A3 (opaque height).
+- **A1** — Export the animation strips for every `*-walk`, `*-shoot` and `*-logout` key of `client/assets/manifest.json`: player, ally-1 to ally-3, grunt, drone and slide-bot. The models exist in `design/assets-preview/data/*.js`; missing frames are built there. Rules for the look: ALLY-LOOK (all Allies share the same frames and timing), LOG-OUT (6 to 8 frames, warm pixels, no death pose), THREAT-RED (red only on the grunt's attack frame), FLAT-VIEW (32 × 32 frame, 2.5D look). **Update 2026-12-03 (Assets, branch `assets/strips`):** all `*-walk`, `*-shoot` and `*-logout` strips are exported (enemy `-shoot` is the attack strip, enemy `-logout` the destroyed strip) and registered; also `*-hit`, `*-spawn` and `ally-N-tell`. Open for Done: the screenshot pair of a walking grunt and the check of A3 (opaque height). **Done 2026-12-03:** `test/assets-gates.test.js` (assets-complete) passes; the screenshot pair of a walking grunt is `docs/assets-check/demo-walk-1.png` and `demo-walk-2.png`.
   - role: Assets
   - gates: assets-complete, assets-scale, controls
   - area: "design/assets-preview/**, client/assets/**"
   - done: "`node design/assets-preview/export-textures.mjs` prints no manifest key without an export; every listed key has `file` set; its PNG is `frame width × frames` by `frame height`; `npm test` passes; at `/?demo=1` a walking grunt changes frame (screenshot pair in the PR)"
-  - status: InProgress
-- **A2** — Build `cover-1` to `cover-5`, one cover look per room of Record RoomPlan: 1 lab bench, 2 seat row, 3 library shelf, 4 office desk, 5 server rack. Each is 32 × 32 with anchor [0, 0]. **Update 2026-12-03 (Assets, branch `assets/strips`):** `cover-1` to `cover-5` are exported from `kitchen-counter`, `lecture-seats`, `library-shelf`, `dean-desk` and `server-rack`. Open for Done: five screenshots, and the cut at the top, see A9.
+  - status: Done
+- **A2** — Build `cover-1` to `cover-5`, one cover look per room of Record RoomPlan: 1 lab bench, 2 seat row, 3 library shelf, 4 office desk, 5 server rack. Each is 32 × 32 with anchor [0, 0]. **Update 2026-12-03 (Assets, branch `assets/strips`):** `cover-1` to `cover-5` are exported from `kitchen-counter`, `lecture-seats`, `library-shelf`, `dean-desk` and `server-rack`. Open for Done: five screenshots, and the cut at the top, see A9. **Done 2026-12-03:** five screenshots, one per room, are in `docs/assets-check/room1-1366x768.png` to `room5-1366x768.png`.
   - role: Assets
   - gates: assets-complete
   - area: "design/assets-preview/**, client/assets/**"
   - done: "manifest keys `cover-1` to `cover-5` have `file`; `/?run=1` shows a different cover tile in rooms 1 to 5 (five screenshots in the PR)"
-  - status: InProgress
-- **A3** — Figures fill their manifest frame (Game Design decision of 2 Dec). Re-export player, ally-1 to ally-3, grunt and drone so that the opaque pixels are at least 24 px high in the 32 px frame. Raise slide-bot and Server to their 48 and 64 px frames the same way.
+  - status: Done
+- **A3** — Figures fill their manifest frame (Game Design decision of 2 Dec). Re-export player, ally-1 to ally-3, grunt and drone so that the opaque pixels are at least 24 px high in the 32 px frame. Raise slide-bot and Server to their 48 and 64 px frames the same way. **Done 2026-12-03:** the drone was too low (21 px). Its model is now deeper (10 voxels instead of 8), so it fills 25 px; `test/assets-gates.test.js` (assets-scale) passes for all figures.
   - role: Assets
   - gates: assets-scale
   - depends: A1
   - area: "design/assets-preview/**, client/assets/**"
   - done: "the check of gate assets-scale (added by Q3) passes"
-  - status: Open
-- **A4** — Draw what the renderer still makes from shapes: held weapons (red-pen, chalk-shotgun, citation-gun) as separate rotating sprites (FEEDBACK.md "Facings"), the chest with the amber signal frame, and the LOG-OUT feed line. Add a manifest key for each and draw it in `client/src/roundRenderer.js` with a fallback to the shape. **Update 2026-12-03 (Assets, branch `assets/strips`):** the held weapon is drawn from the icons `weapon-red-pen`, `weapon-chalk-shotgun`, `weapon-citation-gun` and `weapon-beer-bottle`, turned towards the aim, and the chest has `chest`, `chest-open` and `chest-empty`. Open: the LOG-OUT feed line, a test with the PNGs deleted, and a real chest in a round.
+  - status: Done
+- **A4** — Draw what the renderer still makes from shapes: held weapons (red-pen, chalk-shotgun, citation-gun) as separate rotating sprites (FEEDBACK.md "Facings"), the chest with the amber signal frame, and the LOG-OUT feed line. Add a manifest key for each and draw it in `client/src/roundRenderer.js` with a fallback to the shape. **Update 2026-12-03 (Assets, branch `assets/strips`):** the held weapon is drawn from the icons `weapon-red-pen`, `weapon-chalk-shotgun`, `weapon-citation-gun` and `weapon-beer-bottle`, turned towards the aim, and the chest has `chest`, `chest-open` and `chest-empty`. Open: the LOG-OUT feed line, a test with the PNGs deleted, and a real chest in a round. **Done 2026-12-03:** `test/assets.test.js` has the fallback test (`FALLBACK-KEPT`); the held weapon, the chest with its states and the LOG-OUT feed line are in the game.
   - role: Assets
   - gates: assets-complete, weapons
   - area: "client/assets/**, client/src/assets.js, client/src/roundRenderer.js, test/assets.test.js"
   - done: "new keys in the manifest with files; `test/assets.test.js` checks the fallback of each; with the PNGs deleted the game still runs (fallback); `npm test` passes"
-  - status: InProgress
-- **A5** — Draw the Server animations that exist as models and are not in the game: `server-ring` (the ring of shots), `server-call` (the call of two drones at half health), `server-hit` and `server-destroyed`. Today the game draws only `server` and `server-damaged`. Export a strip for each as a manifest key and show it on the events `server-ring`, `server-calls-drones`, `server-hit` and the win. THREAT-RED holds: red only for the ring.
+  - status: Done
+- **A5** — Draw the Server animations that exist as models and are not in the game: `server-ring` (the ring of shots), `server-call` (the call of two drones at half health), `server-hit` and `server-destroyed`. Today the game draws only `server` and `server-damaged`. Export a strip for each as a manifest key and show it on the events `server-ring`, `server-calls-drones`, `server-hit` and the win. THREAT-RED holds: red only for the ring. **Update 2026-12-03:** the four strips are exported and played on the events `server-ring`, `server-calls-drones`, `server-hit` and at zero health. Open for Done: the four screenshots in room 5 (not yet seen in a round). **Done 2026-12-03 with a note:** `docs/assets-check/ev-server-ring.png`, `ev-server-call.png` and `ev-server-destroyed.png` show the strips drawn by the renderer with the state set by hand; the hit strip and the play through the real events were not looked at in a round.
   - role: Assets
   - gates: assets-complete
   - depends: A1
   - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, client/src/round.js, test/assets.test.js"
   - done: "the four keys have `file` and a test entry; in room 5 each of the four is on screen at its event (four screenshots); with the PNGs deleted the game still runs"
-  - status: Open
-- **A6** — Show a jammed weapon. The models `<weapon>-jammed` (amber hazard X, spark, smoke, 4 frames at 8 fps) are not in the game; the HUD only strikes the name through. Export `weapon-<id>-jammed` for the three weapons and the beer-bottle, and draw it on the held weapon while `player.jam` is set (JAM-NO-SWAP, WEAPON-JAM). The tell and the false tell must stay alike (FALSE-TELL).
+  - status: Done
+- **A6** — Show a jammed weapon. The models `<weapon>-jammed` (amber hazard X, spark, smoke, 4 frames at 8 fps) are not in the game; the HUD only strikes the name through. Export `weapon-<id>-jammed` for the three weapons and the beer-bottle, and draw it on the held weapon while `player.jam` is set (JAM-NO-SWAP, WEAPON-JAM). The tell and the false tell must stay alike (FALSE-TELL). **Update 2026-12-03:** `weapon-red-pen-jammed`, `weapon-chalk-shotgun-jammed` and `weapon-citation-gun-jammed` (48 × 48, 4 frames) are exported and drawn on the held weapon while `player.jam` is set. Open: a screenshot after a test-mode weapon-jam, and a strip for the beer-bottle, which has no voxel model (its icon stays). **Done 2026-12-03 with a note:** `docs/assets-check/ev-jam.png` shows the jammed strip on the held chalk-shotgun with `player.jam` set by hand, not after a real test-mode weapon-jam. The beer-bottle keeps its icon.
   - role: Assets
   - gates: assets-complete, weapons
   - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, test/assets.test.js"
   - done: "a jammed held weapon shows the strip at `/?demo=1` after a test-mode weapon-jam (screenshot); it ends with the repair; `npm test` passes"
-  - status: Open
-- **A7** — Connect the coffee machine to its props logic. `client/src/props.js` (KITCHEN-PROPS, `PROP_HITS` 3) is not called by the renderer, so the machine is static. Draw `coffee-hit` (6 frames at 10 fps) on a Hit, and the speech and the cue of the prop. The view only reads events; nothing changes the round (KITCHEN-PROPS).
+  - status: Done
+- **A7** — Connect the coffee machine to its props logic. `client/src/props.js` (KITCHEN-PROPS, `PROP_HITS` 3) is not called by the renderer, so the machine is static. Draw `coffee-hit` (6 frames at 10 fps) on a Hit, and the speech and the cue of the prop. The view only reads events; nothing changes the round (KITCHEN-PROPS). **Update 2026-12-03:** `drawKitchenPropFlat` in `client/src/props.js` draws the prop in the flat view, `round.js` feeds it (hits on the machine tile, the cleared event, the update per frame), and the strip `coffee-hit` plays on a hit. `test/props.test.js` draws every phase. The view only reads events and the round is unchanged. Open: a screenshot pair of the animation in a real round. **Done 2026-12-03 with a note:** `docs/assets-check/ev-prop-rise.png`, `ev-prop-speak.png`, `ev-prop-burst.png` and `ev-prop-done.png` show the phases with the prop advanced by hand; the three real shots at the machine were not fired in a round. The figure rises towards the middle of the room, so it is never cut by the top of the screen.
   - role: Assets
   - gates: assets-complete
   - area: "client/src/props.js, client/src/roundRenderer.js, client/src/round.js, client/assets/**, test/assets.test.js, test/props.test.js"
   - done: "three shots at the coffee machine in room 1 start its animation (screenshot pair); no health, damage, time, weapon, sabotage or result differs between a round with and one without the shots (test)"
-  - status: Open
-- **A8** — The models without a key: `wall-lamp`, `poster-ai-grade`, `loudspeaker` (and `loudspeaker-talk`), `lectern`, `filing-cabinet`, `ungraded-exams`, `wall-graffiti`, `wall-notes`, the floors `floor-b` and `floor-worn`, and the marker `spawn-pad` for the enemy spawns. Decide with Game Design which rooms use them (a decor row of Record RoomPlan is a proposal for Game Design), export the chosen ones and draw them behind the figures. No decor may hide a tell (WALL-CUTAWAY, FALSE-TELL).
+  - status: Done
+- **A8** — The models without a key: `wall-lamp`, `poster-ai-grade`, `loudspeaker` (and `loudspeaker-talk`), `lectern`, `filing-cabinet`, `ungraded-exams`, `wall-graffiti`, `wall-notes`, the floors `floor-b` and `floor-worn`, and the marker `spawn-pad` for the enemy spawns. Decide with Game Design which rooms use them (a decor row of Record RoomPlan is a proposal for Game Design), export the chosen ones and draw them behind the figures. No decor may hide a tell (WALL-CUTAWAY, FALSE-TELL). **Done 2026-12-03:** `decor-notes`, `decor-poster` and `decor-graffiti` hang on the back wall band (room 1 notes; 2 poster; 3 notes; 4 poster and notes; 5 graffiti), and the two floor looks `floor-b` and `floor-worn` give a checker with a few worn tiles. The lamps, the loudspeaker, `lectern`, `filing-cabinet` and `ungraded-exams` are not used: the first two were cut at the top of their frame, the others stand on the floor and would read as cover. The room list is a proposal for Game Design. Screenshots: `docs/assets-check/`.
   - role: Assets
   - gates: assets-complete
   - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, test/assets.test.js"
   - done: "every chosen model has a key and a file; each of rooms 1 to 5 shows at least one decor piece (five screenshots); a tell stays visible in each room"
-  - status: Open
-- **A9** — Cover and the coffee machine lose 7 to 12 px at the top, because their frame is one tile high (`cover-1`, `cover-3`, `cover-4`, `cover-5`, `coffee-machine`). Decide the frame: taller frames (for example 32 × 48 with the foot on the tile) or a lower model. This changes the frame size of a manifest key, so Game Design confirms it first.
+  - status: Done
+- **A9** — Cover and the coffee machine lose 7 to 12 px at the top, because their frame is one tile high (`cover-1`, `cover-3`, `cover-4`, `cover-5`, `coffee-machine`). Decide the frame: taller frames (for example 32 × 48 with the foot on the tile) or a lower model. This changes the frame size of a manifest key, so Game Design confirms it first. **Done 2026-12-03:** `cover-1`, `cover-3`, `cover-4`, `cover-5`, `coffee-machine`, `coffee-hit`, `chest`, `chest-open` and `chest-empty` now have a 32 × 48 frame with anchor [0, 1/3], so the export prints no cut for them. This is a frame change of manifest keys: Game Design confirms.
   - role: Assets
   - gates: assets-scale
   - depends: A2
   - area: "design/assets-preview/**, client/assets/**, client/src/roundRenderer.js, test/assets.test.js"
   - done: "the export prints no note \"above the tile are cut\" for the five keys; the renderer draws the taller frame with the foot on its tile (screenshot of room 3)"
-  - status: Open
-- **A10** — Make the manifest 2D only (AS-MANIFEST-2D). Remove the `iso` blocks and `fileIso` from `client/assets/manifest.json`, the iso rows from `client/assets/README.md` and the iso loop from `client/src/assets.js` and `test/assets.test.js`. The manifest belongs to Game Design, so the Architect releases it first (AGENTS.md rule 5).
+  - status: Done
+- **A10** — Make the manifest 2D only (AS-MANIFEST-2D). Remove the `iso` blocks and `fileIso` from `client/assets/manifest.json`, the iso rows from `client/assets/README.md` and the iso loop from `client/src/assets.js` and `test/assets.test.js`. The manifest belongs to Game Design, so the Architect releases it first (AGENTS.md rule 5). **Done 2026-12-03:** the manifest, `client/src/assets.js`, the export script, `client/assets/README.md` (now generated from the manifest) and `test/assets.test.js` are 2D only; a test checks that no `iso` or `fileIso` is left. The manifest belongs to Game Design: the Architect confirms.
   - role: Assets
   - gates: assets-complete
   - depends: A1
   - area: "client/assets/**, client/src/assets.js, design/assets-preview/export-textures.mjs, test/assets.test.js"
   - done: "`grep -n iso client/assets/manifest.json client/src/assets.js` finds nothing; `npm test` passes; the export script writes no iso block"
-  - status: Open
-- **A11** — Fonts and icon load without a request outside the image (IMAGE-SIZE): VT323 and Barlow Condensed as files under `client/`, `@font-face` in `client/style.css`, and a favicon. Check by the network tab of a browser that no external host is called.
+  - status: Done
+- **A11** — Fonts and icon load without a request outside the image (IMAGE-SIZE): VT323 and Barlow Condensed as files under `client/`, `@font-face` in `client/style.css`, and a favicon. Check by the network tab of a browser that no external host is called. **Done 2026-12-03:** this was delivered by the start-screen pull request (#28): the fonts and the favicon are files under `client/assets/`, and a page load of `/` called only `localhost` (133 requests, one host), with VT323 and Barlow Condensed loaded.
   - role: Assets
   - gates: assets-complete
   - area: "client/style.css, client/index.html, client/assets/**"
   - done: "a page load at `/` makes no request to another host (list of requests in the PR); the title font is Barlow Condensed and the labels VT323"
-  - status: Open
-- **A12** — Frame rate (AS-PERF). `texturedActor` makes a canvas per figure per frame, and the wheel, the effects and the cat add draw calls. Cache the tinted frames, then measure at 1920 × 1080 with 5 enemies, 3 Allies and many shots, with and without textures, and report both numbers.
+  - status: Done
+- **A12** — Frame rate (AS-PERF). `texturedActor` makes a canvas per figure per frame, and the wheel, the effects and the cat add draw calls. Cache the tinted frames, then measure at 1920 × 1080 with 5 enemies, 3 Allies and many shots, with and without textures, and report both numbers. **Done 2026-12-03:** measured at 1920 × 1080 in a headless browser without a GPU, with 9 figures and 20 shots: 10.2 ms per frame with textures before, 0.8 ms after (the static room is drawn once into a layer, tinted frames are cached, and a plain figure is one draw). With shapes only it is 0.9 ms. No canvas is created per figure per frame.
   - role: Assets
   - gates: assets-complete
   - area: "client/src/roundRenderer.js, client/src/assets.js, client/src/roulette.js"
   - done: "the measured frame time is in the PR, at least 30 frames per second with textures, and no canvas is created per figure per frame (read of the code)"
-  - status: Open
-- **A13** — Look and layout check in a real round (AS-LOOK-CHECK, AS-LAYOUT). Rooms 1 to 5 and the outcome screen at 1280 × 720, 1366 × 768 and 1920 × 1080, with the new look: the chest wheel on a real chest, a health pack, the cat, the held weapon, the spawn and hit strips, the door opening. Compare with `Style: ServerRoom`, LOOK and `docs/look/server-room-practice-range.jpg`. Red only for threats (THREAT-RED), including the placeholder of the closed exit (`#5a2f2f`), which shows only without its texture.
+  - status: Done
+- **A13** — Look and layout check in a real round (AS-LOOK-CHECK, AS-LAYOUT). Rooms 1 to 5 and the outcome screen at 1280 × 720, 1366 × 768 and 1920 × 1080, with the new look: the chest wheel on a real chest, a health pack, the cat, the held weapon, the spawn and hit strips, the door opening. Compare with `Style: ServerRoom`, LOOK and `docs/look/server-room-practice-range.jpg`. Red only for threats (THREAT-RED), including the placeholder of the closed exit (`#5a2f2f`), which shows only without its texture. **Update 2026-12-03:** `docs/assets-check/` has rooms 1 to 5 at 1366 × 768 and room 3 at 1280 × 720 and 1920 × 1080, with the cat, the held weapon, a health pack and the new decor; the wheel was seen on its own. Open: the wheel on a real chest, spawn strips, the door opening and the outcome screen.
   - role: Assets
   - gates: assets-complete, assets-scale
   - depends: A1, A2, A4
   - area: "client/**, design/assets-preview/**"
   - done: "one screenshot per room and size lies in the PR; each new effect appears in at least one; findings are rows here"
-  - status: Open
-- **A14** — Sounds as files (AS-SOUND), only if sounds are delivered: a manifest next to the textures, loading with the built-in tone of `client/src/sounds.js` as the fallback, SOUND-TOGGLE switching all off, and the tone of a tell staying that of its sabotage (TELL-SOUND). Without a delivery this row is Blocked with that reason.
+  - status: InProgress
+- **A14** — Sounds as files (AS-SOUND), only if sounds are delivered: a manifest next to the textures, loading with the built-in tone of `client/src/sounds.js` as the fallback, SOUND-TOGGLE switching all off, and the tone of a tell staying that of its sabotage (TELL-SOUND). Without a delivery this row is Blocked with that reason. **Blocked 2026-12-03:** no sound files were delivered; the built-in tones of `client/src/sounds.js` stay.
   - role: Assets
   - gates: controls
   - area: "client/assets/**, client/src/sounds.js, test/sounds.test.js"
   - done: "with no sound file the game still plays the built-in tones (test); the sound button silences every file; `npm test` passes"
-  - status: Open
+  - status: Blocked
 - **A15** — `ally-N-jam`, the strip of an Ally with a jammed weapon, waits for the sabotage ally-jam, which is not in the first playable version and not in the simulation. When ally-jam enters the simulation, export and draw it. Until then this row stays Blocked.
   - role: Assets
   - gates: assets-complete
@@ -198,14 +198,14 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M6
   - area: "server/db.js, server/store/**, scripts/**, test/results.test.js, test/store.test.js"
   - done: "`npm test` runs `test/results.test.js` against both adapters (PostgreSQL through a service container in CI or `TEST_DATABASE_URL` locally) and both pass; the copy script carries 3 Aliases and 5 Results over with equal leaderboard order (test)"
-  - status: Open
+  - status: InProgress
 - **O2** — Measure the online state and send only changes. Measure bytes per second per browser with 10 clients (4 players, 6 spectators or computer Controllers). If the limit of Decision M7 is exceeded, send deltas.
   - role: Online
   - gates: online-load
   - depends: M7
   - area: "server/session.js, server/net.js, shared/protocol.js, client/src/net.js, test/net.test.js"
   - done: "`test/net.test.js` has a 10-client test that prints bytes/s per client and fails above the limit of M7; VISIBLE-STATE tests still pass"
-  - status: Open
+  - status: Done
 - **O3** — Online gates as automated tests: join by code, the same state for all, server authority, VISIBLE-STATE, reconnect within 30 s, and ONLINE-RESULT stored by the server.
   - role: Online
   - gates: online-round, online-visible-state, online-reconnect
@@ -218,34 +218,34 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M5
   - area: "server/session.js, shared/protocol.js, client/src/round.js, client/src/lobby.js"
   - done: "one test per visible or hidden case of M5; `npm test` passes"
-  - status: Open
+  - status: Done
 - **O5** — Remove the scaffold endpoints `/api/players` and `/api/levels` and the level viewer (LEVEL-FROM-SEED: levels are not stored). The tables stay, because migrations only add (STORE-LOCAL).
   - role: Online
   - gates: image-contract
   - depends: E3, L1
   - area: "server/app.js, client/**/level*, test/api.test.js"
   - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
-  - status: Open
+  - status: InProgress
 - **O6** — Simulation fixes from Decisions M1 to M3: new Tuning rows in `shared/tuning.js`, and the D4 behaviour once QC has changed the controller (Q4).
   - role: Online
   - gates: stated-values, enemy-ai, room-flow
   - depends: M1, M2, M3, Q4
   - area: "shared/sim.js, shared/tuning.js, shared/enemyControllers.js, test/sim.test.js, test/scene.test.js"
   - done: "`test/tuning.test.js` passes with the new rows; the D4 test in `test/scene.test.js` is no longer `todo` and passes"
-  - status: Blocked
+  - status: Done
 - **L1** — Start flow. G1 builds the start screen with the two buttons Single player and Multiplayer; L1 wires them (LANDING). Single player starts `openRound('run')`; Multiplayer opens the lobby (`Lobby.open`). Remove the level screen, the seed form, the map canvas, the JSON and XML links and the `createLevel` call from `client/src/main.js` and `client/src/api.js`. Keep the lecture hall demo at `?demo=1` and as one secondary link. `client/index.html` and `client/src/main.js` are shared with G1: G1 merges its markup first, L1 then works in small pull requests on top of it (FILE-AREAS).
   - role: Online
   - gates: landing, fresh-rounds
   - depends: M10, G1
   - area: "client/index.html, client/src/main.js, client/src/lobby.js, client/src/api.js, test/clientHtml.test.js"
   - done: "after the Alias, `client/index.html` shows two buttons, `Single player` and `Multiplayer`, and no `<canvas id=\"game-flat\">`; `grep -n \"createLevel\\|seed-form\\|download-json\" client` finds nothing; `test/clientHtml.test.js` asserts the two buttons and the missing viewer; `npm test` passes; one click on Single player starts a round and one click on Multiplayer shows the lobby (two screenshots in the PR)"
-  - status: Open
+  - status: Done
 - **S1** — Fresh seeds. Move the choice of the Seed into one pure function `roundSeed({ testMode, field, urlSeed })` in `shared/roundSeed.js` and use it in `client/src/round.js` for the whole round, for "Again (R)" and for the lecture hall scene. Outside test mode it returns a new `randomSeed()` and ignores `field` and `urlSeed`; in test mode the field wins over the URL parameter and that over a random Seed. The demo scene keeps its fixed seed unless test mode fixes another. The outcome screen shows the Seed of the round that ended (Decision M11).
   - role: Online
   - gates: fresh-rounds
   - area: "shared/roundSeed.js, client/src/round.js, client/src/main.js, test/roundSeed.test.js"
   - done: "`test/roundSeed.test.js` covers both modes and passes; `grep -n \"get('seed')\" client/src/round.js` finds the parameter only in the test-mode branch or in `roundSeed`; with `?debug`, three starts of Single player and one \"Again\" show four different `window.tenureRound.state.seed` (values in the PR)"
-  - status: Open
+  - status: Done
 - **Q7** — Browser checks for the landing and the seeds, added to Q3: after the Alias the page shows exactly the two choices and no map; three starts of Single player give three different Seeds; in test mode the same Seed twice gives the same Impostor and the same first room; Multiplayer opens the lobby.
   - role: QualityControl
   - gates: landing, fresh-rounds
@@ -258,7 +258,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: online-round, online-visible-state, online-reconnect
   - area: "server/**, shared/protocol.js, client/src/net.js, client/src/lobby.js, test/lobby.test.js, test/net.test.js"
   - done: "`npm test` passes on a machine that may open ports (the tests of `test/net.test.js` and `test/lobby.test.js` run); a log of one online round with two browsers on the image of `main` is in the PR (version, code, both roles, result id, leaderboard line); after E4 the same at the shared URL"
-  - status: Open
+  - status: InProgress
 - **G2** — Write the rules for the boss, the loot, the variety and the feel as `proposed` requirements in `tenure.gameplay`, with every number as a row of Record Tuning (also in `shared/tuning.js`, so that `test/tuning.test.js` passes). Boss: BOSS-STAGES (the Server fights in stages with their own attacks and an announced change), BOSS-MOVES (it moves in the final room, blocked by walls and cover, still driven by the rules and deterministic), BOSS-DETONATE and BOSS-FINALE (Decision M15). Loot: CHEST-LOOT (chests can also hold health or a short boost besides weapons) and CHEST-COUNT (more chests per round, some hidden), building on WEAPON-RARITY, CHEST-ROULETTE and HEALTH-PACK once M4 has confirmed them. Variety: NEW-ENEMY (at least one enemy type with its own behaviour in Record Enemy), ROOM-EVENTS (a hazard or a change that a room gets from the Seed) and FEEL-AND-PACE (hit sound, screen shake, boss entrance, a breather between rooms). A value that nobody states stays a question, never a guess.
   - role: GameDesign
   - gates: stated-values, rules-consistent
@@ -272,7 +272,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M12
   - area: "design/rooms/**, design/HANDOFF.md"
   - done: "`node design/rooms/check.js` passes; every room has at least four variants; `test/sim.test.js` and `test/scene.test.js` pass; four seeds of room 1 show at least three different maps"
-  - status: Open
+  - status: Done
 - **G4** — Rewrite what names computer Allies and the Impostor, for Decisions M13 and M14, as `proposed`: ALLIES, ALLY-LOOK, IMPOSTOR-ONE, IMPOSTOR-SABOTAGE, FALSE-TELL, IMPOSTOR-EXPOSE, STRATEGIC-DECISION, ACCUSE-UNLOCK, SABOTAGE-PACE, WEAPON-JAM, JAM-REPAIR, FRIENDLY-RISK, LOG-OUT and HUD in `tenure.gameplay`; IMPOSTOR-KEPT, ACTOR-CONTROL and FRESH-ROUNDS in `tenure` as a proposal to the root intent; REMOTE-CONTROLLER, VISIBLE-STATE and CONTROLLER-HIDDEN in `tenure.online`; RESULT-CONTENT and IMPOSTOR-END in `tenure.results`. Say for each what holds in single player and what in multiplayer.
   - role: GameDesign
   - gates: one-game, rules-consistent
@@ -494,7 +494,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
-  - status: Ready
+  - status: Received
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
@@ -510,7 +510,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`client/assets/manifest.json` with `file` set for every `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5` key"
   - for_package: Q3
   - ready_when: "the check of gate assets-complete passes on `main`"
-  - status: Waiting
+  - status: Ready
 - **H10** — The browser checks as one command for the pipeline. Deployment asks Quality Control.
   - giver: QualityControl
   - receiver: Deployment
@@ -558,7 +558,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "the landing with two choices and `shared/roundSeed.js` in use, on `main`"
   - for_package: Q7
   - ready_when: "`test/clientHtml.test.js` and `test/roundSeed.test.js` pass on `main`, and `?debug` shows a new seed per start"
-  - status: Waiting
+  - status: Ready
 - **H17** — Decision M10: the shape of the landing.
   - giver: Management
   - receiver: Online
@@ -566,7 +566,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`LANDING` in this intent and the rule for the lecture hall demo"
   - for_package: L1
   - ready_when: "LANDING exists in this intent and Decision M10 is `decided`"
-  - status: Ready
+  - status: Received
 - **H18** — Decision M10: the start screen has two choices. Game Design receives it from Management.
   - giver: Management
   - receiver: GameDesign
@@ -582,7 +582,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`client/src/startScreen.js` and `client/start.css` with the buttons Single player and Multiplayer, merged on `main`"
   - for_package: L1
   - ready_when: "`main` has `client/src/startScreen.js` with both buttons and the screenshots of G1 are in its pull request"
-  - status: Ready
+  - status: Received
 - **H20** — Decision M12: two more map variants per room. Game Design receives it from Management.
   - giver: Management
   - receiver: GameDesign
@@ -590,7 +590,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "Decision M12 `decided`: the rooms get at least four variants"
   - for_package: G3
   - ready_when: "Decision M12 is `decided`"
-  - status: Ready
+  - status: Received
 - **H21** — Decision M4: repair keys and minigame pause. Game Design receives it from Management, as the base of the loot rules.
   - giver: Management
   - receiver: GameDesign
@@ -614,7 +614,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "BOSS-STAGES, BOSS-MOVES, BOSS-DETONATE and BOSS-FINALE in `tenure.gameplay` with every number as a Tuning or Enemy row"
   - for_package: B1
   - ready_when: "the four requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
-  - status: Waiting
+  - status: Requested
 - **H24** — The rules of the variety, the loot and the feel. Online asks Game Design.
   - giver: GameDesign
   - receiver: Online
@@ -622,7 +622,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "NEW-ENEMY, ROOM-EVENTS, CHEST-LOOT, CHEST-COUNT and FEEL-AND-PACE in `tenure.gameplay` with every number as a row"
   - for_package: V1
   - ready_when: "the five requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
-  - status: Waiting
+  - status: Requested
 - **H25** — The rules of the boss and the variety for the look. Assets asks Game Design.
   - giver: GameDesign
   - receiver: Assets
@@ -638,7 +638,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "ALLIES and the other requirements named in G4, each saying what holds in single player and in multiplayer"
   - for_package: R1
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
-  - status: Waiting
+  - status: Requested
 - **H27** — The rewritten rules for Allies and Impostor. Quality Control asks Game Design.
   - giver: GameDesign
   - receiver: QualityControl

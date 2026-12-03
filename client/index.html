@@ -76,6 +76,7 @@
               </div>
             </div>
             <button id="start-round" type="button" class="start-link">Lecture hall demo</button>
+            <button id="start-endless" type="button" class="start-link">Endless mode</button>
           </div>
         </div>
 
@@ -83,30 +84,6 @@
           <span class="start-credit">A satire. No real professors were replaced.</span>
         </footer>
       </section>
-
-      <!-- Screen 2: level by seed -->
-      <section id="level-screen" class="screen" hidden>
-        <header class="toolbar">
-          <button id="level-back" type="button" class="link">Back</button>
-          <form id="seed-form" class="seed-form">
-            <label for="seed">Seed</label>
-            <input id="seed" name="seed" type="text" maxlength="64" placeholder="empty = random" />
-            <button type="submit">Generate level</button>
-          </form>
-          <span class="downloads">
-            Save:
-            <a id="download-json" href="#" download>JSON</a>
-            <a id="download-xml" href="#" download>XML</a>
-          </span>
-        </header>
-        <p id="level-error" class="error" role="alert"></p>
-        <div class="stage">
-          <canvas id="game-flat"></canvas>
-          <p class="hint">WASD / Arrow keys: move the camera · Mouse wheel: zoom</p>
-          <p id="level-info" class="info"></p>
-        </div>
-      </section>
-
 
       <!-- Screen 3: the playable round (lecture hall demo) -->
       <section id="round-screen" class="screen" hidden>

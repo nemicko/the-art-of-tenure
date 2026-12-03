@@ -58,3 +58,21 @@ test('the whole reaction leaves the round state untouched', () => {
   assert.equal(JSON.stringify({ player, round }), before);
   assert.deepEqual(Object.keys(prop).filter((k) => /health|damage|time|weapon|score|result/i.test(k)), []);
 });
+
+test('the flat view of the prop draws every phase, in and away from the kitchen, and reads nothing of the round', async () => {
+  const { drawKitchenPropFlat } = await import('../client/src/props.js');
+  const calls = [];
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 40 }) : (...a) => calls.push([k, a])), set: () => true });
+  const prop = createKitchenProp({ tile: { x: 3, y: 4 }, room: 1 });
+  prop.roundStart();
+  const player = { x: 5, y: 5 };
+  const at = (x, y) => [x * 32, y * 32];
+  for (let hit = 0; hit < PROP_HITS; hit++) assert.ok(prop.hit(1, 3, 4));
+  for (let i = 0; i < 400; i++) {
+    prop.update(0.05, player);
+    drawKitchenPropFlat(ctx, prop, { at, z: 1, player: prop.phase === 'done' ? player : null, local: true });
+    drawKitchenPropFlat(ctx, prop, { at, z: 1, player: prop.phase === 'done' ? player : null, local: false });
+  }
+  assert.equal(prop.phase, 'done');
+  assert.ok(calls.length > 100);
+});

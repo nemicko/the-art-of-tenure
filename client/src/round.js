@@ -8,7 +8,7 @@ import { enemyControllers } from '/shared/enemyControllers.js';
 import { DEMO_SCENE } from '/shared/demoScene.js';
 import { sceneRound } from '/shared/scene.js';
 import { DT, PLAYER_ID, createRound, inGreenZone, markerPosition, roundTime, startSabotage, step, timeLeft } from '/shared/sim.js';
-import { randomSeed } from '/shared/rng.js';
+import { roundSeed } from '/shared/roundSeed.js';
 import { REPAIR, ENEMY_LABELS, FINAL_ROOM, ROOM_PLAN, TUNING, WEAPONS, WEAPON_LABELS } from '/shared/tuning.js';
 import { GENERATOR_VERSION } from '/shared/levelGenerator.js';
 import { resultFromRound } from '/shared/resultRules.js';
@@ -17,6 +17,7 @@ import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 import { Roulette } from './roulette.js';
+import { createKitchenProp } from './props.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -162,11 +163,11 @@ export class RoundGame {
       this.onLeaveOnline?.();
       return;
     }
-    const fromUrl = new URLSearchParams(location.search).get('seed');
+    const urlSeed = this.testMode ? new URLSearchParams(location.search).get('seed') : null; // TEST-MODE only (SEED-EVERY-ROUND)
     $('test-panel').hidden = !this.testMode;
     if (this.mode === 'run' && this.testMode) {
       // A tester fixes the seed, the Impostor and the first room; the round is marked and never submitted.
-      const seed = $('test-seed').value.trim() || fromUrl || randomSeed();
+      const seed = roundSeed({ testMode: true, field: $('test-seed').value, urlSeed });
       this.state = createRound({
         roomsData: this.roomsData,
         seed,
@@ -175,16 +176,20 @@ export class RoundGame {
         testMode: true,
       });
       $('test-seed').value = seed;
+    } else if (this.mode === 'endless') {
+      // ENDLESS-MODE: random rooms without end, a boss every fifth room; the run is not stored.
+      this.state = createRound({ roomsData: this.roomsData, seed: roundSeed(), endless: true });
     } else if (this.mode === 'run') {
-      // A whole round: a fresh seed each time unless the URL fixes one (FRESH-ROUNDS).
-      this.state = createRound({ roomsData: this.roomsData, seed: fromUrl ?? randomSeed() });
+      // A whole round: a fresh seed each time (FRESH-ROUNDS, SEED-EVERY-ROUND).
+      this.state = createRound({ roomsData: this.roomsData, seed: roundSeed() });
     } else {
       // The lecture hall scene of Game Design: fixed tiles for the player and the enemies, no Allies (DEMO-SCOPE).
-      this.state = sceneRound(this.roomsData, { ...DEMO_SCENE, seed: fromUrl ?? DEMO_SCENE.seed });
+      this.state = sceneRound(this.roomsData, { ...DEMO_SCENE, seed: roundSeed({ testMode: this.testMode, urlSeed, fallback: DEMO_SCENE.seed }) });
     }
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.seenEnemies = null; // spawn strips play again in a new round
+    this.fx.prop = this.makeKitchenProp(); // KITCHEN-PROPS: the coffee machine of room 1, again from the start
     this.acc = 0;
     $('round-overlay').hidden = true;
     this.submitted = false;
@@ -196,7 +201,7 @@ export class RoundGame {
 
   /** Hands the current room to the view and names it in the subtitle and on the sign. */
   syncRoom() {
-    const name = ROOM_PLAN.find((r) => r.number === this.state.roomNumber)?.name ?? '';
+    const name = ROOM_PLAN.find((r) => r.number === this.state.room.number)?.name ?? '';
     this.renderer.room = null;
     this.renderer.setRoom(this.state.room, name);
     $('round-room').textContent = name;
@@ -387,6 +392,8 @@ export class RoundGame {
     this.toast.left = Math.max(0, this.toast.left - dt);
     this.fx.glitch = this.state.glitch;
     this.trackSpawns();
+    if (this.state.room?.number === 1 && !this.fx.prop) this.fx.prop = this.makeKitchenProp();
+    this.fx.prop?.update(dt, this.state.player);
     const clock = performance.now();
     this.fx.effects = (this.fx.effects ?? []).filter((e) => (clock - e.start) / 1000 < e.seconds);
     for (const entry of this.fx.logout ?? []) entry.left -= dt;
@@ -407,6 +414,32 @@ export class RoundGame {
     if (!def || !assets.has(key, 'flat')) return;
     const seconds = def.fps > 0 ? def.frames / def.fps : 0.3;
     (this.fx.effects ??= []).push({ key, x, y, tile, scale, start: performance.now(), seconds });
+  }
+
+  /** The kitchen prop for the coffee machine of the current room, or null when the room has none (room 1 only). */
+  makeKitchenProp() {
+    const room = this.state?.room;
+    if (!room || room.number !== 1) return null;
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        if (room.tiles[ty][tx] === 'K') {
+          const prop = createKitchenProp({ tile: { x: tx, y: ty }, room: 1 });
+          prop.roundStart();
+          return prop;
+        }
+      }
+    }
+    return null;
+  }
+
+  /** The strip the Server plays for an event; a ring or a call is not cut short by a hit (view only). */
+  serverAnimation(key, strong) {
+    const def = assets.manifest?.textures?.[key]?.flat;
+    if (!def || !assets.has(key, 'flat')) return;
+    const now = performance.now();
+    const cur = this.fx.serverAnim;
+    if (!strong && cur && cur.strong && now - cur.start < cur.seconds * 1000) return;
+    this.fx.serverAnim = { key, start: now, seconds: def.frames / Math.max(1, def.fps), strong };
   }
 
   /** The spawn strip of an enemy that appears in the room (new id in the state). */
@@ -432,12 +465,14 @@ export class RoundGame {
         const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
         this.addEffect(`fx-flash-${ev.weapon}`, ev.x + ((pl.aimX - pl.x) / len) * 0.55, ev.y + ((pl.aimY - pl.y) / len) * 0.55, { scale: 2 });
       } else if (ev.type === 'wall') {
+        if (this.fx.prop?.hit(this.state.room.number, Math.floor(ev.x), Math.floor(ev.y))) this.addEffect('coffee-hit', this.fx.prop.tile.x, this.fx.prop.tile.y, { tile: true });
         const variant = { 'red-pen': 'ink', 'chalk-shotgun': 'chalk', 'citation-gun': 'card' }[ev.weapon];
         this.addEffect(variant && assets.has(`fx-impact-wall-${variant}`, 'flat') ? `fx-impact-wall-${variant}` : 'fx-impact-wall', ev.x, ev.y, { scale: 2 });
       } else if (ev.type === 'back-shot') this.addEffect('fx-shot-back', this.state.player.x, this.state.player.y, { scale: 3 });
       else if (ev.type === 'server-hit') this.addEffect('fx-impact-enemy', ev.x, ev.y, { scale: 2 });
       else if (ev.type === 'ally-hit') this.addEffect('fx-impact-person', ev.x, ev.y, { scale: 2 });
       else if (ev.type === 'defeated') this.addEffect(`${ev.enemy}-logout`, ev.x, ev.y);
+      else if (ev.type === 'cleared') this.fx.prop?.roomCleared();
       else if (ev.type === 'exit-opened') {
         this.state.room.tiles.forEach((row, ty) => [...row].forEach((ch, tx) => { if (ch === 'X') this.addEffect('door-exit-opening', tx, ty, { tile: true }); }));
       } else if (ev.type === 'pack-dropped') this.say('A coffee was left behind');
@@ -462,8 +497,21 @@ export class RoundGame {
       else if (ev.type === 'exit-locked') this.say('The exit is locked');
       else if (ev.type === 'exit-unlocked') this.say('The exit is open again');
       else if (ev.type === 'back-shot') this.say(`Back shot! −${ev.damage} health`);
-      else if (ev.type === 'server-hit') this.fx.flash.server = 0.1;
-      else if (ev.type === 'server-calls-drones') this.say('Server: To support you, two colleagues from the chatbot department have been called in.');
+      else if (ev.type === 'server-hit') {
+        this.fx.flash.server = 0.1;
+        this.serverAnimation('server-hit', false);
+      } else if (ev.type === 'server-ring') this.serverAnimation('server-ring', true);
+      else if (ev.type === 'server-volley') {
+        this.serverAnimation('server-call', true);
+        this.say('Server: Targeted feedback incoming');
+      } else if (ev.type === 'server-scatter') {
+        this.serverAnimation('server-ring', true);
+        this.say('Server: Please enjoy a spread of opinions');
+      }
+      else if (ev.type === 'server-calls-drones') {
+        this.serverAnimation('server-call', true);
+        this.say('Server: To support you, two colleagues from the chatbot department have been called in.');
+      }
       else if (ev.type === 'exposed') {
         this.say('The Impostor is exposed! Its sabotages are over.');
         this.logOut(ev);
@@ -478,8 +526,9 @@ export class RoundGame {
       else if (ev.type === 'repair-miss') this.say('Missed – the minigame pauses briefly');
       else if (ev.type === 'room-entered') {
         this.syncRoom();
-        if (ev.room === FINAL_ROOM) this.say('Server: We are delighted to welcome you to our data centre. Your position is currently being optimised.');
-        else if (ev.room > 1 || this.state.tick > 0) this.say(`Room ${ev.room}: ${ROOM_PLAN[ev.room - 1].name} – the entrance closes`);
+        if (this.state.endless) this.fx.prop = this.state.room.number === 1 ? this.makeKitchenProp() : null; // the kitchen comes back in an endless run
+        if (this.state.room.number === FINAL_ROOM) this.say('Server: We are delighted to welcome you to our data centre. Your position is currently being optimised.');
+        else if (ev.room > 1 || this.state.tick > 0) this.say(`Room ${ev.room}: ${ROOM_PLAN[this.state.room.number - 1].name} – the entrance closes`);
       }
     }
     if (this.state.outcome && $('round-overlay').hidden) this.showOutcome();
@@ -511,10 +560,11 @@ export class RoundGame {
     $('round-overlay').hidden = false;
     $('round-outcome').textContent = o.result === 'win' ? 'Done' : 'The faculty is finished';
     const imposter = this.state.impostorId ? `colleague ${this.state.impostorId.slice(1)}` : 'still unknown';
-    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} The Impostor was ${imposter}. Round time ${formatTime(roundTime(this.state))} · rooms cleared ${this.state.roomsCleared}/${FINAL_ROOM - 1}`;
+    $('round-detail').textContent = `${REASONS[o.reason] ?? o.reason} The Impostor was ${imposter}. Round time ${formatTime(roundTime(this.state))} · rooms cleared ${this.state.roomsCleared}${this.state.endless ? '' : `/${FINAL_ROOM - 1}`}`;
     $('round-restart').focus();
     if (this.mode === 'online') $('round-submit').textContent = `The game server stores the result of the round.${this.controllersText()}`;
     else if (this.state.testMode) $('round-submit').textContent = 'Test mode: the result is not stored.';
+    else if (this.state.endless) $('round-submit').textContent = 'Endless run: the result is not stored.';
     else if (this.mode === 'run') this.submitResult();
     else $('round-submit').textContent = 'The lecture hall demo does not go on the leaderboard.';
   }
@@ -594,9 +644,9 @@ export class RoundGame {
     $('hud-allies').innerHTML = s.allies
       .map((a) => `<span class="ally-hp" title="${a.id}"><i style="width:${(100 * a.hp) / TUNING.allyMaxHealth}%"></i></span>`)
       .join('');
-    $('hud-enemies').textContent = `Room ${s.roomNumber}/${FINAL_ROOM} · Enemies: ${s.enemies.length}`;
-    $('hud-time').textContent = `Tenure committee decides in ${formatTime(timeLeft(s))}`;
-    $('hud-time').classList.toggle('late', timeLeft(s) < 60);
+    $('hud-enemies').textContent = `Room ${s.roomNumber}${s.endless ? '' : `/${FINAL_ROOM}`} · Enemies: ${s.enemies.length}`;
+    $('hud-time').textContent = s.endless ? `Time ${formatTime(roundTime(s))}` : `Tenure committee decides in ${formatTime(timeLeft(s))}`;
+    $('hud-time').classList.toggle('late', !s.endless && timeLeft(s) < 60);
     const nearChest = s.chests.some((c) => !c.taken && Math.hypot(c.x - s.player.x, c.y - s.player.y) <= 1.6);
     $('key-e').classList.toggle('hot', nearChest);
   }

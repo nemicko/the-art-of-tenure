@@ -31,10 +31,12 @@ The player-facing actions and outcomes within one round: fighting through rooms,
 - **LEVEL-CURVE** — The rooms follow the idea in Record RoomPlan: learn, first doubt, loss of sight, hardest fight and last chance to accuse, finale. There is no fight until the player has entered a room and its entrance has closed. — from: proposed by Claude, 2026-12-02
 - **ROOM-LOCK** — The exit of a room opens only after all its enemies are defeated. Clearing a room gives the player the heal in Record Tuning, up to the maximum health. — from: proposed by Claude, 2026-12-02
 - **SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is visible whenever the player is in the final room. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning. A ring shot flies with serverShotSpeedTilesPerSec and ends at the first wall, cover, chest or body of the player, or after serverShotRangeTiles. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P8); shot speed and range added, proposed by Management, 2026-12-03 (tenure.rotation_4 M2)
+- **SERVER-ATTACKS** (proposed) — Besides its ring, the Server uses two more attacks: at each attack time (the ring interval) it picks one of the three at random, never the same one twice in a row. The salvo fires serverVolleyShots shots at the player one after another, every serverVolleyGapSeconds, each aimed at where the player is at that moment, damage serverVolleyDamage. The scatter fires serverScatterShots shots over serverScatterSeconds, each in a random direction, damage serverScatterDamage. The draw comes from the seed of the round, not from other random state. Every attack has a tell the player can see (the Server animation of its strip) and a sound. None of it applies outside the final room or a boss room (ENDLESS-MODE). — from: proposed by Claude, 2026-12-03 (Development · Assets, on request of the group); Game Design confirms the numbers
 - **HEALTH-PACK** (proposed) — A defeated enemy leaves a health pack with the chance healthPackDropPercent in Record Tuning, drawn from the seed of the round and the enemy so that the same round always drops the same packs. The pack lies where the enemy was defeated, drawn as a cup of coffee. When the centre of the player comes within twice bodyRadiusTiles of the pack, the player regains healthPackHeal, up to the maximum health, and the pack is gone. Allies cannot take it, and it stays only until the room is left. It is no weapon, changes no time and no sabotage, and the room-clear heal of roomClearHeal stays as it is. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms 20 health and 20 %
 - **PET-CAT** (proposed) — A cat runs behind the player through every room of a round, drawn from above like the figures, and sits still when the player stands still. It is only a look: it has no body (BODY), is no target (TARGETS), stops no shot and no enemy, takes no damage, and nothing in the round, the results or the verification reads it. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms
 - **WEAPON-RARITY** (proposed) — Every weapon of Record Weapon has a rarity, common or gold. The red-pen, the chalk-shotgun and the citation-gun are common; the beer-bottle is gold and looks like a golden bottle of beer. A gold weapon does not appear anywhere but in a chest. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms the values
 - **CHEST-ROULETTE** (proposed) — When a round is drawn, each chest of rooms 2 and 3 holds a common weapon, or with the chance goldChestChance of 5 % the gold weapon. The draw uses the seed of the round and changes no other draw. When the player presses E at a chest, a wheel spins in the middle of the screen and slowly stops on the weapon of that chest; the weapon of the wheel is the weapon the player gets, and the wheel changes nothing but its look. A gold result shows a golden flash. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms 5 %
+- **ENDLESS-MODE** (proposed) — A second way to play, started with the link Endless mode on the start screen, a secondary link like the lecture hall demo (LANDING keeps its two choices), has no last room. Every room is drawn at random from the rooms of Record RoomPlan without the Server room, never the same one twice in a row; every fifth room is the Server room as a boss room. The threat budget of a room is 4 plus 3 per room already entered, at most 20, and enemies are allowed by the room count as in Record Enemy. A boss room has the Server with its normal health in the first boss room and half of that more in each later one, and no other enemies; destroying it opens the exit, which the Server room gets opposite its entrance. Clearing a room heals as usual. There is no time limit; the run ends when the health reaches zero, and its result is not stored. The map variants, mirroring and the Impostor are drawn as in ROOM-ORDER. — from: proposed by Claude, 2026-12-03 (Development · Assets, on request of the group); Game Design confirms the numbers
 - **WEAPON-CHOICE** — The player starts with the red-pen and finds the other weapons of Record Weapon in the chests of rooms 2 and 3. At most two weapons are carried: E picks up and replaces the held weapon if both places are full, Q switches; neither works while the held weapon is jammed (JAM-NO-SWAP). Ammunition is unlimited. — from: proposed by Claude, 2026-12-02
 - **PICKUP** — A chest counts as cover. Pressing E while the centre of the player is within pickupRangeTiles in Record Tuning of the centre of the chest takes its weapon, which becomes the held weapon; the chest is then empty and E has no effect on it. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
 - **ALLIES** — Three Allies enter the round with the player, follow them and shoot at the nearest enemy with the values in Record Tuning. Enemies attack the player and not the Allies. Enemy shots pass through Allies. A shot of an Ally flies with allyShotSpeedTilesPerSec. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P12); shot speed added, proposed by Management, 2026-12-03 (tenure.rotation_4 M2)
@@ -128,6 +130,18 @@ value: decimal required min(0)
   - value: 8
 - **serverRingIntervalSeconds** — Seconds between two rings.
   - value: 3
+- **serverVolleyShots** — Proposed (SERVER-ATTACKS). Shots of one volley, the salvo of the Server, aimed one after another at the player.
+  - value: 5
+- **serverVolleyDamage** — Proposed (SERVER-ATTACKS). Damage of one volley shot.
+  - value: 6
+- **serverVolleyGapSeconds** — Proposed (SERVER-ATTACKS). Seconds between two shots of one volley.
+  - value: 0.2
+- **serverScatterShots** — Proposed (SERVER-ATTACKS). Shots of one scatter attack of the Server, each in a random direction.
+  - value: 14
+- **serverScatterDamage** — Proposed (SERVER-ATTACKS). Damage of one scatter shot.
+  - value: 5
+- **serverScatterSeconds** — Proposed (SERVER-ATTACKS). Seconds over which one scatter attack fires its shots.
+  - value: 1.4
 - **bodyRadiusTiles** — Radius of the body of the player, an Ally, a grunt or a drone, in tiles.
   - value: 0.4
 - **playerShotSpeedTilesPerSec** — Speed of a shot or pellet of the player in tiles per second.
@@ -362,25 +376,25 @@ firstRoom: integer required min(1)
 
 - **grunt** — The auto-grader. Runs at the player and damages them on contact.
   - attack: contact
-  - health: 20
-  - damage: 5
-  - attackSeconds: 1.0
+  - health: 24
+  - damage: 6
+  - attackSeconds: 0.8
   - speedTilesPerSec: 3
   - threat: 1
   - firstRoom: 1
 - **drone** — The chatbot drone. Keeps its distance and shoots confident nonsense.
   - attack: shot
-  - health: 30
-  - damage: 6
-  - attackSeconds: 1.5
+  - health: 36
+  - damage: 7
+  - attackSeconds: 1.2
   - speedTilesPerSec: 2.5
   - threat: 2
   - firstRoom: 2
 - **slide-bot** — A slow projector robot that is hard to stop.
   - attack: contact
-  - health: 100
-  - damage: 15
-  - attackSeconds: 1.5
+  - health: 120
+  - damage: 18
+  - attackSeconds: 1.2
   - speedTilesPerSec: 1.5
   - threat: 4
   - firstRoom: 3
