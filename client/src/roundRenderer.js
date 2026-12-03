@@ -318,7 +318,7 @@ export class RoundRenderer {
     this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
     this.effects(fx);
-    if (fx.prop) drawKitchenPropFlat(ctx, fx.prop, { at: (x, y) => this.pt(x, y), z: this.zoom, player: fx.prop.phase === 'done' ? state.player : null, local: state.room.number === fx.prop.room });
+    if (fx.prop) drawKitchenPropFlat(ctx, fx.prop, { at: (x, y) => this.pt(x, y), z: this.zoom, player: fx.prop.phase === 'done' ? state.player : null, local: state.room.number === fx.prop.room, dirY: fx.prop.tile.y < state.room.height / 2 ? 1 : -1 });
     this.flatCrosshair(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;

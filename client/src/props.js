@@ -162,7 +162,7 @@ function bubble(ctx, x, y, text) {
  * figure, its speech, the burst, and then the halo and the yellow companion that the group wears until the round ends.
  * Only a look: nothing here is read by the round.
  */
-export function drawKitchenPropFlat(ctx, prop, { at, z = 1, player, local = true } = {}) {
+export function drawKitchenPropFlat(ctx, prop, { at, z = 1, player, local = true, dirY = 1 } = {}) {
   ctx.imageSmoothingEnabled = false;
   const [cx, cy] = at(prop.tile.x + 0.5, prop.tile.y + 0.5);
   const p = (x, y, w, h, c) => px(ctx, x, y, Math.max(1, Math.round(w * z)), Math.max(1, Math.round(h * z)), c);
@@ -177,7 +177,7 @@ export function drawKitchenPropFlat(ctx, prop, { at, z = 1, player, local = true
       p(cx + (-6 + Math.sin(i * 1.7 + prop.t * 3) * 6) * z, cy - (22 + k * 40 * steamUp) * z, 3, 3, '#ece8df');
     }
     ctx.globalAlpha = Math.min(1, steamUp * 1.2);
-    const fy = cy - (40 + 26 * steamUp) * z;
+    const fy = cy + dirY * (24 + 28 * steamUp) * z; // towards the middle of the room, so that it stays on the screen
     const rows = ['..cccccc..', '.cccccccc.', 'cc.cccc.cc', 'cccccccccc', 'cc.cccc.cc', 'ccc....ccc', '.cccccccc.', '..cccccc..'];
     rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'c') p(cx + (-10 + x * 2) * z, fy + (-8 + y * 2) * z, 2, 2, '#f2dcb0'); }));
     ctx.globalAlpha = 1;
@@ -189,7 +189,7 @@ export function drawKitchenPropFlat(ctx, prop, { at, z = 1, player, local = true
     for (let i = 0; i < 36; i++) {
       const a = (i / 36) * Math.PI * 2;
       const r = (10 + prop.t * 50 * (0.6 + (i % 5) / 10)) * z;
-      p(cx + Math.cos(a) * r, cy - 66 * z + Math.sin(a) * r * 0.6 + prop.t * prop.t * 24 * z, 2, 2, colors[i % 4]);
+      p(cx + Math.cos(a) * r, cy + dirY * 60 * z + Math.sin(a) * r * 0.6 + prop.t * prop.t * 24 * z, 2, 2, colors[i % 4]);
     }
   }
 

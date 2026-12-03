@@ -59,3 +59,11 @@ test('the manifest is 2D only: no iso block and no fileIso (FLAT-VIEW)', () => {
     assert.equal(def.fileIso, undefined, `${key} has fileIso`);
   }
 });
+
+test('FALLBACK-KEPT: with no texture loaded nothing is drawn by the texture path, so the renderer keeps its shapes', async () => {
+  const { assets } = await import('../client/src/assets.js');
+  assert.equal(assets.has('player', 'flat'), false);
+  assert.equal(assets.draw({}, 'player', 'flat', 0, 0, 1), false);
+  assert.equal(assets.frame('player', 'flat'), null);
+  assert.equal(assets.tinted('player', 'flat', 0, 'white'), null);
+});
