@@ -474,7 +474,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
-  - status: Requested
+  - status: Ready
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
