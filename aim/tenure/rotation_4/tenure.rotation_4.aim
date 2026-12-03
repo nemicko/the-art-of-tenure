@@ -1,0 +1,471 @@
+---
+aim: tenure.rotation_4
+kind: intent
+parent: tenure
+nature: project
+owner: "Management"
+---
+
+# Rotation 4: coordination
+
+## Summary
+
+The goal of rotation 4: one image built from `main` passes every blocking gate of the stages Build and Candidate in `tenure.verification#Record:QualityGate`, is delivered to the shared browser URL and passes the Delivery gates there. On top of that, every texture key has its file, online rounds run on the agreed store, and Quality Control's checks run automatically. The rotation ends when Management records that result in the Process CloseRotation below.
+
+Five roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment** and **Management**. No group holds Game Design or Architect in this rotation. Management takes their open decisions (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
+
+**Baseline**, seen by Management on 2026-12-03. This is not a Quality Control Evidence.
+- `main` is at `668e2e12323c`. Build image is green, and `ghcr.io/nemicko/the-art-of-tenure:668e2e12323c` exists. There is no `latest` tag.
+- `npm test` runs 188 tests: 186 pass, 1 is a `todo` (D4), and 1 fails on Windows only. That failure is the CRLF test, WP Q5.
+- The shared URL `https://tenure.5-222-0-179.sslip.io/version.json` does not answer. Deploy release has never run.
+- Textures: the 19 single frames are drawn in the game. 20 manifest keys have `file: null`: `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5`.
+- The store is SQLite (`server/db.js`, migrations 1 and 2). ONLINE-STORE (PostgreSQL) is not realized.
+
+Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`, `verification/HANDOFF.md` and `docs/tasks/README.md`. This intent decides who does what in rotation 4 and when it counts as done. Where it disagrees with those pages, this intent wins for rotation 4 only.
+
+## Requirements
+
+- **ONE-OWNER** — Every gate of `tenure.verification#Record:QualityGate` and every proposed gate of Record NewGate has exactly one responsible role in rotation 4, as stated in Record GateOwner. A failed gate is reported to that role (`tenure.verification` FINDING-ROUTED). — from: Management, 2026-12-03
+- **DONE-BY-CHECK** — A work package counts as done only when its `done` check, run on `main` or on the named image, shows the stated outcome. That person then sets its status in Record WorkPackage in the same pull request. "Merged" alone is not done. — from: Management, 2026-12-03
+- **FILE-AREAS** — Each role changes only the files of its area in Record WorkPackage. A change to a shared file goes in a small pull request of its own, which names the other role and is merged within the day. The shared files are `shared/sim.js`, `shared/tuning.js`, `package.json`, `package-lock.json`, `client/src/round.js` and `aim/**`. This keeps two Development groups mergeable at the same time. — from: Management, 2026-12-03
+- **ORDER-WHERE-NEEDED** — Where one work package breaks another's check, the order in its `depends` is binding. Example: Deployment replaces the `/api/levels` retention check in `deploy/smoke-test.sh` (E3) before Development · Online removes `/api/levels` (O5). Otherwise Build image fails. — from: Management, 2026-12-03
+- **NO-UNSTATED-GAMEPLAY** — No role builds gameplay that no intent states. T21 to T23 (terminals, scanner, airlock vote, director, items) stay blocked in rotation 4 unless Management writes their requirements into `tenure.gameplay` or `tenure.online` first. — from: AGENTS.md "Game design rules", 2026-12-03
+- **DECISION-FIRST** — A work package that depends on a row of Record Decision starts only when that row is `decided`. Management decides each row by the `by` it states, writes the decision into the owning intent and links the pull request in the row. — from: Management, 2026-12-03
+- **DAILY-SYNC** — Every role fetches `origin/main`, merges it into its branch and reads this intent before every pull request (AGENTS.md rule 1). Management checks open pull requests at least twice a day. It updates the statuses here and names the merge order of open pull requests in its own pull request. — from: Management, 2026-12-03
+
+## Record: WorkPackage
+
+### Summary
+
+One piece of work of rotation 4. `gates` names the gates it makes pass. `done` is the exact check that decides it. `area` lists the files it may change.
+
+### Schema
+
+```schema
+id: string required unique key
+role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+gates: string required
+depends: string
+area: string required
+done: string required
+status: enum(Open, InProgress, Done, Blocked) required
+```
+
+### Rows
+
+- **A1** — Export the animation strips for every `*-walk`, `*-shoot` and `*-logout` key of `client/assets/manifest.json`: player, ally-1 to ally-3, grunt, drone and slide-bot. The models exist in `design/assets-preview/data/*.js`; missing frames are built there. Rules for the look: ALLY-LOOK (all Allies share the same frames and timing), LOG-OUT (6 to 8 frames, warm pixels, no death pose), THREAT-RED (red only on the grunt's attack frame), FLAT-VIEW (32 × 32 frame, 2.5D look).
+  - role: Assets
+  - gates: assets-complete, assets-scale, controls
+  - area: "design/assets-preview/**, client/assets/**"
+  - done: "`node design/assets-preview/export-textures.mjs` prints no manifest key without an export; every listed key has `file` set; its PNG is `frame width × frames` by `frame height`; `npm test` passes; at `/?demo=1` a walking grunt changes frame (screenshot pair in the PR)"
+  - status: Open
+- **A2** — Build `cover-1` to `cover-5`, one cover look per room of Record RoomPlan: 1 lab bench, 2 seat row, 3 library shelf, 4 office desk, 5 server rack. Each is 32 × 32 with anchor [0, 0].
+  - role: Assets
+  - gates: assets-complete
+  - area: "design/assets-preview/**, client/assets/**"
+  - done: "manifest keys `cover-1` to `cover-5` have `file`; `/?run=1` shows a different cover tile in rooms 1 to 5 (five screenshots in the PR)"
+  - status: Open
+- **A3** — Figures fill their manifest frame (Game Design decision of 2 Dec). Re-export player, ally-1 to ally-3, grunt and drone so that the opaque pixels are at least 24 px high in the 32 px frame. Raise slide-bot and Server to their 48 and 64 px frames the same way.
+  - role: Assets
+  - gates: assets-scale
+  - depends: A1
+  - area: "design/assets-preview/**, client/assets/**"
+  - done: "the check of gate assets-scale (added by Q3) passes"
+  - status: Open
+- **A4** — Draw what the renderer still makes from shapes: held weapons (red-pen, chalk-shotgun, citation-gun) as separate rotating sprites (FEEDBACK.md "Facings"), the chest with the amber signal frame, and the LOG-OUT feed line. Add a manifest key for each and draw it in `client/src/roundRenderer.js` with a fallback to the shape.
+  - role: Assets
+  - gates: assets-complete, weapons
+  - area: "client/assets/**, client/src/assets.js, client/src/roundRenderer.js, test/assets.test.js"
+  - done: "new keys in the manifest with files; `test/assets.test.js` checks the fallback of each; with the PNGs deleted the game still runs (fallback); `npm test` passes"
+  - status: Open
+- **O1** — Store behind one interface. Hide `server/db.js` behind a store module with the same functions. The SQLite adapter stays the default (STORE-LOCAL). A PostgreSQL adapter is used when `DATABASE_URL` is set (ONLINE-STORE). With `DATABASE_URL` set, the server answers `/api/health` with 503 until the database is reached. A one-off copy script moves every Alias and Result from SQLite to PostgreSQL.
+  - role: Online
+  - gates: online-store, result-case, results-kept
+  - depends: M6
+  - area: "server/db.js, server/store/**, scripts/**, test/results.test.js, test/store.test.js"
+  - done: "`npm test` runs `test/results.test.js` against both adapters (PostgreSQL through a service container in CI or `TEST_DATABASE_URL` locally) and both pass; the copy script carries 3 Aliases and 5 Results over with equal leaderboard order (test)"
+  - status: Blocked
+- **O2** — Measure the online state and send only changes. Measure bytes per second per browser with 10 clients (4 players, 6 spectators or computer Controllers). If the limit of Decision M7 is exceeded, send deltas.
+  - role: Online
+  - gates: online-load
+  - depends: M7
+  - area: "server/session.js, server/net.js, shared/protocol.js, client/src/net.js, test/net.test.js"
+  - done: "`test/net.test.js` has a 10-client test that prints bytes/s per client and fails above the limit of M7; VISIBLE-STATE tests still pass"
+  - status: Open
+- **O3** — Online gates as automated tests: join by code, the same state for all, server authority, VISIBLE-STATE, reconnect within 30 s, and ONLINE-RESULT stored by the server.
+  - role: Online
+  - gates: online-round, online-visible-state, online-reconnect
+  - area: "server/lobby.js, server/session.js, server/net.js, test/lobby.test.js, test/net.test.js"
+  - done: "each gate of Record NewGate with `stage` Candidate and role Online has one named test; `npm test` passes; QC can find them by the gate id in the test name"
+  - status: Open
+- **O4** — Build what Decision M5 decides about showing a human Controller, and nothing more.
+  - role: Online
+  - gates: online-round
+  - depends: M5
+  - area: "server/session.js, shared/protocol.js, client/src/round.js, client/src/lobby.js"
+  - done: "one test per visible or hidden case of M5; `npm test` passes"
+  - status: Blocked
+- **O5** — Remove the scaffold endpoints `/api/players` and `/api/levels` and the level viewer (LEVEL-FROM-SEED: levels are not stored). The tables stay, because migrations only add (STORE-LOCAL).
+  - role: Online
+  - gates: image-contract
+  - depends: E3
+  - area: "server/app.js, client/**/level*, test/api.test.js"
+  - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
+  - status: Blocked
+- **O6** — Simulation fixes from Decisions M1 to M3: new Tuning rows in `shared/tuning.js`, and the D4 behaviour once QC has changed the controller (Q4).
+  - role: Online
+  - gates: stated-values, enemy-ai, room-flow
+  - depends: M1, M2, M3, Q4
+  - area: "shared/sim.js, shared/tuning.js, shared/enemyControllers.js, test/sim.test.js, test/scene.test.js"
+  - done: "`test/tuning.test.js` passes with the new rows; the D4 test in `test/scene.test.js` is no longer `todo` and passes"
+  - status: Blocked
+- **Q1** — Adopt the gates. Write the rows of Record NewGate into `tenure.verification#Record:QualityGate`, or reject each one with a reason. Set `unit-tests` to blocking, because TESTED-BUILD now exists in `tenure.release`. Bring `verification/HANDOFF.md` up to `main` (its status table is from `66afce094275`).
+  - role: QualityControl
+  - gates: all
+  - area: "aim/tenure/verification/**, verification/**"
+  - done: "Record QualityGate holds every adopted gate; `verification/HANDOFF.md` names `668e2e12323c` or newer and a status per gate"
+  - status: Open
+- **Q2** — `verification/smoke.sh <image-ref>`: start the image by digest with `--memory 192m --cap-drop ALL`. Then check image-contract, version-visible, name-entry (alias with key), result-case (one won and one lost result via `/api/results` in test mode, order checked), container-health and results-kept (recreate the container). It prints `Passed`/`Failed` per gate id and exits 1 on any failed blocking gate.
+  - role: QualityControl
+  - gates: image-contract, version-visible, name-entry, result-case, results-kept, container-health
+  - area: "verification/**"
+  - done: "`verification/smoke.sh ghcr.io/nemicko/the-art-of-tenure@<digest>` prints one line per gate id and exits 0 on a good image; with a broken image (e.g. `TENURE_VERSION` unset) it prints Failed for version-visible and exits 1"
+  - status: Open
+- **Q3** — Browser checks with headless Chrome (Playwright or `--dump-dom`, no new paid service). In test mode with a fixed seed they check controls, room-flow, weapons, allies, win-case, loss-case, jam-case and impostor-case. They also check assets-complete and assets-scale on the texture files. Run them in `build.yml` against the built image before the push, as one step that Deployment adds (E1).
+  - role: QualityControl
+  - gates: e2e-smoke, controls, room-flow, weapons, allies, win-case, loss-case, jam-case, impostor-case, assets-complete, assets-scale
+  - area: "verification/**, test/e2e/**"
+  - done: "`npm run verify:e2e -- <url>` runs every case, names seed and test-mode settings (REPEATABLE) and writes a JSON report with one CaseResult per gate; it passes against `668e2e12323c` for every gate whose Record Decision is not pending"
+  - status: Open
+- **Q4** — Fix finding D4 in `shared/enemyAI.js` after Decision M1, and confirm the chest in `blocksSight` (Development's change in PR #18).
+  - role: QualityControl
+  - gates: enemy-ai
+  - depends: M1
+  - area: "shared/enemyAI.js, test/enemyAI.test.js"
+  - done: "`test/enemyAI.test.js` has a D4 test that passes; same seed and inputs give the same actions twice (test)"
+  - status: Blocked
+- **Q5** — Fix the Windows test: `test/tuning.test.js` line 55 turns `\r\n` into `\r\r\n` on a CRLF checkout. Normalise first: `aim.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n')`.
+  - role: QualityControl
+  - gates: unit-tests
+  - area: "test/tuning.test.js"
+  - done: "`npm test` passes with `core.autocrlf=true` on Windows and on Linux in CI"
+  - status: Open
+- **Q6** — First Evidence. Run every gate on the candidate that Management names in CloseRotation. Record one `qc-evidence` issue with the template, then a `qc-delivery` issue after the delivery. Create the labels `qc-evidence`, `qc-delivery`, `qc-finding` and one label per role (they are missing today).
+  - role: QualityControl
+  - gates: all Candidate and Delivery gates
+  - depends: Q2, Q3, E4
+  - area: "GitHub issues and labels"
+  - done: "`gh label list` shows the labels; one Evidence issue names version, digest and a verdict per gate; its link is the `qc_evidence` of E4"
+  - status: Open
+- **E1** — Tags in `build.yml`. Keep the immutable `:<version>` tag (12-character SHA, never overwritten). Also move `:latest` to every image pushed from `main`, so that every role can run the newest build. Deploy never uses `latest`: it resolves only `:<version>` to its digest (SAME-BUILD). Add Quality Control's e2e step (Q3) before the push.
+  - role: Deployment
+  - gates: latest-tag, unit-tests, e2e-smoke
+  - area: ".github/workflows/**"
+  - done: "after the next push to `main`, `docker buildx imagetools inspect ghcr.io/nemicko/the-art-of-tenure:latest` shows the same digest as `:<that version>`; `deploy.yml` contains no `latest` image reference; a commit with a failing test pushes nothing"
+  - status: Open
+- **E2** — Container health. Add a `HEALTHCHECK` in the `Dockerfile` that calls `/api/health` (it must report the version). In `compose.yml`, add a `healthcheck`, start caddy with `depends_on: game: condition: service_healthy`, and set `read_only: true` with a tmpfs for `/tmp`; `/data` stays the volume. `deploy.sh` waits for `healthy` and checks a startable round, not only `/`. `TENURE_TEST_MODE` stays unset (TEST-MODE).
+  - role: Deployment
+  - gates: container-health, image-contract, live-version
+  - area: "Dockerfile, deploy/**"
+  - done: "`docker run` of the image shows `healthy` in `docker ps` within 30 s; `deploy/smoke-test.sh` checks the health state; a container started with a broken `CMD` is reported unhealthy and rolled back by `deploy.sh` (test run in the PR)"
+  - status: Open
+- **E3** — Replace the retention check in `deploy/smoke-test.sh`. It creates an Alias and a Result in place of `/api/levels`, recreates the container and finds both again (RESULTS-KEPT).
+  - role: Deployment
+  - gates: results-kept, image-contract
+  - area: "deploy/smoke-test.sh"
+  - done: "smoke test uses `/api/aliases`, `/api/results` and `/api/leaderboard` only; Build image is green"
+  - status: Open
+- **E4** — First delivery. Set the repository variables `TENURE_HOST`, `DEPLOY_SSH_TARGET` and `DEPLOY_KNOWN_HOSTS` and the secret `DEPLOY_SSH_KEY`, and get the shared URL answering. Run Deploy release with the version and the Evidence link of Q6. Before the run, check that the Evidence names this version and verdict Passed (CHECKED-ONLY). For M6: put `DATABASE_URL` into the server's `.env` only, never into the image or repository (NO-SECRETS).
+  - role: Deployment
+  - gates: same-digest, live-version, results-kept
+  - depends: Q6, E2, E3
+  - area: "deploy/**, .github/workflows/deploy.yml, repository settings"
+  - done: "`curl https://<TENURE_HOST>/version.json` shows the delivered version; the GitHub Release lists version, digest, Evidence, time, deliverer and the replaced version; the `qc-delivery` issue is Passed"
+  - status: Blocked
+- **M1** — Decide all rows of Record Decision by their `by` and write each into the owning intent as `proposed`.
+  - role: Management
+  - gates: stated-values, rules-consistent, one-game
+  - area: "aim/**, this file"
+  - done: "every row of Record Decision is `decided` with a linked pull request"
+  - status: InProgress
+- **M2** — Remove the last mentions of the isometric view. The root intent `tenure` summary, AGENTS.md "Look", README lines 25, 61, 65 and 78, and the German "Isometrie" step 3 of `tenure.hoersaal_demo#Process:AcceptDemo` still name ISO-VIEW and VIEW-SWITCH. FLAT-VIEW is the only view (decision of all groups, 2 Dec). These are Architect tasks A1 to A3 of `design/HANDOFF.md`.
+  - role: Management
+  - gates: one-game
+  - area: "aim/tenure/tenure.aim, aim/tenure/hoersaal_demo/**, AGENTS.md, README.md"
+  - done: "`grep -rn \"ISO-VIEW\\|VIEW-SWITCH\\|Isometrie\" aim AGENTS.md README.md` finds only history notes"
+  - status: Open
+- **M3** — Close the rotation with Process CloseRotation.
+  - role: Management
+  - gates: all
+  - depends: E4
+  - area: "this file, README.md"
+  - done: "every row here is Done or Blocked with a named reason; the README links this intent"
+  - status: Open
+
+## Record: GateOwner
+
+### Summary
+
+Who makes each existing gate of `tenure.verification#Record:QualityGate` pass in rotation 4, and the state Management saw on `668e2e12323c`. "Not run" means Quality Control has no case for it yet. Development's handoff names the code and tests behind each gate.
+
+### Schema
+
+```schema
+gate: ref(tenure.verification#QualityGate.id) required unique key
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+seen: string required
+packages: string required
+```
+
+### Rows
+
+- **one-game** — `Anforderungen` is marked as an idea pool for later; only the isometric leftovers remain.
+  - owner: Management
+  - seen: "nearly met"
+  - packages: M2
+- **stated-values** — Server ring shot speed and range, Ally shot speed, and the sizes of slide-bot and Server are missing.
+  - owner: Management
+  - seen: "open"
+  - packages: M1, O6
+- **rules-consistent** — Not re-checked since rotation 2.
+  - owner: Management
+  - seen: "not run"
+  - packages: M1, Q1
+- **result-contract** — RESULT-CONTENT and RESULT-RANK are realized and bound (`server/db.js` RANK_ORDER).
+  - owner: Online
+  - seen: "met, QC to confirm"
+  - packages: Q1
+- **test-mode** — TEST-MODE is in the root intent and realized (`TENURE_TEST_MODE=1`).
+  - owner: QualityControl
+  - seen: "met"
+  - packages: Q1
+- **unit-tests** — `build.yml` runs `npm test` before the build; TESTED-BUILD exists, so the gate must become blocking.
+  - owner: Deployment
+  - seen: "met, still non-blocking"
+  - packages: Q1, Q5, E1
+- **image-contract** — The CI smoke test is green.
+  - owner: Deployment
+  - seen: "met in CI"
+  - packages: E2, E3, Q2
+- **enemy-ai** — D4 is an open `todo`.
+  - owner: QualityControl
+  - seen: "partial"
+  - packages: Q4, O6
+- **version-visible** — The client reads `/version.json`; the server reads `TENURE_VERSION`.
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q2
+- **name-entry** — Alias with key (ALIAS-KEY).
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q2
+- **controls** — Simulation by Development · Online; the drawn shot and hit flash by Development · Assets.
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q3, A1
+- **room-flow**
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q3, O6
+- **weapons**
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q3, A4
+- **allies** — Nothing may mark the Impostor, so every Ally strip must be identical (A1).
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q3, A1
+- **win-case**
+  - owner: Online
+  - seen: "not run"
+  - packages: Q3
+- **loss-case**
+  - owner: Online
+  - seen: "not run"
+  - packages: Q3
+- **impostor-case**
+  - owner: Online
+  - seen: "not run"
+  - packages: Q3
+- **jam-case**
+  - owner: Online
+  - seen: "not run"
+  - packages: Q3
+- **sabotage-case** — Test mode exists, so the gate becomes blocking (Q1).
+  - owner: Online
+  - seen: "not run"
+  - packages: Q1, Q3
+- **sabotage-pace** — Test mode logs the times; the gate becomes blocking.
+  - owner: Online
+  - seen: "not run"
+  - packages: Q1, Q3
+- **result-case**
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q2, O1
+- **fresh-rounds**
+  - owner: Online
+  - seen: "realized, not run"
+  - packages: Q3
+- **same-digest**
+  - owner: Deployment
+  - seen: "not run, nothing delivered"
+  - packages: E4
+- **live-version** — The shared URL does not answer.
+  - owner: Deployment
+  - seen: "failed"
+  - packages: E2, E4
+- **results-kept**
+  - owner: Deployment
+  - seen: "not run"
+  - packages: E3, E4
+
+## Record: NewGate
+
+### Summary
+
+Gates Management proposes for what rotation 4 adds. Quality Control adopts or rejects each one in `tenure.verification` (Q1). Until then they decide work packages here, but no release verdict.
+
+### Schema
+
+```schema
+id: string required unique key
+stage: enum(Build, Candidate, Delivery) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment) required
+blocking: boolean required
+checks: string required
+```
+
+### Rows
+
+- **assets-complete** — Every key in `client/assets/manifest.json` has a `file`, the file exists, and its size is `frame width × frames` by `frame height`. In the running game no key falls back to the shape.
+  - stage: Build
+  - owner: Assets
+  - blocking: false
+  - checks: "tenure.gameplay#Requirements[LOOK]"
+- **assets-scale** — The opaque pixels of player, ally-1 to ally-3, grunt and drone are at least 24 px high in their 32 px frame; slide-bot fills at least 36 of 48 px and Server at least 48 of 64 px. The threshold is Management's proposal of the Game Design decision "figures fill their frame".
+  - stage: Build
+  - owner: Assets
+  - blocking: false
+  - checks: "tenure.gameplay#Requirements[FLAT-VIEW]"
+- **e2e-smoke** — The browser checks of Q3 run against the built image in `build.yml` before the push, and a failure pushes nothing.
+  - stage: Build
+  - owner: QualityControl
+  - blocking: true
+  - checks: "tenure.release#Requirements[TESTED-BUILD]"
+- **latest-tag** — `:latest` names the newest image pushed from `main`; no workflow delivers by `latest`.
+  - stage: Build
+  - owner: Deployment
+  - blocking: false
+  - checks: "tenure.release#Requirements[SAME-BUILD]"
+- **container-health** — The image reports healthy within 30 s; an unhealthy delivery is rolled back.
+  - stage: Build
+  - owner: Deployment
+  - blocking: true
+  - checks: "tenure.release#Requirements[ROLLBACK]"
+- **online-round** — Two browsers join one round by its code and see the same room. The game server decides every Hit and the outcome, and stores the Result itself.
+  - stage: Candidate
+  - owner: Online
+  - blocking: true
+  - checks: "tenure.online#Requirements[SERVER-AUTHORITY]"
+- **online-visible-state** — No message to a browser names the Impostor before its player may know it.
+  - stage: Candidate
+  - owner: Online
+  - blocking: true
+  - checks: "tenure.online#Requirements[VISIBLE-STATE]"
+- **online-reconnect** — A browser that reconnects within 30 s gets its role back.
+  - stage: Candidate
+  - owner: Online
+  - blocking: false
+  - checks: "tenure.online#Requirements[REMOTE-CONTROLLER]"
+- **online-store** — With `DATABASE_URL` set, Aliases and Results go to PostgreSQL, earlier ones are carried over, and the version is not ready while the database is unreachable.
+  - stage: Candidate
+  - owner: Online
+  - blocking: false
+  - checks: "tenure.online#Requirements[ONLINE-STORE]"
+- **online-load** — With 10 clients, the bytes per second per browser stay under the limit of Decision M7.
+  - stage: Candidate
+  - owner: Online
+  - blocking: false
+  - checks: "tenure.online#Requirements[SERVER-AUTHORITY]"
+
+## Record: Decision
+
+### Summary
+
+Open decisions of the unstaffed roles Game Design and Architect. Management decides each one by `by` and writes it into the owning intent as `proposed`. The recommendation is the default unless Management records otherwise.
+
+### Schema
+
+```schema
+id: string required unique key
+owner: string required
+by: string required
+recommendation: string required
+status: enum(open, decided) required
+```
+
+### Rows
+
+- **M1** — Finding D4: the drone dithers at the cover edge nearer than 4 tiles and never fires.
+  - owner: "tenure.gameplay DRONE-DISTANCE"
+  - by: "first day; blocks Q4, O6"
+  - recommendation: "Sight wins over distance: a drone with sight holds its position and aims even nearer than 4 tiles, and retreats only while it keeps sight. Example D4 in SCENE.md stays as written."
+  - status: open
+- **M2** — Missing values: speed and range of the Server's ring shots, and the speed of Ally shots.
+  - owner: "tenure.gameplay Record:Tuning"
+  - by: "first day; blocks O6"
+  - recommendation: "Take Development's values as rows: serverShotSpeedTilesPerSec 9, serverShotRangeTiles 14; Ally shots like the player's 14 tiles/s."
+  - status: open
+- **M3** — Body size of slide-bot and Server (BODY).
+  - owner: "tenure.gameplay Record:Tuning"
+  - by: "first day; blocks O6, A3"
+  - recommendation: "Radius in tiles that matches the frame: slide-bot 0.6, Server 1.0 (it stands on 2 × 2 tiles)."
+  - status: open
+- **M4** — Repair keys 1, 2, 3 and Space, waiting as the default way, and the minigame pause after a miss are built but not stated.
+  - owner: "tenure.gameplay JAM-REPAIR, CONTROLS-LEGEND"
+  - by: "day 2"
+  - recommendation: "Accept them as built and state them in JAM-REPAIR and CONTROLS-LEGEND."
+  - status: open
+- **M5** — Does a player see during a round that a figure has a human Controller?
+  - owner: "tenure.online (open question)"
+  - by: "day 2; blocks O4"
+  - recommendation: "Only at the end of the round, on the outcome screen, so that the Impostor deduction keeps working."
+  - status: open
+- **M6** — Store of the online version: PostgreSQL now (ONLINE-STORE) or SQLite for longer?
+  - owner: "tenure STORE-LOCAL, tenure.online ONLINE-STORE"
+  - by: "day 2; blocks O1, E4"
+  - recommendation: "SQLite stays the default. PostgreSQL is used as soon as Deployment has the team's `DATABASE_URL` on the server; the same image supports both (O1)."
+  - status: open
+- **M7** — Limit for the online state per browser.
+  - owner: "tenure.online"
+  - by: "day 2; blocks O2"
+  - recommendation: "At most 20 KB/s per browser with 10 clients; measure first and adjust once."
+  - status: open
+- **M8** — Controller contract (`docs/work-packages/hoersaal-demo/controller-contract.md`, now with `repairWay`, `repairPress` and `accuse`).
+  - owner: "tenure ACTOR-CONTROL"
+  - by: "day 3"
+  - recommendation: "Confirm it and move it into ACTOR-CONTROL."
+  - status: open
+- **M9** — How a shortest path treats corners next to cover (open in SCENE.md).
+  - owner: "tenure.gameplay GRUNT-CHASE"
+  - by: "day 3"
+  - recommendation: "No diagonal step past a cover corner."
+  - status: open
+
+## Process: CloseRotation
+
+### Summary
+
+How Management closes rotation 4 and hands it over.
+
+### Steps
+
+1. Choose the candidate: the newest `main` image after every Open work package is Done or Blocked with a reason. Name its version and digest.
+2. Quality Control runs `verification/smoke.sh` and the browser checks against that digest, and records the Evidence (Q6).
+3. Deployment delivers that digest with the Evidence link (E4). Quality Control records the delivery check.
+4. Management sets every status here, writes the open rows and Decisions as the handoff for rotation 5, and links this intent in the README.
+
+### Ensures
+
+- Every gate of Record GateOwner and every adopted gate of Record NewGate has an outcome in the Evidence, or a named reason why it was not run.
