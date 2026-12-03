@@ -42,6 +42,9 @@ export function loadModel() {
       { damage: num(r.damage), pellets: num(r.pellets), shotsPerSecond: num(r.shotsPerSecond), rangeTiles: num(r.rangeTiles), spreadDegrees: num(r.spreadDegrees) },
     ]),
   );
+  // WEAPON-RARITY names the gold weapons in its text ("the beer-bottle is gold"); Record Weapon has no rarity column.
+  const rarity = gameplay.split(/\r?\n/).find((l) => l.startsWith('- **WEAPON-RARITY**')) ?? '';
+  const goldWeapons = [...rarity.matchAll(/the ([a-z][a-z0-9-]*) (?:is|are) gold/g)].map((m) => m[1]).filter((id) => id in weapons);
   const tuning = Object.fromEntries(Object.entries(recordRows(gameplay, 'Tuning')).map(([id, r]) => [id, num(r.value)]));
   const sabotage = Object.fromEntries(
     Object.entries(recordRows(gameplay, 'Sabotage')).map(([id, r]) => [id, { tellSeconds: num(r.tellSeconds), effectSeconds: num(r.effectSeconds), firstPlayable: r.firstPlayable === 'true' }]),
@@ -71,7 +74,7 @@ export function loadModel() {
     server: ofPx(proposed.serverMinHeightPx) ?? { min: 48, frame: 64 },
   };
 
-  return { weapons, tuning, sabotage, repair, rooms, gates, decisions, minHeights };
+  return { weapons, goldWeapons, tuning, sabotage, repair, rooms, gates, decisions, minHeights };
 }
 
 /**
