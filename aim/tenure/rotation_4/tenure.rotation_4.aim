@@ -453,6 +453,104 @@ status: enum(open, decided) required
   - recommendation: "No diagonal step past a cover corner."
   - status: open
 
+## Record: ProposedValue
+
+### Summary
+
+Every number this intent proposes, in one place, so that every role builds against the same values. Each value is a proposal by Management until its row in Record Decision or Record NewGate is decided or adopted. Then it moves into the owning intent, and the row here names where.
+
+### Schema
+
+```schema
+id: string required unique key
+value: string required
+used_by: string required
+owner: string required
+```
+
+### Rows
+
+- **serverShotSpeedTilesPerSec** — Speed of the Server's ring shots (Development's value in T09).
+  - value: "9"
+  - used_by: "M2, O6"
+  - owner: "tenure.gameplay Record:Tuning"
+- **serverShotRangeTiles** — Range of the Server's ring shots (Development's value in T09).
+  - value: "14"
+  - used_by: "M2, O6"
+  - owner: "tenure.gameplay Record:Tuning"
+- **allyShotSpeedTilesPerSec** — Ally shots fly like the player's (playerShotSpeedTilesPerSec).
+  - value: "14"
+  - used_by: "M2, O6"
+  - owner: "tenure.gameplay Record:Tuning"
+- **slideBotBodyRadiusTiles** — Body radius of the slide-bot (48 px frame).
+  - value: "0.6"
+  - used_by: "M3, O6, A3"
+  - owner: "tenure.gameplay Record:Tuning"
+- **serverBodyRadiusTiles** — Body radius of the Server (2 × 2 tiles, 64 px frame).
+  - value: "1.0"
+  - used_by: "M3, O6, A3"
+  - owner: "tenure.gameplay Record:Tuning"
+- **repairKeys** — Repair ways on keys 1, 2, 3 and mashing on Space; waiting is the default way.
+  - value: "1 = minigame, 2 = wait, 3 = mash; Space acts in the chosen way (minigame hit or mash press), as built in `client/src/round.js`"
+  - used_by: "M4"
+  - owner: "tenure.gameplay JAM-REPAIR, CONTROLS-LEGEND"
+- **figureMinHeightPx** — Minimum opaque height of player, Allies, grunt and drone in their 32 px frame.
+  - value: "24 of 32"
+  - used_by: "A3, assets-scale"
+  - owner: "tenure.verification Record:QualityGate"
+- **slideBotMinHeightPx** — Minimum opaque height of the slide-bot in its frame.
+  - value: "36 of 48"
+  - used_by: "A3, assets-scale"
+  - owner: "tenure.verification Record:QualityGate"
+- **serverMinHeightPx** — Minimum opaque height of the Server in its frame.
+  - value: "48 of 64"
+  - used_by: "A3, assets-scale"
+  - owner: "tenure.verification Record:QualityGate"
+- **logoutFrames** — Frames of a LOG-OUT strip (as stated in FEEDBACK.md and LOG-OUT).
+  - value: "6 to 8"
+  - used_by: "A1"
+  - owner: "tenure.gameplay LOG-OUT"
+- **onlineBytesPerSecPerClient** — Upper limit of the online state per browser with 10 clients.
+  - value: "20 KB/s"
+  - used_by: "M7, O2, online-load"
+  - owner: "tenure.online"
+- **onlineLoadClients** — Number of clients in the load measurement: 4 players plus 6 computer Controllers or spectators.
+  - value: "10"
+  - used_by: "O2, online-load"
+  - owner: "tenure.online"
+- **reconnectSeconds** — A reconnect within this time returns the role (as built in T20d).
+  - value: "30 s"
+  - used_by: "O3, online-reconnect"
+  - owner: "tenure.online REMOTE-CONTROLLER"
+- **healthyWithinSeconds** — Time in which a started container must report healthy.
+  - value: "30 s"
+  - used_by: "E2, container-health"
+  - owner: "tenure.release ROLLBACK"
+- **containerLimits** — Limits of the game container, as in `image-contract` and `compose.yml`.
+  - value: "memory 192 MB, all capabilities dropped, read-only root, tmpfs /tmp, data only in /data"
+  - used_by: "E2, Q2"
+  - owner: "tenure.release CONTAINER"
+- **imageTags** — Tags of the game image.
+  - value: "`:<12-char SHA>` immutable and delivered by digest; `:latest` moves with every push from main and is never delivered"
+  - used_by: "E1, latest-tag"
+  - owner: "tenure.release SAME-BUILD"
+- **pathCorners** — Shortest paths take no diagonal step past a cover corner.
+  - value: "no corner cutting"
+  - used_by: "M9"
+  - owner: "tenure.gameplay GRUNT-CHASE"
+- **droneSightRule** — Fix for D4: with sight a drone holds and aims even nearer than droneMinDistanceTiles, and retreats only while sight stays.
+  - value: "sight wins over distance"
+  - used_by: "M1, Q4, O6"
+  - owner: "tenure.gameplay DRONE-DISTANCE"
+- **humanControllerShown** — When a player learns that a figure has a human Controller.
+  - value: "only on the outcome screen"
+  - used_by: "M5, O4"
+  - owner: "tenure.online"
+- **defaultStore** — Store of Aliases and Results.
+  - value: "SQLite by default; PostgreSQL when `DATABASE_URL` is set; one copy script SQLite → PostgreSQL"
+  - used_by: "M6, O1, E4"
+  - owner: "tenure STORE-LOCAL, tenure.online ONLINE-STORE"
+
 ## Process: CloseRotation
 
 ### Summary
