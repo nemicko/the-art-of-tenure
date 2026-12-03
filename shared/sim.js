@@ -11,7 +11,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
-import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
+import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, GOLD_CHEST_CHANCE, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS, WEAPON_RARITY } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -40,6 +40,14 @@ export const PLAYER_ID = 'player';
 export const EFFECTS = {};
 
 
+/** The weapons of the chests of rooms 2 and 3; two gold chests in one round are not possible (CHEST-ROULETTE). */
+function goldChests(fixed, others, chestDraw) {
+  if (fixed) return { 2: fixed, 3: fixed };
+  const two = chestDraw(others[0]);
+  const three = two === others[0] ? chestDraw(others[1]) : others[1];
+  return { 2: two, 3: three };
+}
+
 /**
  * Starts a round.
  *   roomsData  : the parsed design/rooms/rooms.json
@@ -54,7 +62,11 @@ export const EFFECTS = {};
 export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false, allies = ALLY_IDS.length }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
-  const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen'));
+  const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen' && WEAPON_RARITY[w] === 'common'));
+  // CHEST-ROULETTE: each chest of rooms 2 and 3 is gold with a small chance. A stream of its own keeps every other draw of the round as it was.
+  const goldRng = createRng(hashSeed(`${normalized}:chest-roulette`));
+  const gold = Object.keys(WEAPONS).find((w) => WEAPON_RARITY[w] === 'gold');
+  const chestDraw = (common) => (gold && goldRng.chance(GOLD_CHEST_CHANCE) ? gold : common);
   const state = {
     seed: normalized,
     rng,
@@ -86,7 +98,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       cooldown: 0,
       jam: null, // a jammed weapon (WEAPON-JAM): the progress of each repair way
     },
-    chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    chestWeapons: goldChests(chestWeapon, others, chestDraw),
     impostorExposed: false, // the player destroyed the Impostor
     genuineAlliesDestroyed: 0, // wrong accusations
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)

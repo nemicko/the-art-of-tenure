@@ -1625,6 +1625,93 @@
           1
         ]
       }
+    },
+    "weapon-chalk-shotgun": {
+      "file": "weapon-chalk-shotgun.png",
+      "kind": "icon",
+      "description": "Waffe als Symbol (Glücksrad der Waffenkiste, Seitenansicht)",
+      "flat": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "weapon-citation-gun": {
+      "file": "weapon-citation-gun.png",
+      "kind": "icon",
+      "description": "Waffe als Symbol (Glücksrad der Waffenkiste, Seitenansicht)",
+      "flat": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "weapon-beer-bottle": {
+      "file": "weapon-beer-bottle.png",
+      "kind": "icon",
+      "description": "Goldene Bierflasche (Seltenheit Gold) als Symbol",
+      "flat": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      }
     }
   }
 }

@@ -16,6 +16,7 @@ import { api } from './api.js';
 import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
+import { Roulette } from './roulette.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -100,6 +101,7 @@ export class RoundGame {
   constructor() {
     this.canvas = $('round-flat');
     this.renderer = new RoundRenderer(this.canvas); // the one view (FLAT-VIEW)
+    this.roulette = new Roulette(this.canvas.parentElement); // the wheel of a weapon chest (CHEST-ROULETTE)
     this.roomsData = null;
     this.state = null;
     this.running = false;
@@ -381,6 +383,7 @@ export class RoundGame {
     this.fx.logout = (this.fx.logout ?? []).filter((e) => e.left > 0);
     this.fx.accuse = this.accuse && this.state.sabotage.started >= 1;
     this.renderer.draw(this.state, this.fx);
+    this.roulette.draw();
     this.renderHud();
     this.renderTestLog();
     this.renderOnline();
@@ -394,7 +397,10 @@ export class RoundGame {
       this.sound.play(ev.type === 'tell' ? `tell:${ev.sabotage}` : ev.type, soundFor(ev));
       if (ev.type === 'hit') this.fx.flash[ev.target] = 0.12;
       else if (ev.type === 'player-hit') this.fx.hurt = 0.4;
-      else if (ev.type === 'pickup') this.say(`${WEAPON_LABELS[ev.weapon]} picked up – Q switches the weapon`);
+      else if (ev.type === 'pickup') {
+        this.roulette.start(ev.weapon);
+        this.say(`${WEAPON_LABELS[ev.weapon]} picked up – Q switches the weapon`);
+      }
       else if (ev.type === 'switch') this.say(`Weapon: ${WEAPON_LABELS[ev.weapon]}`);
       else if (ev.type === 'defeated') this.say(`${ENEMY_LABELS[ev.enemy]} defeated`);
       else if (ev.type === 'cleared') this.say(this.state.exitOpen ? `Room cleared · +${ev.heal} health · the exit is open` : `Room cleared · +${ev.heal} health · but the exit stays shut – something is wrong here`);
@@ -512,7 +518,7 @@ export class RoundGame {
     $('hud-hp-text').textContent = `${hp} / ${TUNING.playerMaxHealth}`;
     s.player.weapons.forEach((w, i) => {
       const el = $(`hud-weapon-${i}`);
-      el.textContent = w ? `${i + 1} · ${WEAPON_LABELS[w]} (${WEAPONS[w].damage}×${WEAPONS[w].pellets}, ${WEAPONS[w].shotsPerSecond}/s)` : `${i + 1} · empty`;
+      el.textContent = w && i === s.player.held && this.roulette.active ? `${i + 1} · …` : w ? `${i + 1} · ${WEAPON_LABELS[w]} (${WEAPONS[w].damage >= 1e9 ? '∞' : WEAPONS[w].damage}×${WEAPONS[w].pellets}, ${WEAPONS[w].shotsPerSecond}/s)` : `${i + 1} · empty`;
       el.classList.toggle('active', i === s.player.held && Boolean(w));
       el.classList.toggle('empty', !w);
     });

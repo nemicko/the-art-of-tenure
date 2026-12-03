@@ -69,12 +69,20 @@ export const WEAPONS = Object.freeze({
   'red-pen': Object.freeze({ damage: 10, pellets: 1, shotsPerSecond: 4, rangeTiles: 12, spreadDegrees: 0 }),
   'chalk-shotgun': Object.freeze({ damage: 8, pellets: 6, shotsPerSecond: 1.2, rangeTiles: 5, spreadDegrees: 30 }),
   'citation-gun': Object.freeze({ damage: 5, pellets: 1, shotsPerSecond: 10, rangeTiles: 9, spreadDegrees: 0 }),
+  'beer-bottle': Object.freeze({ damage: 1000000000, pellets: 1, shotsPerSecond: 2, rangeTiles: 10, spreadDegrees: 0 }),
 });
+
+/** Rarity of a weapon (proposed WEAPON-RARITY): only the beer-bottle is gold. */
+export const WEAPON_RARITY = Object.freeze({ 'red-pen': 'common', 'chalk-shotgun': 'common', 'citation-gun': 'common', 'beer-bottle': 'gold' });
+
+/** Chance that a chest of rooms 2 and 3 holds the gold weapon (proposed CHEST-ROULETTE). */
+export const GOLD_CHEST_CHANCE = 0.05;
 
 export const WEAPON_LABELS = Object.freeze({
   'red-pen': 'Red pen',
   'chalk-shotgun': 'Chalk shotgun',
   'citation-gun': 'Citation gun',
+  'beer-bottle': 'Golden beer bottle',
 });
 
 export const ENEMIES = Object.freeze({

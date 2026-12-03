@@ -31,6 +31,8 @@ The player-facing actions and outcomes within one round: fighting through rooms,
 - **LEVEL-CURVE** — The rooms follow the idea in Record RoomPlan: learn, first doubt, loss of sight, hardest fight and last chance to accuse, finale. There is no fight until the player has entered a room and its entrance has closed. — from: proposed by Claude, 2026-12-02
 - **ROOM-LOCK** — The exit of a room opens only after all its enemies are defeated. Clearing a room gives the player the heal in Record Tuning, up to the maximum health. — from: proposed by Claude, 2026-12-02
 - **SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is visible whenever the player is in the final room. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning. A ring shot flies with serverShotSpeedTilesPerSec and ends at the first wall, cover, chest or body of the player, or after serverShotRangeTiles. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P8); shot speed and range added, proposed by Management, 2026-12-03 (tenure.rotation_4 M2)
+- **WEAPON-RARITY** (proposed) — Every weapon of Record Weapon has a rarity, common or gold. The red-pen, the chalk-shotgun and the citation-gun are common; the beer-bottle is gold and looks like a golden bottle of beer. A gold weapon does not appear anywhere but in a chest. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms the values
+- **CHEST-ROULETTE** (proposed) — When a round is drawn, each chest of rooms 2 and 3 holds a common weapon, or with the chance goldChestChance of 5 % the gold weapon. The draw uses the seed of the round and changes no other draw. When the player presses E at a chest, a wheel spins in the middle of the screen and slowly stops on the weapon of that chest; the weapon of the wheel is the weapon the player gets, and the wheel changes nothing but its look. A gold result shows a golden flash. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms 5 %
 - **WEAPON-CHOICE** — The player starts with the red-pen and finds the other weapons of Record Weapon in the chests of rooms 2 and 3. At most two weapons are carried: E picks up and replaces the held weapon if both places are full, Q switches; neither works while the held weapon is jammed (JAM-NO-SWAP). Ammunition is unlimited. — from: proposed by Claude, 2026-12-02
 - **PICKUP** — A chest counts as cover. Pressing E while the centre of the player is within pickupRangeTiles in Record Tuning of the centre of the chest takes its weapon, which becomes the held weapon; the chest is then empty and E has no effect on it. — from: proposed by Game Design for the lecture hall demo, 2026-12-02
 - **ALLIES** — Three Allies enter the round with the player, follow them and shoot at the nearest enemy with the values in Record Tuning. Enemies attack the player and not the Allies. Enemy shots pass through Allies. A shot of an Ally flies with allyShotSpeedTilesPerSec. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P12); shot speed added, proposed by Management, 2026-12-03 (tenure.rotation_4 M2)
@@ -321,6 +323,12 @@ spreadDegrees: decimal required min(0)
   - pellets: 1
   - shotsPerSecond: 10
   - rangeTiles: 9
+  - spreadDegrees: 0
+- **beer-bottle** — Proposed, gold rarity (WEAPON-RARITY). A bottle of beer that does infinite damage: damage 1000000000 stands for "infinite", more than any health in the game, so one hit destroys an enemy, the Server or an Ally. The other values are proposals for Game Design to confirm.
+  - damage: 1000000000
+  - pellets: 1
+  - shotsPerSecond: 2
+  - rangeTiles: 10
   - spreadDegrees: 0
 
 ## Record: Enemy
