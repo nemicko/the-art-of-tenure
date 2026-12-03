@@ -31,6 +31,8 @@
     for (var e in (extra || {})) k[e] = extra[e];
     return k;
   }
+  // A9: tall tiles (cover, coffee machine): 32 x 48 px, the foot on the lower tile, anchor [0, 1/3]
+  function tall(key, label, models) { return { key: key, kind: 'tile', label: label, frame: [32, 48], anchor: [0, 16 / 48], rise: 16, set: 'environment', model: models }; }
   function tile(key, label, models) { return { key: key, kind: 'tile', label: label, frame: [32, 32], anchor: [0, 0], set: 'environment', model: models }; }
   var KEYS = [
     fig('player', 'Player', [32, 32], [0.5, 0.6], 'characters', ['player']),
@@ -76,9 +78,9 @@
     fig('slide-bot-shoot', 'Slide-bot attacking', [48, 48], [0.5, 0.6], 'enemies', ['slide-bot'], { anim: ['slide-bot-attack'] }),
     fig('slide-bot-logout', 'Slide-bot destroyed', [48, 48], [0.5, 0.6], 'enemies', ['slide-bot'], { anim: ['slide-bot-destroyed'] }),
     fig('server', 'Server', [64, 64], [0.5, 0.5], 'enemies', ['server']),
-    fig('weapon-red-pen-jammed', 'Held red-pen, jammed', [32, 32], [0.5, 0.5], 'weapons', ['red-pen-jammed'], { anim: ['red-pen-jammed'] }),
-    fig('weapon-chalk-shotgun-jammed', 'Held chalk-shotgun, jammed', [32, 32], [0.5, 0.5], 'weapons', ['chalk-shotgun-jammed'], { anim: ['chalk-shotgun-jammed'] }),
-    fig('weapon-citation-gun-jammed', 'Held citation-gun, jammed', [32, 32], [0.5, 0.5], 'weapons', ['citation-gun-jammed'], { anim: ['citation-gun-jammed'] }),
+    fig('weapon-red-pen-jammed', 'Held red-pen, jammed', [48, 48], [0.5, 0.5], 'weapons', ['red-pen-jammed'], { anim: ['red-pen-jammed'] }),
+    fig('weapon-chalk-shotgun-jammed', 'Held chalk-shotgun, jammed', [48, 48], [0.5, 0.5], 'weapons', ['chalk-shotgun-jammed'], { anim: ['chalk-shotgun-jammed'] }),
+    fig('weapon-citation-gun-jammed', 'Held citation-gun, jammed', [48, 48], [0.5, 0.5], 'weapons', ['citation-gun-jammed'], { anim: ['citation-gun-jammed'] }),
     fig('server-damaged', 'Server at half health', [64, 64], [0.5, 0.5], 'enemies', ['server-damaged'], { anim: ['server-half'] }),
     fig('server-ring', 'Server firing its ring', [64, 64], [0.5, 0.5], 'enemies', ['server'], { anim: ['server-ring'] }),
     fig('server-call', 'Server calling two drones', [64, 64], [0.5, 0.5], 'enemies', ['server'], { anim: ['server-call'] }),
@@ -101,21 +103,22 @@
     tile('wall-back', 'Back wall', ['wall-back', 'wall']),
     tile('wall-side', 'Side and front wall', ['wall-low', 'wall-side', 'wall']),
     tile('desk', 'Cover', ['lecture-seats', 'desk', 'abandoned-desk']),
-    tile('cover-1', 'Cover, faculty kitchen', ['kitchen-counter']),
+    tall('cover-1', 'Cover, faculty kitchen', ['kitchen-counter']),
     tile('cover-2', 'Cover, lecture hall', ['lecture-seats']),
-    tile('cover-3', 'Cover, library', ['library-shelf']),
-    tile('cover-4', 'Cover, dean\'s office', ['dean-desk']),
-    tile('cover-5', 'Cover, server room', ['server-rack']),
-    tile('coffee-machine', 'Coffee machine (room 1 prop)', ['coffee-machine']),
+    tall('cover-3', 'Cover, library', ['library-shelf']),
+    tall('cover-4', 'Cover, dean\'s office', ['dean-desk']),
+    tall('cover-5', 'Cover, server room', ['server-rack']),
+    tall('coffee-machine', 'Coffee machine (room 1 prop)', ['coffee-machine']),
+    { key: 'coffee-hit', kind: 'tile', label: 'Coffee machine hit', frame: [32, 48], anchor: [0, 16 / 48], rise: 16, set: 'environment', model: ['coffee-machine'], anim: ['coffee-hit'] },
     { key: 'sign-1', kind: 'tile', label: 'Room sign 1', frame: [160, 32], anchor: [0, 0], set: 'environment', model: ['sign-faculty-kitchen'] },
     { key: 'sign-2', kind: 'tile', label: 'Room sign 2', frame: [160, 32], anchor: [0, 0], set: 'environment', model: ['sign-lecture-hall'] },
     { key: 'sign-3', kind: 'tile', label: 'Room sign 3', frame: [160, 32], anchor: [0, 0], set: 'environment', model: ['sign-library'] },
     { key: 'sign-4', kind: 'tile', label: 'Room sign 4', frame: [160, 32], anchor: [0, 0], set: 'environment', model: ['sign-deans-office'] },
     { key: 'sign-5', kind: 'tile', label: 'Room sign 5', frame: [160, 32], anchor: [0, 0], set: 'environment', model: ['sign-server-room'] },
-    tile('chest-empty', 'Weapon chest, empty', ['chest-empty']),
-    { key: 'chest-open', kind: 'tile', label: 'Weapon chest opening', frame: [32, 32], anchor: [0, 0], set: 'environment', model: ['chest-closed'], anim: ['chest-open'] },
+    tall('chest-empty', 'Weapon chest, empty', ['chest-empty']),
+    { key: 'chest-open', kind: 'tile', label: 'Weapon chest opening', frame: [32, 48], anchor: [0, 16 / 48], rise: 16, set: 'environment', model: ['chest-closed'], anim: ['chest-open'] },
     { key: 'door-exit-opening', kind: 'tile', label: 'Exit opening', frame: [32, 32], anchor: [0, 0], set: 'environment', model: ['door-closed'], anim: ['door-opening'] },
-    tile('chest', 'Weapon chest', ['chest-closed', 'chest']),
+    tall('chest', 'Weapon chest', ['chest-closed', 'chest']),
     tile('door-exit-closed', 'Exit, closed', ['door-closed', 'door-locked']),
     tile('door-exit-open', 'Exit, open', ['door-open']),
     tile('door-entrance', 'Entrance', ['door-closed'])
@@ -178,9 +181,10 @@
     var anchor = k.anchor.slice();
     if (b.x1 < 0) return { missing: 'an empty picture' };
     if (k.kind === 'tile') {
-      dx = Math.round(foot[0] - ax); dy = Math.round(foot[1] - ay);   // the first tile cell of the model = the frame
-      if (b.y0 + dy < -1) notes.push(['ex-warn', (-(b.y0 + dy)) + ' px above the tile are cut (the frame is one tile)']);
-      if (b.y1 + dy > fh) notes.push(['ex-warn', 'deeper than one tile: only the first tile is exported']);
+      var rise = k.rise | 0;                                          // A9: px above the tile that the frame keeps (a taller frame, the foot stays on the tile)
+      dx = Math.round(foot[0] - ax); dy = Math.round(foot[1] - ay) + rise;   // the first tile cell of the model = the frame (below the rise)
+      if (b.y0 + dy < -1) notes.push(['ex-warn', (-(b.y0 + dy)) + ' px above the frame are cut' + (rise ? '' : ' (the frame is one tile)')]);
+      if (b.y1 + dy > fh - 0 + 0 && b.y1 + dy > fh) notes.push(['ex-warn', 'deeper than one tile: only the first tile is exported']);
       if (b.x1 + dx > fw || b.x0 + dx < -1) notes.push(['ex-warn', 'wider than one tile: only the first tile is exported']);
     } else {
       dx = Math.round(fw * k.anchor[0] - ax);

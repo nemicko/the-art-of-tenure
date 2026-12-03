@@ -357,18 +357,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -1169,18 +1169,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -1227,18 +1227,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -1256,18 +1256,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -1285,18 +1285,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -1401,18 +1401,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -1604,18 +1604,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 1,
         "fps": 0,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -2184,18 +2184,18 @@
       "flat": {
         "frame": [
           32,
-          32
+          48
         ],
         "frames": 3,
         "fps": 8,
         "anchor": [
           0,
-          0
+          0.3333333333333333
         ]
       },
       "iso": {
         "frame": [
-          64,
+          32,
           48
         ],
         "frames": 1,
@@ -2618,19 +2618,19 @@
       "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (weapon-red-pen-jammed, aus den Modellen der Grafik)",
       "flat": {
         "frame": [
-          32,
-          32
+          48,
+          48
         ],
         "frames": 4,
         "fps": 8,
         "anchor": [
           0.5,
-          0.53
+          0.5
         ]
       },
       "iso": {
         "frame": [
-          32,
+          48,
           48
         ],
         "frames": 1,
@@ -2647,8 +2647,8 @@
       "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (weapon-chalk-shotgun-jammed, aus den Modellen der Grafik)",
       "flat": {
         "frame": [
-          32,
-          32
+          48,
+          48
         ],
         "frames": 4,
         "fps": 8,
@@ -2659,7 +2659,7 @@
       },
       "iso": {
         "frame": [
-          32,
+          48,
           48
         ],
         "frames": 1,
@@ -2676,19 +2676,19 @@
       "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (weapon-citation-gun-jammed, aus den Modellen der Grafik)",
       "flat": {
         "frame": [
-          32,
-          32
+          48,
+          48
         ],
         "frames": 4,
         "fps": 8,
         "anchor": [
           0.5,
-          0.53
+          0.5
         ]
       },
       "iso": {
         "frame": [
-          32,
+          48,
           48
         ],
         "frames": 1,
@@ -2696,6 +2696,35 @@
         "anchor": [
           0.5,
           0.8
+        ]
+      }
+    },
+    "coffee-hit": {
+      "file": "coffee-hit.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (coffee-hit, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 6,
+        "fps": 10,
+        "anchor": [
+          0,
+          0.3333333333333333
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
         ]
       }
     }

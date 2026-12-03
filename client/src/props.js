@@ -155,3 +155,55 @@ function bubble(ctx, x, y, text) {
   ctx.fillStyle = '#ece8df';
   ctx.fillText(text, x + 6, y);
 }
+
+/**
+ * The flat view of the kitchen prop (FLAT-VIEW, KITCHEN-PROPS). `at(x, y)` gives the screen pixel of a point in room
+ * tiles, `z` is the zoom. It draws only what the prop adds around the machine texture: the hit marks, steam, the rising
+ * figure, its speech, the burst, and then the halo and the yellow companion that the group wears until the round ends.
+ * Only a look: nothing here is read by the round.
+ */
+export function drawKitchenPropFlat(ctx, prop, { at, z = 1, player, local = true } = {}) {
+  ctx.imageSmoothingEnabled = false;
+  const [cx, cy] = at(prop.tile.x + 0.5, prop.tile.y + 0.5);
+  const p = (x, y, w, h, c) => px(ctx, x, y, Math.max(1, Math.round(w * z)), Math.max(1, Math.round(h * z)), c);
+  if (!local && prop.phase !== 'done') return; // away from the kitchen only the marks on the group remain
+  if (local) for (let i = 0; i < Math.min(prop.hits, PROP_HITS); i++) p(cx + (-7 + i * 5) * z, cy - 20 * z, 3, 2, '#f2b632');
+
+  const steamUp = !local ? 0 : prop.phase === 'rise' ? Math.min(1, prop.t / RISE_SECONDS) : prop.phase === 'idle' || prop.phase === 'done' ? 0 : 1;
+  if (steamUp > 0) {
+    for (let i = 0; i < 10; i++) {
+      const k = (i * 0.37 + prop.t * 0.6) % 1;
+      ctx.globalAlpha = 0.5 * (1 - k);
+      p(cx + (-6 + Math.sin(i * 1.7 + prop.t * 3) * 6) * z, cy - (22 + k * 40 * steamUp) * z, 3, 3, '#ece8df');
+    }
+    ctx.globalAlpha = Math.min(1, steamUp * 1.2);
+    const fy = cy - (40 + 26 * steamUp) * z;
+    const rows = ['..cccccc..', '.cccccccc.', 'cc.cccc.cc', 'cccccccccc', 'cc.cccc.cc', 'ccc....ccc', '.cccccccc.', '..cccccc..'];
+    rows.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'c') p(cx + (-10 + x * 2) * z, fy + (-8 + y * 2) * z, 2, 2, '#f2dcb0'); }));
+    ctx.globalAlpha = 1;
+    if (prop.phase === 'speak' && prop.cue) bubble(ctx, cx + 16 * z, fy - 14 * z, prop.cue);
+  }
+
+  if (prop.phase === 'burst' && local) {
+    const colors = ['#f2b632', '#f2dcb0', '#4fd1d9', '#e8913a'];
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * Math.PI * 2;
+      const r = (10 + prop.t * 50 * (0.6 + (i % 5) / 10)) * z;
+      p(cx + Math.cos(a) * r, cy - 66 * z + Math.sin(a) * r * 0.6 + prop.t * prop.t * 24 * z, 2, 2, colors[i % 4]);
+    }
+  }
+
+  if (prop.phase === 'done' && player) {
+    const [hx, hy] = at(player.x, player.y);
+    p(hx - 6 * z, hy - 20 * z, 12, 2, '#f2b632'); // the halo above the player
+    p(hx - 3 * z, hy - 22 * z, 6, 2, '#c98f1c');
+    const tail = prop.trail[0] ?? player;
+    const [dx, dy] = at(tail.x, tail.y);
+    p(dx - 14 * z, dy - 2 * z, 8, 5, '#f2c94c'); // the yellow duck that follows
+    p(dx - 9 * z, dy - 6 * z, 5, 4, '#f2c94c');
+    p(dx - 5 * z, dy - 5 * z, 3, 1, '#e8913a');
+    p(dx - 7 * z, dy - 5 * z, 1, 1, '#1b1d1f');
+    if (prop.cue) bubble(ctx, dx - 4 * z, dy - 14 * z, prop.cue);
+  }
+  if (prop.phase === 'done' && !player && prop.cue) bubble(ctx, cx, cy - 20 * z, prop.cue);
+}

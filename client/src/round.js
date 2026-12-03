@@ -17,6 +17,7 @@ import { assets } from './assets.js';
 import { soundFor } from './sounds.js';
 import { RoundRenderer } from './roundRenderer.js';
 import { Roulette } from './roulette.js';
+import { createKitchenProp } from './props.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -185,6 +186,7 @@ export class RoundGame {
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.seenEnemies = null; // spawn strips play again in a new round
+    this.fx.prop = this.makeKitchenProp(); // KITCHEN-PROPS: the coffee machine of room 1, again from the start
     this.acc = 0;
     $('round-overlay').hidden = true;
     this.submitted = false;
@@ -379,6 +381,8 @@ export class RoundGame {
     this.toast.left = Math.max(0, this.toast.left - dt);
     this.fx.glitch = this.state.glitch;
     this.trackSpawns();
+    if (this.state.room?.number === 1 && !this.fx.prop) this.fx.prop = this.makeKitchenProp();
+    this.fx.prop?.update(dt, this.state.player);
     const clock = performance.now();
     this.fx.effects = (this.fx.effects ?? []).filter((e) => (clock - e.start) / 1000 < e.seconds);
     for (const entry of this.fx.logout ?? []) entry.left -= dt;
@@ -399,6 +403,22 @@ export class RoundGame {
     if (!def || !assets.has(key, 'flat')) return;
     const seconds = def.fps > 0 ? def.frames / def.fps : 0.3;
     (this.fx.effects ??= []).push({ key, x, y, tile, scale, start: performance.now(), seconds });
+  }
+
+  /** The kitchen prop for the coffee machine of the current room, or null when the room has none (room 1 only). */
+  makeKitchenProp() {
+    const room = this.state?.room;
+    if (!room || room.number !== 1) return null;
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        if (room.tiles[ty][tx] === 'K') {
+          const prop = createKitchenProp({ tile: { x: tx, y: ty }, room: 1 });
+          prop.roundStart();
+          return prop;
+        }
+      }
+    }
+    return null;
   }
 
   /** The strip the Server plays for an event; a ring or a call is not cut short by a hit (view only). */
@@ -434,12 +454,14 @@ export class RoundGame {
         const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
         this.addEffect(`fx-flash-${ev.weapon}`, ev.x + ((pl.aimX - pl.x) / len) * 0.55, ev.y + ((pl.aimY - pl.y) / len) * 0.55, { scale: 2 });
       } else if (ev.type === 'wall') {
+        if (this.fx.prop?.hit(this.state.roomNumber, Math.floor(ev.x), Math.floor(ev.y))) this.addEffect('coffee-hit', this.fx.prop.tile.x, this.fx.prop.tile.y, { tile: true });
         const variant = { 'red-pen': 'ink', 'chalk-shotgun': 'chalk', 'citation-gun': 'card' }[ev.weapon];
         this.addEffect(variant && assets.has(`fx-impact-wall-${variant}`, 'flat') ? `fx-impact-wall-${variant}` : 'fx-impact-wall', ev.x, ev.y, { scale: 2 });
       } else if (ev.type === 'back-shot') this.addEffect('fx-shot-back', this.state.player.x, this.state.player.y, { scale: 3 });
       else if (ev.type === 'server-hit') this.addEffect('fx-impact-enemy', ev.x, ev.y, { scale: 2 });
       else if (ev.type === 'ally-hit') this.addEffect('fx-impact-person', ev.x, ev.y, { scale: 2 });
       else if (ev.type === 'defeated') this.addEffect(`${ev.enemy}-logout`, ev.x, ev.y);
+      else if (ev.type === 'cleared') this.fx.prop?.roomCleared();
       else if (ev.type === 'exit-opened') {
         this.state.room.tiles.forEach((row, ty) => [...row].forEach((ch, tx) => { if (ch === 'X') this.addEffect('door-exit-opening', tx, ty, { tile: true }); }));
       } else if (ev.type === 'pack-dropped') this.say('A coffee was left behind');

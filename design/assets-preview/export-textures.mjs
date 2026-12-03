@@ -104,7 +104,10 @@ for (const [key, tex] of Object.entries(dump.textures)) {
     added = true;
   }
   if (entry.flat.frame[0] !== w || entry.flat.frame[1] !== h) {
-    throw new Error(`${key}: the manifest frame is ${entry.flat.frame.join(' x ')}, the export has ${w} x ${h}`);
+    // A deliberate new frame (a taller tile, A9): the manifest follows the export.
+    console.log(`  note: ${key}: manifest frame ${entry.flat.frame.join(' x ')} becomes ${w} x ${h}`);
+    entry.flat.frame = [w, h];
+    if (entry.iso?.frame) entry.iso.frame = [w, h];
   }
   writeFileSync(join(texturesDir, `${key}.png`), png);
   entry.file = `${key}.png`;

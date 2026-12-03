@@ -5,6 +5,7 @@
 import { PROJECTIONS } from '/shared/projection.js';
 import { assets } from './assets.js';
 import { ENEMIES, TUNING } from '/shared/tuning.js';
+import { drawKitchenPropFlat } from './props.js';
 import { ENEMY_RADIUS, PLAYER_RADIUS, heldWeapon } from '/shared/sim.js';
 import { TILE_CHARS, isSolidAt } from '/shared/room.js';
 import { tellLine } from '/shared/sim.js';
@@ -262,6 +263,7 @@ export class RoundRenderer {
     this.backShotLine(state);
     for (const s of state.shots) this.shot(s);
     this.effects(fx);
+    if (fx.prop) drawKitchenPropFlat(ctx, fx.prop, { at: (x, y) => this.pt(x, y), z: this.zoom, player: fx.prop.phase === 'done' ? state.player : null, local: state.room.number === fx.prop.room });
     this.flatCrosshair(state, fx);
     if (fx.hurt > 0) {
       ctx.fillStyle = `rgba(255, 92, 92, ${Math.min(0.3, fx.hurt)})`;
