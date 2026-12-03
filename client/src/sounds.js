@@ -27,14 +27,17 @@ export const TELL_SOUNDS = Object.freeze({
 });
 
 export const EVENT_SOUNDS = Object.freeze({
-  fire: (ev) => [{ f: ev.weapon === 'chalk-shotgun' ? 110 : 520, at: 0, d: 0.05, type: 'square', gain: 0.04 }],
+  fire: (ev) => [{ f: ev.weapon === 'chalk-shotgun' ? 110 : ev.weapon === 'beer-bottle' ? 880 : 520, at: 0, d: 0.05, type: 'square', gain: 0.04 }],
   hit: () => [{ f: 300, at: 0, d: 0.06, type: 'triangle', gain: 0.04 }],
   'player-hit': () => [{ f: 90, at: 0, d: 0.12, type: 'sawtooth', gain: 0.05 }],
-  pickup: () => [{ f: 660, at: 0, d: 0.1, type: 'triangle', gain: 0.04 }],
+  pickup: (ev) => (ev.weapon === 'beer-bottle'
+    ? [{ f: 784, at: 3.4, d: 0.12, type: 'triangle', gain: 0.05 }, { f: 988, at: 3.52, d: 0.12, type: 'triangle', gain: 0.05 }, { f: 1319, at: 3.64, d: 0.4, type: 'triangle', gain: 0.05 }]
+    : [{ f: 660, at: 3.4, d: 0.1, type: 'triangle', gain: 0.04 }]),
   repaired: () => [{ f: 440, at: 0, d: 0.08, type: 'triangle', gain: 0.04 }, { f: 660, at: 0.09, d: 0.12, type: 'triangle', gain: 0.04 }],
   exposed: () => [{ f: 880, at: 0, d: 0.12, type: 'square', gain: 0.05 }, { f: 1320, at: 0.13, d: 0.25, type: 'square', gain: 0.05 }],
   'wrong-accusation': () => [{ f: 200, at: 0, d: 0.2, type: 'sawtooth', gain: 0.06 }, { f: 150, at: 0.2, d: 0.3, type: 'sawtooth', gain: 0.06 }],
   'server-ring': () => [{ f: 120, at: 0, d: 0.25, type: 'sawtooth', gain: 0.05 }],
+  'pack-taken': () => [{ f: 523, at: 0, d: 0.08, type: 'triangle', gain: 0.04 }, { f: 784, at: 0.09, d: 0.14, type: 'triangle', gain: 0.04 }],
   won: () => [{ f: 523, at: 0, d: 0.12, type: 'triangle', gain: 0.05 }, { f: 659, at: 0.14, d: 0.12, type: 'triangle', gain: 0.05 }, { f: 784, at: 0.28, d: 0.3, type: 'triangle', gain: 0.05 }],
   lost: () => [{ f: 220, at: 0, d: 0.25, type: 'sawtooth', gain: 0.05 }, { f: 165, at: 0.3, d: 0.4, type: 'sawtooth', gain: 0.05 }],
 });
