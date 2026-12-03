@@ -279,7 +279,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M13, M14
   - area: "aim/tenure/gameplay/**, aim/tenure/tenure.aim, aim/tenure/online/**, aim/tenure/results/**"
   - done: "each rule listed here says what holds in single player and in multiplayer, marked `proposed`, the impact set of each is checked (AIM §12) and `node scripts/rotation-status.js --check` passes"
-  - status: Open
+  - status: Done
 - **B1** — Build the boss fight in the simulation as G2 writes it: stages with their attacks, movement of the Server in the final room, the detonation and the explosion sequence, then the win. The Server stays driven by the rules and deterministic (`tenure#Requirements[SHARED-RULES]`); test mode can start the fight at a chosen stage.
   - role: Online
   - gates: boss-case, stated-values
@@ -632,7 +632,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "ALLIES and the other requirements named in G4, each saying what holds in single player and in multiplayer"
   - for_package: R1
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
-  - status: Requested
+  - status: Ready
 - **H27** — The rewritten rules for Allies and Impostor. Quality Control asks Game Design.
   - giver: GameDesign
   - receiver: QualityControl
@@ -640,7 +640,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "the requirements of G4, so that the gates allies, impostor-case, jam-case, sabotage-case and sabotage-pace can be adapted"
   - for_package: Q9
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
-  - status: Waiting
+  - status: Ready
 - **H29** — The rewritten rules for Allies and Impostor, for the screens that show them. Assets asks Game Design.
   - giver: GameDesign
   - receiver: Assets
@@ -648,7 +648,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "ALLIES, IMPOSTOR-EXPOSE, FALSE-TELL, ACCUSE-UNLOCK and LOG-OUT in `tenure.gameplay`, each saying what holds in single player and in multiplayer"
   - for_package: U2
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally, and IMPOSTOR-EXPOSE says what the screen shows in multiplayer"
-  - status: Waiting
+  - status: Ready
 - **H28** — The boss and the variety on `main`. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
