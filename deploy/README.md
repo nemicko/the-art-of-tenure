@@ -12,11 +12,39 @@ Primary target: DigitalOcean App Platform at https://the-art-of-tenure-druw3.ond
 
 Source: [`pipeline.html`](pipeline.html). After a change to the flow, edit it and export `pipeline.png` again at scale 2.
 
-1. **Build image** (`.github/workflows/build.yml`) runs on every push to `main`. The version identifier is the first 12 characters of the commit SHA. The run summary shows version, revision and image digest. That summary is what Quality Control receives.
-   Before the push, Build image runs the tests and checks the running game container with `smoke-test.sh`. A rerun keeps an already published image. On pull requests it runs the checks without pushing. Locally: `docker build -t tenure:local --build-arg APP_VERSION=local --build-arg SOURCE_REVISION=none . && ./deploy/smoke-test.sh tenure:local local none`
+1. **Build image** (`.github/workflows/build.yml`) runs on every push to `main`. The version identifier is the first 12 characters of the commit SHA. The run summary shows version, revision, image digest, the state of `latest` and the exact `docker run` command by digest. That summary is what Quality Control receives. It ends in machine-readable lines (`image=`, `version=`, `revision=`, `digest=`, `latest -> <version> <digest>`); the same values are outputs of the job `publish` and a "Release candidate" annotation of the run.
+   Before the push, Build image runs the tests, checks the running game container with `smoke-test.sh` and runs Quality Control's checks (below). A failure in any of them pushes nothing. A rerun keeps an already published image, but only if its revision label is this commit; otherwise it fails. Pull requests, also from forks, run all checks in the job `build` with read-only rights and push nothing; only the job `publish` on `main` may write packages. Locally: `docker build -t tenure:local --build-arg APP_VERSION=local --build-arg SOURCE_REVISION=none . && ./deploy/smoke-test.sh tenure:local local none`
 
-   **What the smoke test checks.** It starts the image with the server's limits (192 MB, no capabilities) on a fresh volume and prints one `PASS <check>` line per check: `health`, `version-json` (exactly `{"version":…,"revision":…}`), `start-page`, `shared-code`, `non-root`. Then it registers an alias `smoke-<random>` (`POST /api/aliases`), submits one valid Result under it (`POST /api/results`) and finds it in `GET /api/leaderboard` (`alias-registered`, `result-submitted`, `result-in-leaderboard`). It replaces the container on the same volume and checks that the Result is still listed (`results-kept`, RESULTS-KEPT), that the alias cannot be registered again (`alias-kept`) and that its key still works (`key-kept`, ALIAS-KEY). It uses only these three endpoints. It ends with `OK: …`. The HTTP checks are in `checks.sh`, which also runs against `npm start` (needs curl and jq): `./deploy/checks.sh create http://localhost:3000 dev` prints the alias and key; after a server restart on the same `DB_PATH`, `./deploy/checks.sh kept http://localhost:3000 dev <alias> <key>` checks them. These checks write an alias and a Result, so never run them against the shared URL.
+   **What the smoke test checks.** It starts the image with the server's limits (192 MB, no capabilities, read-only root with a tmpfs `/tmp`) on a fresh volume and prints one `PASS <check>` line per check: `health`, `version-json` (exactly `{"version":…,"revision":…}`), `start-page`, `shared-code`, `non-root`. Then it registers an alias `smoke-<random>` (`POST /api/aliases`), submits one valid Result under it (`POST /api/results`) and finds it in `GET /api/leaderboard` (`alias-registered`, `result-submitted`, `result-in-leaderboard`). It replaces the container on the same volume and checks that the Result is still listed (`results-kept`, RESULTS-KEPT), that the alias cannot be registered again (`alias-kept`) and that its key still works (`key-kept`, ALIAS-KEY). It uses only these three endpoints. It ends with `OK: …`. The HTTP checks are in `checks.sh`, which also runs against `npm start` (needs curl and jq): `./deploy/checks.sh create http://localhost:3000 dev` prints the alias and key; after a server restart on the same `DB_PATH`, `./deploy/checks.sh kept http://localhost:3000 dev <alias> <key>` checks them. These checks write an alias and a Result, so never run them against the shared URL.
 2. **Deploy release** (`.github/workflows/deploy.yml`) is started by hand under *Actions → Deploy release → Run workflow* with the version and a link to QC's passed round check. It resolves the image digest, so exactly the checked image goes live, and runs `deploy.sh` on the server. Then it checks the public URL and writes a GitHub Release as the release record. If the check fails, it rolls back.
+
+## Image tags
+
+All tags live in `ghcr.io/nemicko/the-art-of-tenure`. The GHCR package is **public**, so anyone (and the hosting platform) can pull without credentials; keep it public.
+
+| Tag | Set by | Meaning |
+|---|---|---|
+| `:<sha12>` | Build image, job `publish` | One image per commit on `main`, pushed once and never overwritten (RELEASE-ID). A rerun reuses it only if its label `org.opencontainers.image.revision` is the same commit. |
+| `:latest` | Build image, step *Move latest* | The newest build of `main` that passed tests, smoke test and Quality Control's checks; delivered automatically (Deployment, E4). It points to the same digest as its `:<sha12>`; nothing is rebuilt. It moves only forward: when the commit is the head of `main` or newer than the commit `latest` names now. A rerun of an old commit leaves it alone. |
+| `:stable` | Deploy, promote job (E4), by hand | A build that Quality Control checked and passed. Build image never sets it. |
+
+Every delivery resolves a tag to its digest once and ships that digest (SAME-BUILD). Deploy release accepts only a 12-character SHA as version, so `latest` and `stable` can never be its input.
+
+## Quality Control checks in Build image
+
+Build image runs Quality Control's own checks against the image it has just built, after `smoke-test.sh` and before the push (gate `e2e-smoke`, TESTED-BUILD). Each check turns on by itself when its file exists; until then the step writes a `::notice::` and passes. They run on pull requests too.
+
+| Check | Runs when | Receives | Must return |
+|---|---|---|---|
+| Container check | `verification/smoke.sh` exists | `bash verification/smoke.sh <image-ref>`; env `EXPECTED_VERSION` (12-char SHA) and `EXPECTED_REVISION` (full SHA) | exit code 0 = pass, anything else = fail |
+| Browser checks | `package.json` has the script `verify:e2e` | `npm run verify:e2e -- <url>`, with `url` like `http://127.0.0.1:32768` of a container started from the image with `TENURE_TEST_MODE=1`, `--memory 192m --cap-drop ALL`; same env as above | exit code 0 = pass, anything else = fail |
+
+Notes for Quality Control:
+
+- `<image-ref>` is the local tag `ghcr.io/nemicko/the-art-of-tenure:<sha12>`. Before the push it exists only in the runner's Docker and has no registry digest yet, so the script starts it with `docker run` as given and must not pull. It cleans up its own containers and volumes.
+- `smoke.sh` is called through `bash`, so it needs no executable bit. `npm ci` has run, so dev dependencies are installed. The runner (ubuntu-latest) has Google Chrome; a script that needs a Playwright browser installs it itself, e.g. in a `preverify:e2e` script.
+- Time limits: 15 minutes for the container check, 20 for the browser checks.
+- A failure fails the run, pushes nothing and leaves `latest` where it was. The container's log is printed after a failed browser check.
 
 ## Contract for the game image
 
