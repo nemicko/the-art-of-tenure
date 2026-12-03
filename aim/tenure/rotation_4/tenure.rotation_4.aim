@@ -192,7 +192,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M7
   - area: "server/session.js, server/net.js, shared/protocol.js, client/src/net.js, test/net.test.js"
   - done: "`test/net.test.js` has a 10-client test that prints bytes/s per client and fails above the limit of M7; VISIBLE-STATE tests still pass"
-  - status: Open
+  - status: Done
 - **O3** — Online gates as automated tests: join by code, the same state for all, server authority, VISIBLE-STATE, reconnect within 30 s, and ONLINE-RESULT stored by the server.
   - role: Online
   - gates: online-round, online-visible-state, online-reconnect
@@ -205,7 +205,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M5
   - area: "server/session.js, shared/protocol.js, client/src/round.js, client/src/lobby.js"
   - done: "one test per visible or hidden case of M5; `npm test` passes"
-  - status: Open
+  - status: Done
 - **O5** — Remove the scaffold endpoints `/api/players` and `/api/levels` and the level viewer (LEVEL-FROM-SEED: levels are not stored). The tables stay, because migrations only add (STORE-LOCAL).
   - role: Online
   - gates: image-contract
@@ -219,7 +219,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M1, M2, M3, Q4
   - area: "shared/sim.js, shared/tuning.js, shared/enemyControllers.js, test/sim.test.js, test/scene.test.js"
   - done: "`test/tuning.test.js` passes with the new rows; the D4 test in `test/scene.test.js` is no longer `todo` and passes"
-  - status: Blocked
+  - status: InProgress
 - **L1** — Start flow. G1 builds the start screen with the two buttons Single player and Multiplayer; L1 wires them (LANDING). Single player starts `openRound('run')`; Multiplayer opens the lobby (`Lobby.open`). Remove the level screen, the seed form, the map canvas, the JSON and XML links and the `createLevel` call from `client/src/main.js` and `client/src/api.js`. Keep the lecture hall demo at `?demo=1` and as one secondary link. `client/index.html` and `client/src/main.js` are shared with G1: G1 merges its markup first, L1 then works in small pull requests on top of it (FILE-AREAS).
   - role: Online
   - gates: landing, fresh-rounds
@@ -232,7 +232,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: fresh-rounds
   - area: "shared/roundSeed.js, client/src/round.js, client/src/main.js, test/roundSeed.test.js"
   - done: "`test/roundSeed.test.js` covers both modes and passes; `grep -n \"get('seed')\" client/src/round.js` finds the parameter only in the test-mode branch or in `roundSeed`; with `?debug`, three starts of Single player and one \"Again\" show four different `window.tenureRound.state.seed` (values in the PR)"
-  - status: Open
+  - status: InProgress
 - **Q7** — Browser checks for the landing and the seeds, added to Q3: after the Alias the page shows exactly the two choices and no map; three starts of Single player give three different Seeds; in test mode the same Seed twice gives the same Impostor and the same first room; Multiplayer opens the lobby.
   - role: QualityControl
   - gates: landing, fresh-rounds
@@ -245,7 +245,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: online-round, online-visible-state, online-reconnect
   - area: "server/**, shared/protocol.js, client/src/net.js, client/src/lobby.js, test/lobby.test.js, test/net.test.js"
   - done: "`npm test` passes on a machine that may open ports (the tests of `test/net.test.js` and `test/lobby.test.js` run); a log of one online round with two browsers on the image of `main` is in the PR (version, code, both roles, result id, leaderboard line); after E4 the same at the shared URL"
-  - status: Open
+  - status: InProgress
 - **G2** — Write the rules for the boss, the loot, the variety and the feel as `proposed` requirements in `tenure.gameplay`, with every number as a row of Record Tuning (also in `shared/tuning.js`, so that `test/tuning.test.js` passes). Boss: BOSS-STAGES (the Server fights in stages with their own attacks and an announced change), BOSS-MOVES (it moves in the final room, blocked by walls and cover, still driven by the rules and deterministic), BOSS-DETONATE and BOSS-FINALE (Decision M15). Loot: CHEST-LOOT (chests can also hold health or a short boost besides weapons) and CHEST-COUNT (more chests per round, some hidden), building on WEAPON-RARITY, CHEST-ROULETTE and HEALTH-PACK once M4 has confirmed them. Variety: NEW-ENEMY (at least one enemy type with its own behaviour in Record Enemy), ROOM-EVENTS (a hazard or a change that a room gets from the Seed) and FEEL-AND-PACE (hit sound, screen shake, boss entrance, a breather between rooms). A value that nobody states stays a question, never a guess.
   - role: GameDesign
   - gates: stated-values, rules-consistent
@@ -475,7 +475,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
-  - status: Ready
+  - status: Received
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
@@ -547,7 +547,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`LANDING` in this intent and the rule for the lecture hall demo"
   - for_package: L1
   - ready_when: "LANDING exists in this intent and Decision M10 is `decided`"
-  - status: Ready
+  - status: Received
 - **H18** — Decision M10: the start screen has two choices. Game Design receives it from Management.
   - giver: Management
   - receiver: GameDesign
@@ -595,7 +595,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "BOSS-STAGES, BOSS-MOVES, BOSS-DETONATE and BOSS-FINALE in `tenure.gameplay` with every number as a Tuning or Enemy row"
   - for_package: B1
   - ready_when: "the four requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
-  - status: Waiting
+  - status: Requested
 - **H24** — The rules of the variety, the loot and the feel. Online asks Game Design.
   - giver: GameDesign
   - receiver: Online
@@ -603,7 +603,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "NEW-ENEMY, ROOM-EVENTS, CHEST-LOOT, CHEST-COUNT and FEEL-AND-PACE in `tenure.gameplay` with every number as a row"
   - for_package: V1
   - ready_when: "the five requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
-  - status: Waiting
+  - status: Requested
 - **H25** — The rules of the boss and the variety for the look. Assets asks Game Design.
   - giver: GameDesign
   - receiver: Assets
@@ -619,7 +619,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "ALLIES and the other requirements named in G4, each saying what holds in single player and in multiplayer"
   - for_package: R1
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
-  - status: Waiting
+  - status: Requested
 - **H27** — The rewritten rules for Allies and Impostor. Quality Control asks Game Design.
   - giver: GameDesign
   - receiver: QualityControl
