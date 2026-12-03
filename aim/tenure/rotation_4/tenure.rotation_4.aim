@@ -37,6 +37,8 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **ASK-EARLY** — A receiver whose package has a Handoff row in status `Waiting` asks the giver in its first session, not when its own work is finished: it opens one request issue (template `handoff-request`, labels `handoff` and the giver's role) that names the row id, and sets the row to `Requested` in its pull request. A row is never requested twice. — from: Management, 2026-12-03
 - **GIVE-ON-DONE** — A giver who sets a package to Done sets, in the same pull request, every Handoff row it gives to `Ready`, names the commit, image or command that proves it in the row's `ready_when` outcome, and answers the open request issue with the link to that pull request. — from: Management, 2026-12-03
 - **WAIT-WITHOUT-GUESSING** — While a needed row is not `Ready`, the receiver works on packages that do not depend on it, or on the part of its own package that does not. It builds no stand-in for the missing result and invents no value (NO-UNSTATED-GAMEPLAY). When nothing else is left it sets its package to Blocked with the row id as the reason, and says so in its handoff. — from: Management, 2026-12-03
+- **LEAVE-READY** — A team that gives up a role leaves it so that the next team can continue without asking a person: in its last pull request every package it worked on has its true status, every Handoff row it gave is `Ready` or still `Waiting` with the reason, every request it opened is answered or named, and the four lines of RoleSwitch step 7 are in the pull request. Unfinished work stays on its branch, and the branch name is in the pull request. — from: Management, 2026-12-03
+- **TAKEOVER-START** — A team that takes a role starts with Process TakeOverRole. It needs only the README section "Current rotation", this intent and the page of its role, never a conversation with the previous team. — from: Management, 2026-12-03
 - **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
@@ -340,6 +342,24 @@ What every agent does at the start of a session and again before it ends or befo
 ### Ensures
 
 - After the process, no row with your role as `receiver` is still `Waiting`, and no package of yours that is Done leaves a row of your `giver` role below `Ready` — [satisfies](aim:tenure.rotation_4#Requirements[ROLE-SWITCH])
+
+## Process: TakeOverRole
+
+### Summary
+
+What a team does when it takes a role in the middle of the rotation, so that the work continues where the previous team stopped.
+
+### Steps
+
+1. Run `git fetch --all --prune` and `gh pr list`. Merge `origin/main` into a new branch for your role. Read `AGENTS.md` and the section "Current rotation" of the README — [satisfies](aim:tenure.rotation_4#Requirements[TAKEOVER-START])
+2. Read the page of your role (README table, last column) and the rows of Record WorkPackage with your role. For every package that is not Done, find its branch and open pull request with the package id and read `git diff origin/main...<ref>`. Continue on that branch's work instead of starting again
+3. Read the rows of Record Handoff in which your role is giver or receiver, and every open issue with the label `handoff` for your role
+4. Run Process RoleSwitch from step 1 — [needs](aim:tenure.rotation_4#Process:RoleSwitch)
+5. Write in your first pull request who you are in this rotation (role and group) and the four lines of RoleSwitch step 7, so that the next change of role finds them — [satisfies](aim:tenure.rotation_4#Requirements[LEAVE-READY])
+
+### Ensures
+
+- A team that has read only the README, this intent and its role page knows its packages, what it must ask for, what it must hand over and what it waits for — [satisfies](aim:tenure.rotation_4#Requirements[TAKEOVER-START])
 
 ## Record: GateOwner
 
@@ -701,7 +721,7 @@ How Management closes rotation 4 and hands it over.
 1. Choose the candidate: the newest `main` image after every Open work package is Done or Blocked with a reason, and every row of Record Handoff is `Received` or named as open in the handoff. Name its version and digest.
 2. Quality Control runs `verification/smoke.sh` and the browser checks against that digest, and records the Evidence (Q6).
 3. Deployment delivers that digest with the Evidence link (E4). Quality Control records the delivery check.
-4. Management sets every status here, writes the open rows and Decisions as the handoff for rotation 5, and links this intent in the README.
+4. Management sets every status here, writes the open rows, open Handoff rows and Decisions as the handoff for rotation 5, creates the intent of the next rotation from them, and names it in the README section "Current rotation" so that `AGENTS.md` rule 10 and Process TakeOverRole find it.
 
 ### Ensures
 

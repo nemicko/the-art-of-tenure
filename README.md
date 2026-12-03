@@ -4,9 +4,23 @@
 
 https://the-art-of-tenure-druw3.ondigitalocean.app/
 
-## Next round
+## Current rotation
 
-The [Hörsaal demo intent](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim) defines the next round and its acceptance in AIM v7. The [role index](docs/work-packages/hoersaal-demo/README.md) links to each work package.
+**Rotation 4.** Who does what, how it is checked and when it is done: [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim). The earlier round, the [Hörsaal demo](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim), is finished; its [role index](docs/work-packages/hoersaal-demo/README.md) stays for reference. When a new rotation starts, Management changes this section to its intent (`tenure.rotation_4` CloseRotation step 4), and `AGENTS.md` rule 10 follows the link.
+
+**New team or new role? Start here.**
+
+1. Fetch and merge `origin/main`, then read `AGENTS.md`.
+2. Find your role in the table and read the page in its last column.
+3. Run [`tenure.rotation_4#Process:TakeOverRole`](aim/tenure/rotation_4/tenure.rotation_4.aim). It ends in `RoleSwitch`, which tells you what to ask for, what to hand over and what to wait for.
+
+| Role | Work packages | Read first |
+| --- | --- | --- |
+| Development · Assets | A1 to A4 | [`design/HANDOFF.md`](design/HANDOFF.md) (Textures), [`client/assets/README.md`](client/assets/README.md) |
+| Development · Online | O1 to O6 | [`development/HANDOFF.md`](development/HANDOFF.md), [`docs/tasks/T20.md`](docs/tasks/T20.md) |
+| Quality Control | Q1 to Q6 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
+| Deployment | E1 to E4 | [`deploy/README.md`](deploy/README.md), section Deployment of [`development/HANDOFF.md`](development/HANDOFF.md) |
+| Management | M1 to M3, Record Decision | [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim) itself |
 
 ## Running the scaffold
 
