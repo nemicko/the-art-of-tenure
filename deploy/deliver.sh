@@ -186,7 +186,9 @@ do_start() {
 
   warn_results_lost
 
-  if [ "$former" = "$digest" ]; then
+  # Only a spec pinned to this digest may be redeployed as it is; a spec on a
+  # tag is always pinned first, so the tag can never start another build.
+  if [ "$former" = "$digest" ] && [[ "$now" == "digest "* ]]; then
     # An unchanged spec deploys nothing. A fresh deployment of the same image
     # restarts the game, as CONTINUOUS-DELIVERY asks.
     echo "The app runs $digest already; App Platform deploys it again"

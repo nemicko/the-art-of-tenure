@@ -288,7 +288,7 @@ Unchanged satisfiers that still hold: the gates `same-digest` and `image-contrac
 **Management**
 
 1. In `tenure.rotation_4` (line numbers as of `origin/main` `cedb9d7`), E1 ("Deploy never uses `latest`", line 242), the gate `latest-tag` ("no workflow delivers by `latest`", line 571) and ProposedValue `imageTags` ("`:latest` … is never delivered", lines 748–749) contradict the continuous stage. Deploy latest delivers the build that `:latest` names, always by its digest. Will you reword them, e.g. "no workflow delivers by the tag `latest`; Deploy latest delivers the digest that `latest` names"?
-2. E4's text (line 260) names only the SSH variables (`DEPLOY_SSH_TARGET`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY`, and `DATABASE_URL` in the server's `.env`). The primary target is App Platform (`DO_APP_ID`, `DIGITALOCEAN_ACCESS_TOKEN`, `TENURE_HOST`, `DEPLOY_TARGET`, `DO_CONTINUOUS`). Will you update E4 and its done text?
+2. The text of work package E4 names only the SSH variables (`DEPLOY_SSH_TARGET`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_SSH_KEY`, and `DATABASE_URL` in the server's `.env`). The primary target is App Platform (`DO_APP_ID`, `DIGITALOCEAN_ACCESS_TOKEN`, `TENURE_HOST`, `DEPLOY_TARGET`, `DO_CONTINUOUS`). Will you update E4 and its done text?
 
 **Development · Online**
 

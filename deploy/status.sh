@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Read-only delivery status: what is on main, what the tags name, what is live.
 # Changes nothing anywhere. Needs curl and node; gh is optional (build state).
+# It reads GHCR anonymously, so it works only while the image package is public.
 #
 #   deploy/status.sh [host]
 #
