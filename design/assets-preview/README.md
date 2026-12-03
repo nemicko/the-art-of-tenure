@@ -27,3 +27,5 @@ Also exported and drawn by the renderer (same branch): `sign-1` to `sign-5` (roo
 Exported and drawn (same branch): `*-hit` and `*-spawn` strips, `fx-flash-*` (muzzle flashes), `fx-impact-wall|enemy|person`, `chest-open`, `door-exit-opening`, `weapon-*` icons (chalk-shotgun, citation-gun, beer-bottle) for the chest wheel, and `health-pack` (a cup of coffee with a plus, drawn by hand in Python, no voxel model yet). Still without a key: held weapons, `ally-N-jam`, `impact-wall-chalk|ink|card`, `shot-back`, `shot-ally`.
 
 Also drawn now: the held weapon in the player's hand (`weapon-*` icons, turned towards the aim), `shot-ally`, `fx-shot-back` (on a back shot) and impact variants by weapon (`fx-impact-wall-ink|chalk|card`; player shots carry their weapon for this, no rule reads it). Still without a key: `ally-N-jam`, because the sabotage ally-jam is not in the first playable version and the simulation does not have it.
+
+Cat (pet): `make-cat.py` draws `cat-idle` and `cat-walk` into the game (python3, Pillow). The cat runs behind the player in the view only (proposed PET-CAT, no state, no body, no target).

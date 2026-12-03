@@ -2437,6 +2437,64 @@
           0.8
         ]
       }
+    },
+    "cat-idle": {
+      "file": "cat-idle.png",
+      "kind": "figure",
+      "description": "Katze (Haustier) steht (PET-CAT)",
+      "flat": {
+        "frame": [
+          16,
+          16
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      },
+      "iso": {
+        "frame": [
+          16,
+          16
+        ],
+        "frames": 2,
+        "fps": 2,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "cat-walk": {
+      "file": "cat-walk.png",
+      "kind": "figure",
+      "description": "Katze (Haustier) rennt (PET-CAT)",
+      "flat": {
+        "frame": [
+          16,
+          16
+        ],
+        "frames": 4,
+        "fps": 10,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      },
+      "iso": {
+        "frame": [
+          16,
+          16
+        ],
+        "frames": 4,
+        "fps": 10,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
     }
   }
 }

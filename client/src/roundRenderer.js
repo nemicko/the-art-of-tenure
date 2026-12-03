@@ -6,7 +6,7 @@ import { PROJECTIONS } from '/shared/projection.js';
 import { assets } from './assets.js';
 import { ENEMIES, TUNING } from '/shared/tuning.js';
 import { ENEMY_RADIUS, PLAYER_RADIUS, heldWeapon } from '/shared/sim.js';
-import { TILE_CHARS } from '/shared/room.js';
+import { TILE_CHARS, isSolidAt } from '/shared/room.js';
 import { tellLine } from '/shared/sim.js';
 
 const MARGIN = 28;
@@ -240,8 +240,13 @@ export class RoundRenderer {
     if (state.server) this.flatServer(state.server, fx);
     for (const c of state.chests) this.chest(c);
     for (const h of state.packs ?? []) this.healthPack(h);
-    const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
+    const cat = this.updateCat(state);
+    const order = [...state.enemies, ...state.allies, state.player, cat].sort((a, b) => a.y - b.y);
     for (const a of order) {
+      if (a === cat) {
+        this.drawCat(cat);
+        continue;
+      }
       this.flatActor(a, fx);
       if (a.id === 'player') this.heldWeapon(a);
     }
@@ -475,6 +480,49 @@ export class RoundRenderer {
     ctx.fillRect(x - r, y - r * 0.8, r * 2, r * 1.4);
     ctx.fillStyle = '#6b4a14';
     ctx.fillRect(x - r, y - r * 0.2, r * 2, r * 0.25);
+  }
+
+  /**
+   * PET-CAT: a cat runs behind the player. It lives only in this view: no body, no target, no shot stops at it,
+   * and nothing in the round reads it. It keeps out of walls and cover, and jumps to the player when it is left behind.
+   */
+  updateCat(state) {
+    const now = performance.now();
+    const p = state.player;
+    let cat = this.cat;
+    if (!cat || cat.room !== state.roomNumber) {
+      cat = this.cat = { x: p.x - 0.8, y: p.y, facing: 1, moving: false, room: state.roomNumber, at: now, isCat: true, id: 'cat' };
+    }
+    const dt = Math.min(0.1, (now - cat.at) / 1000);
+    cat.at = now;
+    const dx = p.x - cat.x;
+    const dy = p.y - cat.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 7) {
+      cat.x = p.x - 0.8; cat.y = p.y; // left behind: it catches up at once
+    } else if (dist > 1.1) {
+      const step = Math.min(dist - 1.0, 5.5 * dt);
+      const nx = cat.x + (dx / dist) * step;
+      const ny = cat.y + (dy / dist) * step;
+      const open = (x, y) => !isSolidAt(state.room, x, y, state.exitOpen);
+      if (open(nx, cat.y)) cat.x = nx;
+      if (open(cat.x, ny)) cat.y = ny;
+      cat.moving = true;
+      if (Math.abs(dx) > 0.15) cat.facing = dx > 0 ? 1 : -1;
+    } else cat.moving = false;
+    return cat;
+  }
+
+  drawCat(cat) {
+    const { ctx } = this;
+    const [x, y] = this.pt(cat.x, cat.y);
+    const key = cat.moving && assets.has('cat-walk', 'flat') ? 'cat-walk' : 'cat-idle';
+    if (!assets.has(key, 'flat')) return; // no placeholder: a missing cat is simply not there
+    ctx.save();
+    ctx.translate(x, y);
+    if (cat.facing < 0) ctx.scale(-1, 1);
+    assets.draw(ctx, key, 'flat', 0, 0, this.zoom * 1.5, performance.now() / 1000);
+    ctx.restore();
   }
 
   /** The held weapon in the hand of the player, turned towards the aim (the icon of the weapon, laid flat). */
