@@ -4,39 +4,86 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>The Art of Tenure</title>
+    <meta name="description" content="A satirical top-down shooter: the faculty against the machines." />
+    <meta name="theme-color" content="#1b1d1f" />
+    <link rel="icon" type="image/svg+xml" href="assets/logo/mark.svg" />
+    <link rel="preload" href="assets/fonts/barlow-condensed-800-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/vt323-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="start.css" />
   </head>
   <body>
+    <!-- Loading screen: the machines boot while the textures load (Game Design) -->
+    <section id="boot-screen" class="boot" aria-live="polite" hidden>
+      <div class="boot-inner">
+        <img class="boot-mark" src="assets/logo/mark.svg" alt="" width="72" height="72" />
+        <p class="boot-head">TENURE-OS 4.0 <span>· faculty replacement suite</span></p>
+        <ol class="boot-log"></ol>
+        <div class="boot-bar" aria-hidden="true"><div class="boot-fill"></div></div>
+        <p class="boot-foot"><span class="boot-percent">  0 %</span><span class="boot-skip">press any key</span></p>
+      </div>
+    </section>
+
     <main>
-      <!-- Screen 1: name input -->
-      <section id="name-screen" class="screen" hidden>
-        <h1>The Art of Tenure</h1>
-        <p class="tagline">The faculty against the machines.</p>
-        <form id="name-form" class="panel" novalidate>
-          <label for="player-name">What is your name?</label>
-          <input
-            id="player-name"
-            name="name"
-            type="text"
-            autocomplete="nickname"
-            minlength="2"
-            maxlength="24"
-            placeholder="e.g. Prof. Miller"
-            required
-          />
-          <p id="name-error" class="error" role="alert"></p>
-          <button type="submit">Continue</button>
-        </form>
+      <!-- Screen 1: start screen (View StartScreen) with the Alias -->
+      <section id="name-screen" class="screen start" hidden>
+        <canvas id="start-backdrop" class="start-backdrop" aria-hidden="true"></canvas>
+        <div class="start-shade" aria-hidden="true"></div>
+        <header class="start-top">
+          <button id="start-sound" type="button" class="start-sound" aria-pressed="true">Sound on</button>
+        </header>
+
+        <div class="start-center">
+          <h1 class="logo" aria-label="The Art of Tenure">
+            <span class="logo-mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><rect x="1" y="1" width="62" height="62" fill="#1f2326" stroke="#3d4a4c" stroke-width="2"/><circle cx="32" cy="32" r="14" fill="none" stroke="#f2b632" stroke-width="4"/><g fill="#f2b632" shape-rendering="crispEdges"><rect x="30" y="8" width="4" height="12"/><rect x="30" y="44" width="4" height="12"/><rect x="8" y="30" width="12" height="4"/><rect x="44" y="30" width="12" height="4"/><rect x="29" y="29" width="6" height="6"/></g></svg>
+            </span>
+            <span class="logo-words" aria-hidden="true">
+              <span class="logo-small">The Art of</span>
+              <span class="logo-big" data-text="TENURE">TENURE</span>
+            </span>
+          </h1>
+          <p class="tagline">Fight through campus, shut down the AI server – and trust no colleague.</p>
+
+          <form id="name-form" class="start-panel" novalidate>
+            <label for="player-name">Sign in to the faculty</label>
+            <div class="start-row">
+              <input
+                id="player-name"
+                name="name"
+                type="text"
+                autocomplete="nickname"
+                minlength="2"
+                maxlength="24"
+                placeholder="Your alias, e.g. Prof. Miller"
+                required
+              />
+              <button type="submit" class="start-go">Continue</button>
+            </div>
+            <p id="name-error" class="error" role="alert"></p>
+          </form>
+
+          <div id="start-actions" class="start-panel" hidden>
+            <p class="start-who">Playing as <strong id="current-player"></strong> <button id="change-name" type="button" class="start-link">change</button></p>
+            <button id="start-run" type="button" class="start-go start-main">Start round</button>
+            <p class="start-press">press <span class="key">Enter</span></p>
+            <div class="start-more">
+              <button id="start-online" type="button" class="start-second">Play online</button>
+              <button id="start-round" type="button" class="start-second">Lecture hall demo</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="start-foot">
+          <button id="open-levels" type="button" class="start-link">Level viewer</button>
+          <span class="start-credit">A satire. No real professors were replaced.</span>
+        </footer>
       </section>
 
       <!-- Screen 2: level by seed -->
       <section id="level-screen" class="screen" hidden>
         <header class="toolbar">
-          <span>Player: <strong id="current-player"></strong></span>
-          <button id="change-name" type="button" class="link">Change name</button>
-          <button id="start-round" type="button">Lecture hall demo</button>
-          <button id="start-run" type="button">Play a round (rooms 1–5)</button>
-          <button id="start-online" type="button">Play online</button>
+          <button id="level-back" type="button" class="link">Back</button>
           <form id="seed-form" class="seed-form">
             <label for="seed">Seed</label>
             <input id="seed" name="seed" type="text" maxlength="64" placeholder="empty = random" />
