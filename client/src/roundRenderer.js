@@ -206,6 +206,8 @@ export class RoundRenderer {
     }
     // The room sign on the back wall.
     const [sx, sy] = this.pt(1, 0.18);
+    const signTexture = state.room?.number != null && this.tileTexture(`sign-${state.room.number}`, 1, 0);
+    if (!signTexture) {
     ctx.fillStyle = F.sign;
     ctx.fillRect(Math.round(sx), Math.round(sy), Math.ceil(4.6 * T), Math.ceil(0.64 * T));
     ctx.strokeStyle = F.wallEdge;
@@ -215,6 +217,7 @@ export class RoundRenderer {
     ctx.font = `bold ${Math.max(9, Math.round(0.36 * T))}px "Courier New", monospace`;
     ctx.textBaseline = 'middle';
     ctx.fillText((this.signText ?? '').toUpperCase(), Math.round(sx + 0.25 * T), Math.round(sy + 0.34 * T));
+    }
 
     // Desks (cover): top with a short front face.
     for (let ty = 0; ty < room.height; ty++) {
@@ -227,8 +230,15 @@ export class RoundRenderer {
       }
     }
 
+    // The coffee machine of the faculty kitchen (marker K, room 1): a static prop (KITCHEN-PROPS).
+    for (let ty = 0; ty < room.height; ty++) {
+      for (let tx = 0; tx < room.width; tx++) {
+        if (room.tiles[ty][tx] === TILE_CHARS.COFFEE_MACHINE) this.tileTexture('coffee-machine', tx, ty);
+      }
+    }
+
     if (state.server) this.flatServer(state.server, fx);
-    for (const c of state.chests.filter((x) => !x.taken)) this.chest(c);
+    for (const c of state.chests) this.chest(c);
     const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
     for (const a of order) this.flatActor(a, fx);
     for (const entry of fx.logout ?? []) this.logoutFigure(entry);
@@ -257,7 +267,8 @@ export class RoundRenderer {
     const [x, y] = this.pt((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
     const w = (b.maxX - b.minX) * T;
     const h = (b.maxY - b.minY) * T;
-    if (!assets.draw(ctx, 'server', 'flat', x, y, this.zoom)) {
+    const halfHealth = srv.hp <= TUNING.serverMaxHealth / 2 && assets.has('server-damaged', 'flat');
+    if (!assets.draw(ctx, halfHealth ? 'server-damaged' : 'server', 'flat', x, y, this.zoom, performance.now() / 1000)) {
       const sprite = SPRITES.server;
       const px = Math.max(2, Math.round(Math.min(w, h) / 8));
       sprite.rows.forEach((row, ry) =>
@@ -350,7 +361,7 @@ export class RoundRenderer {
     // Each Ally may have its own texture (ALLY-LOOK): ally-1 for a1, and so on, else the shared "ally".
     const own = kind === 'ally' ? `ally-${String(a.id).replace(/\D/g, '')}` : kind;
     const base = assets.has(own, 'flat') ? own : kind;
-    const key = this.stateKey(a, base);
+    const key = glitching && assets.has(`${base}-tell`, 'flat') ? `${base}-tell` : this.stateKey(a, base);
     if (this.texturedActor(key, x, y, { white: flash || hurt, glitching, phase })) return this.flatMuzzle(a, x, y, 2);
     const sprite = SPRITES[kind];
     const size = (kind === 'slide-bot' ? 1.3 : 1) * 0.86;
@@ -452,7 +463,8 @@ export class RoundRenderer {
     const { ctx } = this;
     const [x, y] = this.pt(c.x, c.y);
     const [tx, ty] = this.pt(Math.floor(c.x), Math.floor(c.y));
-    if (assets.draw(ctx, 'chest', 'flat', tx, ty, this.zoom)) return;
+    if (assets.draw(ctx, c.taken ? 'chest-empty' : 'chest', 'flat', tx, ty, this.zoom)) return;
+    if (c.taken) return;
     const r = 0.38 * 32 * this.zoom;
     ctx.fillStyle = C.chest;
     ctx.fillRect(x - r, y - r * 0.8, r * 2, r * 1.4);

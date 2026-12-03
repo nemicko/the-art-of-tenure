@@ -1422,6 +1422,209 @@
           1
         ]
       }
+    },
+    "server-damaged": {
+      "file": "server-damaged.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (server-damaged, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          64,
+          64
+        ],
+        "frames": 4,
+        "fps": 6,
+        "anchor": [
+          0.5,
+          0.63
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "sign-1": {
+      "file": "sign-1.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (sign-1, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          160,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "sign-2": {
+      "file": "sign-2.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (sign-2, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          160,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "sign-3": {
+      "file": "sign-3.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (sign-3, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          160,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "sign-4": {
+      "file": "sign-4.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (sign-4, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          160,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "sign-5": {
+      "file": "sign-5.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (sign-5, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          160,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
+    },
+    "chest-empty": {
+      "file": "chest-empty.png",
+      "kind": "tile",
+      "description": "Deckung (Tisch, Regal): Oberseite mit kurzer Vorderseite. Eine Kachel. (chest-empty, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          32,
+          32
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0,
+          0
+        ]
+      },
+      "iso": {
+        "frame": [
+          64,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          1
+        ]
+      }
     }
   }
 }

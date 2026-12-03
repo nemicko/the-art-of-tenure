@@ -46,4 +46,6 @@ test('the keys the renderer asks for beyond the base ones are listed in the mani
   }
   for (let room = 1; room <= 5; room++) assert.ok(keys.includes(`cover-${room}`), `cover-${room} missing`);
   for (const k of ['shot-player', 'shot-enemy', 'server', 'desk', 'chest']) assert.ok(keys.includes(k));
+  for (const k of ['ally-1-tell', 'ally-2-tell', 'ally-3-tell', 'coffee-machine', 'chest-empty', 'server-damaged']) assert.ok(keys.includes(k), `${k} missing`);
+  for (let room = 1; room <= 5; room++) assert.ok(keys.includes(`sign-${room}`), `sign-${room} missing`);
 });

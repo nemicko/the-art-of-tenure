@@ -21,3 +21,5 @@ The models are small voxel models (`data/*.js`) drawn by `kit.js` into 2D top-do
 The rules in `aim/tenure/gameplay/tenure.gameplay.aim` win over anything shown here.
 
 **Update (3 Dec 2026, branch `assets/strips`):** X5 and X7 are done. 30 new strips are exported: `*-walk`, `*-shoot`, `*-logout` for player, Allies 1 to 3, grunt, drone and slide-bot (enemy `-shoot` = attack, `-logout` = destroyed, drone `-walk` = move), `ally-N-tell`, `cover-1` to `cover-5` and `coffee-machine`. Known cut: kitchen counter, shelf, dean's desk, rack and coffee machine lose 7 to 12 px at the top, because a cover frame is one tile. Not used by the renderer yet: `ally-N-tell` and `coffee-machine` (Development, T18 and `client/src/props.js`).
+
+Also exported and drawn by the renderer (same branch): `sign-1` to `sign-5` (room signs, 160 × 32), `chest-empty`, `server-damaged` (Server at or below half health), and the `ally-N-tell` strips while an Ally glitches. `coffee-machine` is drawn on the K tile of room 1 as a static prop. Models without a key yet: held weapons, `flash-*`, `impact-*`, `*-spawn`, `*-hit`, `ally-N-jam`, `ally-N-expose`, `chest-open`, `door-*-opening`.
