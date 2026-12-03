@@ -169,11 +169,19 @@
           </aside>
           <canvas id="round-flat"></canvas>
           <div id="round-overlay" class="overlay" hidden>
-            <h2 id="round-outcome"></h2>
-            <p id="round-detail"></p>
-            <p id="round-submit" class="submit"></p>
-            <ol id="round-board" class="board"></ol>
-            <button id="round-restart" type="button">Again (R)</button>
+            <div class="oc-panel">
+              <div class="oc-col">
+                <p id="oc-tag" class="oc-tag"></p>
+                <h2 id="round-outcome"></h2>
+                <p id="round-detail"></p>
+                <dl id="oc-facts" class="oc-facts"></dl>
+                <p id="round-submit" class="submit"></p>
+                <ol id="round-board" class="board"></ol>
+                <button id="round-restart" type="button" class="tui-btn primary">Again (R)</button>
+                <p id="oc-version" class="oc-version"></p>
+              </div>
+              <div id="oc-reveal" class="oc-col" hidden></div>
+            </div>
           </div>
         </div>
         <footer class="legend">
