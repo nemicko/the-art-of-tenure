@@ -62,7 +62,7 @@ function goldChests(fixed, others, chestDraw) {
  *   singleRoom : the round ends when this room is cleared (the lecture hall demo)
  *   allies     : how many of the three Allies play (the lecture hall scene has none, DEMO-SCOPE)
  */
-export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false, allies = ALLY_IDS.length }) {
+export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, endless = false, impostorId, testMode = false, allies = ALLY_IDS.length }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
   const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen' && WEAPON_RARITY[w] === 'common'));
@@ -75,6 +75,8 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
     rng,
     roomsData,
     singleRoom,
+    endless, // ENDLESS-MODE: rooms come from the catalogue without end, every fifth is a boss room
+    lastType: 0,
     testMode, // a round started by a tester (TEST-MODE); its Result is never stored
     sabotageLog: [], // for every sabotage: id, room and the round time of its tell, effect and end or cancellation
     tick: 0,
@@ -129,17 +131,19 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
 /** Enters a room: draws its map (unless given), places the player, the enemies and the chest. */
 export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
   const { rng, roomsData } = state;
-  const variants = [...new Set(roomsData.rooms.filter((r) => r.room === number).map((r) => r.variant))];
+  const type = state.endless ? endlessType(state, number) : number; // the catalogue room; in an endless run `number` only counts
+  state.lastType = type;
+  const variants = [...new Set(roomsData.rooms.filter((r) => r.room === type).map((r) => r.variant))];
   const chosen = variant ?? rng.pick(variants);
   const flip = mirror ?? rng.chance(0.5);
-  let room = loadRoom(roomsData, number, chosen);
+  let room = loadRoom(state.endless ? withExit(roomsData, type, chosen) : roomsData, type, chosen);
   if (flip) room = mirrorRoom(room);
 
   const entrance = room.entrances[0];
   const startCell = room.playerStarts[0] ?? { x: entrance.x + 1, y: entrance.y };
   const start = tileCenter(startCell);
 
-  const types = enemies ?? fillBudget(rng, number);
+  const types = enemies ?? fillBudget(rng, number, type, state.endless);
   const free = room.spawns.filter((c) => distanceToCells(c, room.entrances.length ? room.entrances : [startCell]) >= 6);
   const spawns = shuffle(rng, free.length >= types.length ? free : room.spawns);
   const list = types.slice(0, spawns.length).map((type, i) => {
@@ -159,7 +163,7 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
   state.chests = room.chests.map((cell, i) => ({
     id: `c${number}-${i + 1}`,
     ...tileCenter(cell),
-    weapon: state.chestWeapons[number] ?? 'chalk-shotgun',
+    weapon: state.chestWeapons[type] ?? 'chalk-shotgun',
     taken: false,
   }));
   Object.assign(state.player, { x: start.x, y: start.y, aimX: start.x + 1, aimY: start.y });
@@ -169,7 +173,7 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
     Object.assign(a, { ...tileCenter(cell), aimX: start.x, aimY: start.y });
   });
   state.server = null;
-  if (number === FINAL_ROOM) {
+  if (type === FINAL_ROOM) {
     const cells = [];
     room.tiles.forEach((row, y) => [...row].forEach((c, x) => c === TILE_CHARS.SERVER && cells.push({ x, y })));
     const minX = Math.min(...cells.map((c) => c.x));
@@ -180,13 +184,13 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
       x: (minX + maxX) / 2,
       y: (minY + maxY) / 2,
       box: { minX, minY, maxX, maxY },
-      hp: TUNING.serverMaxHealth,
+      hp: Math.round(TUNING.serverMaxHealth * (state.endless ? 1 + 0.5 * (number / FINAL_ROOM - 1) : 1)), // each later boss has half of the first one's health more
       ringCooldown: TUNING.serverRingIntervalSeconds,
       rings: 0,
       dronesCalled: false,
     };
   }
-  state.events.push({ type: 'room-entered', room: number, variant: chosen, mirror: flip });
+  state.events.push({ type: 'room-entered', room: number, roomType: type, variant: chosen, mirror: flip });
 }
 
 /** BODY: the point itself, or the nearest point on the half-tile grid where a body of this radius enters no wall or cover. */
@@ -207,8 +211,34 @@ function mirrorRoom(room) {
   return loadRoom({ rooms: [{ room: room.number, variant: room.variant, idea: room.idea, tiles }] }, room.number, room.variant);
 }
 
-function fillBudget(rng, roomNumber) {
-  let budget = ROOM_PLAN.find((r) => r.number === roomNumber)?.threatBudget ?? 0;
+/** ENDLESS-MODE: every fifth room is the boss room, the others are drawn from the four other rooms, never the same twice in a row. */
+export function endlessType(state, number) {
+  if (number % FINAL_ROOM === 0) return FINAL_ROOM;
+  const options = ROOM_PLAN.filter((r) => r.number !== FINAL_ROOM && r.number !== state.lastType).map((r) => r.number);
+  return state.rng.pick(options);
+}
+
+/** ENDLESS-MODE: the boss room of the catalogue has no exit, so an endless run gets one opposite its entrance. */
+function withExit(roomsData, type, variant) {
+  if (type !== FINAL_ROOM) return roomsData;
+  return {
+    ...roomsData,
+    rooms: roomsData.rooms.map((r) => {
+      if (r.room !== type || r.variant !== variant) return r;
+      const tiles = r.tiles.map((row) => (row[0] === TILE_CHARS.ENTRANCE ? `${row.slice(0, -1)}${TILE_CHARS.EXIT}` : row));
+      return { ...r, tiles };
+    }),
+  };
+}
+
+/** The threat budget of a room: the plan for a round of five rooms, a rising one for an endless run. */
+function budgetOf(roomNumber, type, endless) {
+  if (!endless) return ROOM_PLAN.find((r) => r.number === roomNumber)?.threatBudget ?? 0;
+  return type === FINAL_ROOM ? 0 : Math.min(4 + 3 * (roomNumber - 1), 20);
+}
+
+function fillBudget(rng, roomNumber, type = roomNumber, endless = false) {
+  let budget = budgetOf(roomNumber, type, endless);
   const allowed = Object.entries(ENEMIES).filter(([, e]) => e.firstRoom <= roomNumber);
   const out = [];
   for (;;) {
@@ -309,7 +339,7 @@ export function step(state, controllers = {}) {
   state.roomTick += 1;
   state.tick += 1;
   state.time = state.tick * DT;
-  if (!state.outcome && roundTime(state) >= TUNING.timeLimitSeconds) finish(state, 'loss', 'timeLimit');
+  if (!state.outcome && !state.endless && roundTime(state) >= TUNING.timeLimitSeconds) finish(state, 'loss', 'timeLimit');
   return state;
 }
 
@@ -454,7 +484,7 @@ EFFECTS['weapon-jam'] = {
 // --- Exit lock, back shot and the closed exit to the final room (FRIENDLY-RISK) ---
 
 EFFECTS['exit-lock'] = {
-  applicable: (state) => state.exitOpen && !state.exitLocked && state.roomNumber < FINAL_ROOM,
+  applicable: (state) => state.exitOpen && !state.exitLocked && (state.endless || state.roomNumber < FINAL_ROOM),
   begin(state) {
     state.exitLocked = true;
     state.exitOpen = false; // the open exit closes and cannot be passed for the effect time
@@ -478,7 +508,7 @@ EFFECTS['back-shot'] = {
 /** The exit to the final room stays closed while the Impostor lives and has started too few sabotages. */
 export function exitHeldByImpostor(state) {
   const imp = state.allies.find((a) => a.id === state.impostorId);
-  return state.roomNumber === FINAL_ROOM - 1 && Boolean(imp) && state.sabotage.started < TUNING.minSabotagesBeforeFinal;
+  return (state.endless ? state.roomNumber % FINAL_ROOM === FINAL_ROOM - 1 : state.roomNumber === FINAL_ROOM - 1) && Boolean(imp) && state.sabotage.started < TUNING.minSabotagesBeforeFinal;
 }
 
 /** An Ally acts through its controller like every actor: it moves, aims and shoots (ALLIES). */
@@ -726,7 +756,7 @@ export function eligibleSabotages(state) {
       return (
         def.firstPlayable &&
         def.firstRoom <= state.roomNumber &&
-        (!def.finalRoomOnly || state.roomNumber === FINAL_ROOM) &&
+        (!def.finalRoomOnly || Boolean(state.server && state.server.hp > 0)) &&
         used.count < def.maxPerRound &&
         state.time - used.endTime >= def.cooldownSeconds &&
         (EFFECTS[id]?.applicable?.(state) ?? true)
@@ -893,9 +923,10 @@ function settle(state) {
   }
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
-  if (state.server && state.server.hp <= 0) finish(state, 'win', 'serverDestroyed'); // a win beats a loss in the same step
+  if (state.server && state.server.hp <= 0 && !state.endless) finish(state, 'win', 'serverDestroyed'); // a win beats a loss in the same step
   // The final room is cleared by destroying the Server (docs/tasks/T09), not by its enemies.
-  if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared && state.roomNumber !== FINAL_ROOM) {
+  const bossAlive = Boolean(state.server) && (!state.endless || state.server.hp > 0);
+  if (state.phase === 'playing' && state.enemies.length === 0 && !state.cleared && !bossAlive) {
     state.cleared = true;
     state.exitOpen = !state.exitLocked && !exitHeldByImpostor(state);
     state.roomsCleared += 1;

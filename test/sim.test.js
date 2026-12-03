@@ -5,7 +5,7 @@ import { botPlayer, idleController, scriptedController } from '../shared/control
 import { allyControllers } from '../shared/allyControllers.js';
 import { enemyControllers } from '../shared/enemyControllers.js';
 import { PROJECTIONS } from '../shared/projection.js';
-import { DT, PLAYER_ID, createRound, eligibleSabotages, exitHeldByImpostor, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
+import { DT, PLAYER_ID, createRound, enterRoom, eligibleSabotages, exitHeldByImpostor, inGreenZone, markerPosition, observe, roundTime, run, snapshot, step, timeLeft } from '../shared/sim.js';
 import { circleBlocked } from '../shared/room.js';
 import { ENEMIES, REPAIR, SABOTAGE, TUNING, WEAPONS } from '../shared/tuning.js';
 
@@ -1040,4 +1040,40 @@ test('M3: in every map of rooms 3 and 4 and from every spawn the slide-bot fits 
       }
     }
   }
+});
+
+test('ENDLESS-MODE: random catalogue rooms without end, every fifth is a boss room, the boss gets tougher', () => {
+  const s = createRound({ roomsData, seed: 'endless-test', endless: true });
+  const types = [];
+  const servers = [];
+  for (let n = 1; n <= 20; n++) {
+    if (n > 1) enterRoom(s, n);
+    types.push(s.room.number);
+    if (s.server) servers.push(s.server.hp);
+    if (n % 5 === 0) assert.ok(s.server && s.enemies.length === 0, `room ${n} is a boss room`);
+    else assert.ok(!s.server && s.room.number !== 5, `room ${n} is not`);
+    if (n > 1) assert.notEqual(types[n - 1], types[n - 2], 'never the same room twice in a row');
+    assert.ok(s.room.exits.length > 0, 'every room has an exit');
+  }
+  assert.deepEqual(servers, [1500, 2250, 3000, 3750]);
+  assert.ok(new Set(types).size >= 4, 'the catalogue is used');
+  const again = createRound({ roomsData, seed: 'endless-test', endless: true });
+  for (let n = 2; n <= 6; n++) enterRoom(again, n);
+  assert.equal(again.room.number, types[5], 'the same seed gives the same rooms');
+});
+
+test('ENDLESS-MODE: destroying a boss opens the exit instead of ending the run, and the time never runs out', () => {
+  const s = createRound({ roomsData, seed: 'endless-boss', endless: true });
+  enterRoom(s, 5);
+  s.cleared = false;
+  step(s, {});
+  assert.equal(s.exitOpen, false, 'the boss lives');
+  s.server.hp = 0;
+  step(s, {});
+  assert.equal(s.outcome, null);
+  assert.equal(s.exitOpen, true);
+  assert.equal(s.roomsCleared, 1);
+  s.penaltySeconds = 10000;
+  step(s, {});
+  assert.equal(s.outcome, null, 'no time limit');
 });
