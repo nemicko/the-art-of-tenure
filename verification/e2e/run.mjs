@@ -111,8 +111,10 @@ async function session(base, { seed } = {}) {
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && pageErrors.push(`${base}: console: ${m.text()}`));
     step = 'load the page';
     await page.goto(`${base}/?debug${seed ? `&seed=${encodeURIComponent(seed)}` : ''}`);
-    step = 'show the level screen (#level-screen)';
-    await page.waitForSelector('#level-screen:not([hidden])', { timeout: 15000 });
+    // With a stored Alias the first screen is the start screen of View StartScreen (tenure.rotation_4 LANDING);
+    // the level screen is no longer the first screen.
+    step = 'show the start screen with its actions (#start-actions, #start-run)';
+    await page.waitForSelector('#start-actions:not([hidden]) #start-run', { timeout: 15000 });
     step = 'start a run (#start-run)';
     await page.click('#start-run');
     step = 'start a round (window.tenureRound.state.room with ?debug)';
