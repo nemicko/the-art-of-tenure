@@ -110,9 +110,10 @@ async function session(base, { seed } = {}) {
     page.on('pageerror', (e) => pageErrors.push(`${base}: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && pageErrors.push(`${base}: console: ${m.text()}`));
     step = 'load the page';
-    await page.goto(`${base}/?debug${seed ? `&seed=${encodeURIComponent(seed)}` : ''}`);
-    step = 'show the level screen (#level-screen)';
-    await page.waitForSelector('#level-screen:not([hidden])', { timeout: 15000 });
+    // ?nointro skips the loading show; the start screen then offers #start-run (View StartScreen).
+    await page.goto(`${base}/?debug&nointro${seed ? `&seed=${encodeURIComponent(seed)}` : ''}`);
+    step = 'show the start screen (#start-run)';
+    await page.waitForSelector('#start-run', { state: 'visible', timeout: 15000 });
     step = 'start a run (#start-run)';
     await page.click('#start-run');
     step = 'start a round (window.tenureRound.state.room with ?debug)';
@@ -387,8 +388,21 @@ function caseWeapons(run, base) {
   const first = rec.weaponTrace[0];
   c.check('the player starts with the red-pen alone', first && first.weapons[0] === 'red-pen' && !first.weapons[1], first?.weapons, '["red-pen", empty]');
   const pickups = rec.events.filter((e) => e.type === 'pickup');
-  const others = Object.keys(model.weapons).filter((w) => w !== 'red-pen').sort();
-  c.check('the other weapons are found in the chests of rooms 2 and 3', pickups.length === 2 && pickups[0].inRoom === 2 && pickups[1].inRoom === 3 && pickups.map((p) => p.weapon).sort().join() === others.join(), pickups.map((p) => ({ room: p.inRoom, weapon: p.weapon })), `rooms 2 and 3 hold ${others.join(' and ')}`);
+  // WEAPON-CHOICE with WEAPON-RARITY and CHEST-ROULETTE: each chest of rooms 2 and 3 holds one of the
+  // common weapons, or with a small chance the gold one; two gold chests in one round are not possible.
+  const gold = model.goldWeapons;
+  const others = Object.keys(model.weapons).filter((w) => w !== 'red-pen' && !gold.includes(w)).sort();
+  const found = pickups.map((p) => p.weapon);
+  const goldFound = found.filter((w) => gold.includes(w));
+  const chestsOk =
+    pickups.length === 2 && pickups[0].inRoom === 2 && pickups[1].inRoom === 3 &&
+    new Set(found).size === 2 && found.every((w) => others.includes(w) || gold.includes(w)) &&
+    goldFound.length <= 1 && (goldFound.length === 1 || found.slice().sort().join() === others.join());
+  c.check('the other weapons are found in the chests of rooms 2 and 3', chestsOk, pickups.map((p) => ({ room: p.inRoom, weapon: p.weapon })), `rooms 2 and 3 hold ${others.join(' and ')}${gold.length ? `, or one of them ${gold.join(' or ')} (gold, CHEST-ROULETTE)` : ''}`);
+  if (gold.length) {
+    const outside = rec.weaponTrace.filter((t) => t.weapons.some((w) => gold.includes(w)) && !rec.events.some((e) => e.type === 'pickup' && gold.includes(e.weapon) && e.tick <= t.tick));
+    c.check('a gold weapon appears nowhere but in a chest', outside.length === 0, outside.length ? outside[0].weapons : 'only from a chest', `${gold.join(' and ')} only from a chest (WEAPON-RARITY)`);
+  }
   c.check('at most two weapons are carried', rec.maxWeapons <= 2, { maxCarried: rec.maxWeapons }, '≤ 2');
   const p3 = pickups.find((p) => p.inRoom === 3);
   if (p3) {
@@ -402,7 +416,13 @@ function caseWeapons(run, base) {
 
   const fired = {};
   const fires = rec.events.filter((e) => e.type === 'fire');
+  // Every weapon carried in this round fires as stated; a weapon of Record Weapon that this seed did not
+  // put in a chest cannot be fired and is listed as not drawn.
+  const carried = new Set(['red-pen', ...found]);
+  const notDrawn = Object.keys(model.weapons).filter((id) => !carried.has(id));
+  if (notDrawn.length) c.settings.notDrawn = notDrawn;
   for (const [id, w] of Object.entries(model.weapons)) {
+    if (!carried.has(id)) continue;
     const shots = rec.shots.filter((x) => x.owner === 'player' && x.weapon === id);
     const byTick = {};
     for (const x of shots) (byTick[x.firstTick] ??= []).push(x);
