@@ -501,6 +501,13 @@ export class RoundGame {
         this.fx.flash.server = 0.1;
         this.serverAnimation('server-hit', false);
       } else if (ev.type === 'server-ring') this.serverAnimation('server-ring', true);
+      else if (ev.type === 'server-volley') {
+        this.serverAnimation('server-call', true);
+        this.say('Server: Targeted feedback incoming');
+      } else if (ev.type === 'server-scatter') {
+        this.serverAnimation('server-ring', true);
+        this.say('Server: Please enjoy a spread of opinions');
+      }
       else if (ev.type === 'server-calls-drones') {
         this.serverAnimation('server-call', true);
         this.say('Server: To support you, two colleagues from the chatbot department have been called in.');

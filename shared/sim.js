@@ -661,21 +661,49 @@ function hitServer(state, srv, shot) {
   }
 }
 
-/** The Server fires a ring of shots at the stated interval (SERVER-LAST, Record Tuning). */
+/**
+ * The Server attacks at the stated interval (SERVER-LAST, SERVER-ATTACKS): the first time with a ring, then with a ring, a
+ * salvo at the player or a scatter in random directions, never the same twice in a row. The draw comes from the seed, the room
+ * and the number of the attack, so no other random state is touched.
+ */
 function actServer(state) {
   const srv = state.server;
   if (srv.hp <= 0 || state.outcome) return;
+  srv.pending ??= [];
+  srv.attacks ??= 0;
+  for (const p of srv.pending) p.in -= DT;
+  const due = srv.pending.filter((p) => p.in <= 1e-9);
+  srv.pending = srv.pending.filter((p) => p.in > 1e-9);
+  for (const p of due) {
+    const angle = p.angle ?? Math.atan2(state.player.y - srv.y, state.player.x - srv.x); // a salvo shot aims where the player is now
+    const damage = p.kind === 'volley' ? TUNING.serverVolleyDamage : TUNING.serverScatterDamage;
+    addShot(state, SERVER_ID, srv.x, srv.y, angle, SERVER_SHOT_SPEED, damage, SERVER_SHOT_RANGE);
+  }
   srv.ringCooldown -= DT;
   if (srv.ringCooldown > 0) return;
   srv.ringCooldown += TUNING.serverRingIntervalSeconds;
-  const n = TUNING.serverRingShots;
-  const turn = (srv.rings % 2) * (Math.PI / n); // every second ring is turned, so there is a gap to step through
-  for (let i = 0; i < n; i++) {
-    const angle = turn + (i * 2 * Math.PI) / n;
-    addShot(state, SERVER_ID, srv.x, srv.y, angle, SERVER_SHOT_SPEED, TUNING.serverRingDamage, SERVER_SHOT_RANGE);
+  const draw = createRng(hashSeed(`${state.seed}:server-attack:${state.roomNumber}:${srv.attacks}`));
+  const options = srv.attacks === 0 ? ['ring'] : ['ring', 'volley', 'scatter'].filter((k) => k !== srv.lastAttack);
+  const kind = draw.pick(options);
+  srv.attacks += 1;
+  srv.lastAttack = kind;
+  if (kind === 'volley') {
+    for (let i = 0; i < TUNING.serverVolleyShots; i++) srv.pending.push({ kind, in: i * TUNING.serverVolleyGapSeconds });
+    state.events.push({ type: 'server-volley', x: srv.x, y: srv.y });
+  } else if (kind === 'scatter') {
+    const n = TUNING.serverScatterShots;
+    for (let i = 0; i < n; i++) srv.pending.push({ kind, in: (i * TUNING.serverScatterSeconds) / n, angle: draw.next() * 2 * Math.PI });
+    state.events.push({ type: 'server-scatter', x: srv.x, y: srv.y });
+  } else {
+    const n = TUNING.serverRingShots;
+    const turn = (srv.rings % 2) * (Math.PI / n); // every second ring is turned, so there is a gap to step through
+    for (let i = 0; i < n; i++) {
+      const angle = turn + (i * 2 * Math.PI) / n;
+      addShot(state, SERVER_ID, srv.x, srv.y, angle, SERVER_SHOT_SPEED, TUNING.serverRingDamage, SERVER_SHOT_RANGE);
+    }
+    srv.rings += 1;
+    state.events.push({ type: 'server-ring', x: srv.x, y: srv.y });
   }
-  srv.rings += 1;
-  state.events.push({ type: 'server-ring', x: srv.x, y: srv.y });
 }
 
 function hitEnemy(state, enemy, shot) {

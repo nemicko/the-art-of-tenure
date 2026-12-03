@@ -920,7 +920,7 @@ test('player and Ally shots damage the Server and end at it', () => {
   assert.ok(s.server.hp < hp, 'an Ally shoots at the Server');
 });
 
-test('the Server fires a ring of 8 shots every 3 seconds, which hurt only the player', () => {
+test('the Server fires a ring of 8 shots every 3 seconds, starting with a ring; its shots hurt only the player', () => {
   const s = serverRoom();
   s.player.x = s.server.x - 6; s.player.y = s.server.y + 4;
   s.allies.forEach((a) => { a.x = s.server.x + 4; a.y = s.server.y; });
@@ -929,13 +929,13 @@ test('the Server fires a ring of 8 shots every 3 seconds, which hurt only the pl
   for (let i = 0; i < 60 * 10; i++) {
     step(s, {});
     for (const e of s.events.splice(0)) {
-      if (e.type === 'server-ring') rings.push(s.time);
+      if (['server-ring', 'server-volley', 'server-scatter'].includes(e.type)) rings.push(s.time);
       if (e.type === 'player-hit') hurt += 1;
     }
   }
-  assert.ok(rings.length >= 2 && rings.length <= 3, `${rings.length} rings`);
+  assert.ok(rings.length >= 2 && rings.length <= 3, `${rings.length} attacks`);
   assert.ok(Math.abs(rings[1] - rings[0] - TUNING.serverRingIntervalSeconds) < 0.05);
-  assert.equal(TUNING.playerMaxHealth - s.player.hp, hurt * TUNING.serverRingDamage, 'every hit is 8');
+  assert.ok(TUNING.playerMaxHealth - s.player.hp <= hurt * TUNING.serverRingDamage, 'no hit is more than 8');
   for (const a of s.allies) assert.equal(a.hp, TUNING.allyMaxHealth);
 });
 
@@ -1076,4 +1076,29 @@ test('ENDLESS-MODE: destroying a boss opens the exit instead of ending the run, 
   s.penaltySeconds = 10000;
   step(s, {});
   assert.equal(s.outcome, null, 'no time limit');
+});
+
+test('SERVER-ATTACKS: the Server opens with a ring, then mixes ring, salvo at the player and random scatter, never one twice in a row', () => {
+  const s = createRound({ roomsData, seed: 'boss-attacks', roomNumber: 5 });
+  s.roomTick = 999;
+  s.player.hp = 1e9;
+  const kinds = [];
+  const shotsBy = { 'server-volley': [], 'server-scatter': [] };
+  let last = null;
+  for (let i = 0; i < 30 * 60; i++) {
+    step(s, {});
+    for (const e of s.events.splice(0)) {
+      if (['server-ring', 'server-volley', 'server-scatter'].includes(e.type)) { kinds.push(e.type); last = e.type; }
+    }
+    s.player.hp = 1e9;
+    for (const sh of s.shots) if (sh.owner === 'server' || sh.owner.startsWith?.('s')) { if (last && shotsBy[last]) shotsBy[last].push(Math.atan2(sh.dy, sh.dx)); }
+  }
+  assert.equal(kinds[0], 'server-ring');
+  for (let i = 1; i < kinds.length; i++) assert.notEqual(kinds[i], kinds[i - 1]);
+  assert.ok(kinds.includes('server-volley') && kinds.includes('server-scatter'), kinds.join());
+  const again = createRound({ roomsData, seed: 'boss-attacks', roomNumber: 5 });
+  again.roomTick = 999;
+  const kinds2 = [];
+  for (let i = 0; i < 30 * 60; i++) { step(again, {}); again.player.hp = 1e9; for (const e of again.events.splice(0)) if (e.type.startsWith('server-') && ['ring', 'volley', 'scatter'].some((k) => e.type === `server-${k}`)) kinds2.push(e.type); }
+  assert.deepEqual(kinds2, kinds, 'the same seed gives the same attacks');
 });

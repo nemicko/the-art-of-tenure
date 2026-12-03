@@ -31,6 +31,7 @@ The player-facing actions and outcomes within one round: fighting through rooms,
 - **LEVEL-CURVE** — The rooms follow the idea in Record RoomPlan: learn, first doubt, loss of sight, hardest fight and last chance to accuse, finale. There is no fight until the player has entered a room and its entrance has closed. — from: proposed by Claude, 2026-12-02
 - **ROOM-LOCK** — The exit of a room opens only after all its enemies are defeated. Clearing a room gives the player the heal in Record Tuning, up to the maximum health. — from: proposed by Claude, 2026-12-02
 - **SERVER-LAST** — The Server is in the final room and can take damage only there. Its health is visible whenever the player is in the final room. It fires a ring of shots and calls two drones once at half health, with the values in Record Tuning. A ring shot flies with serverShotSpeedTilesPerSec and ends at the first wall, cover, chest or body of the player, or after serverShotRangeTiles. — from: proposed by Claude, 2026-12-02; amended by Game Design, 2026-12-02 (handoff P8); shot speed and range added, proposed by Management, 2026-12-03 (tenure.rotation_4 M2)
+- **SERVER-ATTACKS** (proposed) — Besides its ring, the Server uses two more attacks: at each attack time (the ring interval) it picks one of the three at random, never the same one twice in a row. The salvo fires serverVolleyShots shots at the player one after another, every serverVolleyGapSeconds, each aimed at where the player is at that moment, damage serverVolleyDamage. The scatter fires serverScatterShots shots over serverScatterSeconds, each in a random direction, damage serverScatterDamage. The draw comes from the seed of the round, not from other random state. Every attack has a tell the player can see (the Server animation of its strip) and a sound. None of it applies outside the final room or a boss room (ENDLESS-MODE). — from: proposed by Claude, 2026-12-03 (Development · Assets, on request of the group); Game Design confirms the numbers
 - **HEALTH-PACK** (proposed) — A defeated enemy leaves a health pack with the chance healthPackDropPercent in Record Tuning, drawn from the seed of the round and the enemy so that the same round always drops the same packs. The pack lies where the enemy was defeated, drawn as a cup of coffee. When the centre of the player comes within twice bodyRadiusTiles of the pack, the player regains healthPackHeal, up to the maximum health, and the pack is gone. Allies cannot take it, and it stays only until the room is left. It is no weapon, changes no time and no sabotage, and the room-clear heal of roomClearHeal stays as it is. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms 20 health and 20 %
 - **PET-CAT** (proposed) — A cat runs behind the player through every room of a round, drawn from above like the figures, and sits still when the player stands still. It is only a look: it has no body (BODY), is no target (TARGETS), stops no shot and no enemy, takes no damage, and nothing in the round, the results or the verification reads it. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms
 - **WEAPON-RARITY** (proposed) — Every weapon of Record Weapon has a rarity, common or gold. The red-pen, the chalk-shotgun and the citation-gun are common; the beer-bottle is gold and looks like a golden bottle of beer. A gold weapon does not appear anywhere but in a chest. — from: proposed by Development (assets), 2026-12-03, at the request of the human; Game Design confirms the values
@@ -129,6 +130,18 @@ value: decimal required min(0)
   - value: 8
 - **serverRingIntervalSeconds** — Seconds between two rings.
   - value: 3
+- **serverVolleyShots** — Proposed (SERVER-ATTACKS). Shots of one volley, the salvo of the Server, aimed one after another at the player.
+  - value: 5
+- **serverVolleyDamage** — Proposed (SERVER-ATTACKS). Damage of one volley shot.
+  - value: 6
+- **serverVolleyGapSeconds** — Proposed (SERVER-ATTACKS). Seconds between two shots of one volley.
+  - value: 0.2
+- **serverScatterShots** — Proposed (SERVER-ATTACKS). Shots of one scatter attack of the Server, each in a random direction.
+  - value: 14
+- **serverScatterDamage** — Proposed (SERVER-ATTACKS). Damage of one scatter shot.
+  - value: 5
+- **serverScatterSeconds** — Proposed (SERVER-ATTACKS). Seconds over which one scatter attack fires its shots.
+  - value: 1.4
 - **bodyRadiusTiles** — Radius of the body of the player, an Ally, a grunt or a drone, in tiles.
   - value: 0.4
 - **playerShotSpeedTilesPerSec** — Speed of a shot or pellet of the player in tiles per second.
