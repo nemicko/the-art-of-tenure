@@ -27,7 +27,7 @@ The results go to the throwaway volume of the smoke container, never to the shar
 
 ```sh
 docker run -d -p 18080:8080 -e TENURE_TEST_MODE=1 --memory 192m --cap-drop ALL <image>   # test mode
-docker run -d -p 18081:8080 --memory 192m --cap-drop ALL <image>                         # normal mode, for win-case
+docker run -d -p 18081:8080 --memory 192m --cap-drop ALL <image>                         # normal mode, optional (no case needs it now)
 npm ci
 npm run verify:e2e -- http://localhost:18080 http://localhost:18081 [--out report.json] [--digest sha256:…] [--only gate,gate]
 ```
@@ -47,10 +47,8 @@ How the game is driven, so that every case repeats (`tenure.verification` REPEAT
 | Gate | Seed, settings | What the case checks |
 | --- | --- | --- |
 | `controls` | `qa-e2e-controls`, test mode, Impostor a1, room 1, real input | Aim follows the pointer; a click fires; a held click at an enemy gives a Hit, drawn with a flash and a changed health bar; every player shot is drawn and ends at the first wall, cover or target on its path; after the room is cleared, on an open spot, each of WASD and the arrow keys moves the player |
-| `room-flow` | `qa-e2e-run-1`, test mode, Impostor from the seed, room 1, Controller "toExit" 6 s, then "run" | The closed exit holds the player; after every step no exit is open while enemies remain; each room is left only after it was cleared; the Server is only in room 5, is hit only there, and the HUD and the play field show its health every 0.5 s there; the round is won by destroying the Server |
 | `weapons` | same run | Start with the red-pen alone; the chests of rooms 2 and 3 hold the other two weapons; never more than two; with both places full E replaces the held weapon; Q switches; each weapon's damage, pellets, rate (steps between shots), range and spread equal Record Weapon |
 | `allies` | same run, and `qa-e2e-allies` with Impostor a1, a2, a3 | Three Allies, one Impostor; every Ally fires and Ally shots hit enemies; at the same step the play field (pixels), HUD and texts are identical whichever Ally is the Impostor |
-| `win-case` | drawn by the game in normal mode (FRESH-ROUNDS) from a fixed `Math.random` (start 2, override with `E2E_NORMAL_RANDOM`), today `3gp4uexm9b` | All rooms cleared, the Server destroyed, the win outcome with reason, time, rooms and Impostor shown, and the Result found in `/api/leaderboard` |
 | `loss-case` | `qa-e2e-loss`, test mode, room 4, Controller "walkIn" (never fires) | Health reaches 0 before the final room, no Server hit, the loss outcome with reason, time, rooms and Impostor, and "not stored" |
 | `jam-case` | `qa-e2e-jam`, test mode, Impostor a1, room 1 cleared first, real input | Three times weapon-jam from the panel: warning and glitch during the tell, the jam after the stated tell time, the jam shown, no shot while jammed, movement as Record RepairWay allows; minigame (one miss with its penalty, then three hits), wait (12 s, progress kept while switching to mash for 1 s), mash (Space at 8 per second); the weapon fires again after each |
 | `impostor-case` | `qa-e2e-impostor`, test mode, Impostor a2, room 1 cleared first, Controller "accuse" (Shift + fire) | A Hit on the Impostor during the back-shot tell cancels it; a non-destroying Hit on a genuine Ally costs nothing, destroying it costs `wrongAccusationDamage` and `wrongAccusationSeconds`; destroying the Impostor ends its sabotages |

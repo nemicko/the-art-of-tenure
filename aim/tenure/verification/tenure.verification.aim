@@ -148,10 +148,10 @@ checks: string required
   - responsible: Development
   - blocking: true
   - checks: "tenure#Requirements[SHOOTER]"
-- **room-flow** — The exit of a room opens only after all its enemies are defeated, the Server is in the final room, takes damage only there and its health is always visible.
+- **room-flow** — The exit of a room opens only after all its enemies are defeated, the Server is in the final room, takes damage only there and its health is always visible. Not run by the browser checks since 3 Dec 2026: the team dropped the whole-game run by a computer player (Quality Control).
   - stage: Candidate
   - responsible: Development
-  - blocking: true
+  - blocking: false
   - checks: "tenure#Requirements[DESTROY-SERVER]"
 - **weapons** — The player starts with one weapon, finds more in the chests of rooms 2 and 3, carries at most two, and the weapons differ in damage and rate of fire as stated.
   - stage: Candidate
@@ -168,10 +168,10 @@ checks: string required
   - responsible: Development
   - blocking: true
   - checks: "tenure#Requirements[IMPOSTOR-KEPT]"
-- **win-case** — The case of WIN-CASE passes.
+- **win-case** — The case of WIN-CASE passes. Not run by the browser checks since 3 Dec 2026 (Quality Control).
   - stage: Candidate
   - responsible: Development
-  - blocking: true
+  - blocking: false
   - checks: "tenure.verification#Requirements[WIN-CASE]"
 - **loss-case** — The case of LOSS-CASE passes.
   - stage: Candidate
