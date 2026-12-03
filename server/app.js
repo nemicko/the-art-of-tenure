@@ -20,24 +20,32 @@ export function createApp({ db, version = 'dev', testMode = false }) {
   app.use(express.json({ limit: '16kb' }));
 
   app.get('/api/health', (_req, res) => {
+    // ONLINE-STORE: not ready until the database is reached.
+    if (db.ready === false) return res.status(503).json({ ok: false, version, error: 'The database is not reached yet.' });
     res.json({ ok: true, version, generatorVersion: GENERATOR_VERSION });
   });
 
   // What the browser may offer: test mode is switched on only by the environment of the server (TEST-MODE).
   app.get('/api/config', (_req, res) => res.json({ testMode, online: true }));
 
+  // Nothing that needs the store works before it is reached.
+  app.use(['/api/players', '/api/aliases', '/api/results', '/api/leaderboard', '/api/levels'], (_req, res, next) => {
+    if (db.ready === false) return res.status(503).json({ error: 'The game server is not ready yet.' });
+    next();
+  });
+
   // --- Players (name input) ------------------------------------------------
 
-  app.post('/api/players', (req, res) => {
+  app.post('/api/players', async (req, res) => {
     const error = validatePlayerName(req.body?.name);
     if (error) return res.status(400).json({ error });
-    const { player, created } = db.findOrCreatePlayer(normalizePlayerName(req.body.name));
+    const { player, created } = await db.findOrCreatePlayer(normalizePlayerName(req.body.name));
     res.status(created ? 201 : 200).json(player);
   });
 
-  app.get('/api/players/:id', (req, res) => {
+  app.get('/api/players/:id', async (req, res) => {
     const id = Number(req.params.id);
-    const player = Number.isInteger(id) ? db.getPlayer(id) : null;
+    const player = Number.isInteger(id) ? await db.getPlayer(id) : null;
     if (!player) return res.status(404).json({ error: 'Player not found.' });
     res.json(player);
   });
@@ -47,25 +55,25 @@ export function createApp({ db, version = 'dev', testMode = false }) {
   const publicResult = ({ id, ...rest }) => rest; // the leaderboard shows every field except the id
 
   // RegisterAlias: the browser receives the secret key once; the hash is never returned.
-  app.post('/api/aliases', (req, res) => {
+  app.post('/api/aliases', async (req, res) => {
     const alias = normalizePlayerName(req.body?.alias);
     const error = validatePlayerName(alias);
     if (error) return res.status(400).json({ error });
     const key = randomBytes(24).toString('base64url');
-    if (!db.registerAlias(alias, hashKey(key))) {
+    if (!(await db.registerAlias(alias, hashKey(key)))) {
       return res.status(409).json({ error: 'This alias is already taken.' });
     }
     res.status(201).json({ alias, key });
   });
 
   // SubmitResult: checked, then stored once and never changed.
-  app.post('/api/results', (req, res) => {
+  app.post('/api/results', async (req, res) => {
     if (testMode) {
       // Rounds of a tester never reach the shared leaderboard.
       return res.status(403).json({ error: 'No results are stored in test mode.', check: 'test-mode' });
     }
     const body = req.body ?? {};
-    const player = typeof body.alias === 'string' ? db.getAlias(normalizePlayerName(body.alias)) : null;
+    const player = typeof body.alias === 'string' ? await db.getAlias(normalizePlayerName(body.alias)) : null;
     if (!player || typeof body.key !== 'string' || !keyMatches(body.key, player.keyHash)) {
       return res.status(403).json({ error: 'Alias or key do not match.', check: 'alias-key' });
     }
@@ -75,55 +83,63 @@ export function createApp({ db, version = 'dev', testMode = false }) {
     const failed = checkResult(body, { generatorVersion: GENERATOR_VERSION });
     if (failed) return res.status(400).json({ error: failed.message, check: failed.check });
 
-    const known = db.getResult(body.id);
-    if (known) {
-      // The same Result again (a retry after a lost answer) stores nothing new.
+    // The same Result again (a retry after a lost answer) stores nothing new.
+    const answerKnown = async (known) => {
       if (known.alias.toLowerCase() === player.alias.toLowerCase() && sameResult(known, body)) {
-        return res.status(200).json({ result: publicResult(known), place: placeOf(db, body.id) });
+        return res.status(200).json({ result: publicResult(known), place: await placeOf(db, body.id) });
       }
       return res.status(409).json({ error: 'This result id is already used.', check: 'submit-once' });
+    };
+    const known = await db.getResult(body.id);
+    if (known) return answerKnown(known);
+    let stored;
+    try {
+      stored = await db.insertResult({ ...body, alias: player.alias });
+    } catch (err) {
+      const first = await db.getResult(body.id); // another request with this id was faster
+      if (first) return answerKnown(first);
+      throw err;
     }
-    const stored = db.insertResult({ ...body, alias: player.alias });
-    res.status(201).json({ result: publicResult(stored), place: placeOf(db, body.id) });
+    res.status(201).json({ result: publicResult(stored), place: await placeOf(db, body.id) });
   });
 
-  app.get('/api/leaderboard', (req, res) => {
+  app.get('/api/leaderboard', async (req, res) => {
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
-    res.json({ results: db.leaderboard(limit).map(publicResult) });
+    res.json({ results: (await db.leaderboard(limit)).map(publicResult) });
   });
 
   // --- Levels ---------------------------------------------------------------
 
   /** Loads a level from the database, or generates and stores it. */
-  const loadOrGenerate = (seed) => {
-    const stored = db.getLevel(seed, GENERATOR_VERSION);
+  const loadOrGenerate = async (seed) => {
+    const stored = await db.getLevel(seed, GENERATOR_VERSION);
     if (stored) return stored;
     const level = generateLevel(seed);
-    db.saveLevel(level);
+    await db.saveLevel(level);
     return level;
   };
 
-  app.get('/api/levels', (_req, res) => {
-    res.json(db.listLevels());
+  app.get('/api/levels', async (_req, res) => {
+    res.json(await db.listLevels());
   });
 
   // Body: { seed?: string }. Without a seed a random one is chosen.
-  app.post('/api/levels', (req, res) => {
+  app.post('/api/levels', async (req, res) => {
     const raw = req.body?.seed;
     const seed = raw === undefined || raw === null || raw === '' ? randomSeed() : raw;
     if (!isValidSeed(seed)) return res.status(400).json({ error: seedError(seed) });
-    res.status(201).json(loadOrGenerate(normalizeSeed(seed)));
+    res.status(201).json(await loadOrGenerate(normalizeSeed(seed)));
   });
 
   // ?format=json (default) or ?format=xml; ?download=1 to save as a file.
-  app.get('/api/levels/:seed', (req, res) => {
+  app.get('/api/levels/:seed', async (req, res) => {
     const { seed } = req.params;
     if (!isValidSeed(seed)) return res.status(400).json({ error: seedError(seed) });
     const format = String(req.query.format ?? 'json').toLowerCase();
     if (!LEVEL_FORMATS.includes(format)) {
       return res.status(400).json({ error: `Format muss eines von ${LEVEL_FORMATS.join(', ')} sein.` });
     }
-    const level = loadOrGenerate(normalizeSeed(seed));
+    const level = await loadOrGenerate(normalizeSeed(seed));
     res.type(contentTypeFor(format));
     if (req.query.download) {
       res.attachment(`level-${level.seed}-v${level.generatorVersion}.${format}`);
@@ -152,8 +168,8 @@ export function createApp({ db, version = 'dev', testMode = false }) {
 }
 
 /** The place of a Result in the leaderboard, starting at 1. */
-function placeOf(db, id) {
-  const index = db.leaderboard(100000).findIndex((r) => r.id === id);
+async function placeOf(db, id) {
+  const index = (await db.leaderboard(100000)).findIndex((r) => r.id === id);
   return index + 1;
 }
 
