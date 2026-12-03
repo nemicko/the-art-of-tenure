@@ -14,7 +14,6 @@ query ($owner: String!, $name: String!, $number: Int!) {
       repository { nameWithOwner }
       labels(first: 100) { nodes { name } }
       userContentEdits(first: 1) { totalCount }
-      timelineItems(itemTypes: [RENAMED_TITLE_EVENT], first: 1) { totalCount }
     }
   }
 }
