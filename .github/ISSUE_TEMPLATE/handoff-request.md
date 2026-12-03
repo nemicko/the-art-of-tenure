@@ -5,7 +5,7 @@ title: "Handoff <row id>: <what> for <package id>"
 labels: handoff
 ---
 
-<!-- Add the label of the role that must give: development-assets, development-online, quality-control, deployment or management. -->
+<!-- Add the label of the role that must give: development-assets, development-online, quality-control, deployment, management or game-design. -->
 <!-- One issue per row of Record Handoff. Do not open a second one for the same row. -->
 
 | | |

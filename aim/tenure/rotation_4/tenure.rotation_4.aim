@@ -12,7 +12,7 @@ owner: "Management"
 
 The goal of rotation 4: one image built from `main` passes every blocking gate of the stages Build and Candidate in `tenure.verification#Record:QualityGate`, is delivered to the shared browser URL and passes the Delivery gates there. On top of that, every texture key has its file, online rounds run on the agreed store, and Quality Control's checks run automatically. The rotation ends when Management records that result in the Process CloseRotation below.
 
-Five roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment** and **Management**. No group holds Game Design or Architect in this rotation. Management takes their open decisions (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
+Six roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment**, **Management** and **Game Design** (proposed, GAME-DESIGN-ROLE). No group holds Architect in this rotation. Management takes the open decisions of Architect and Game Design (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
 
 **Baseline**, seen by Management on 2026-12-03. This is not a Quality Control Evidence.
 - `main` is at `668e2e12323c`. Build image is green, and `ghcr.io/nemicko/the-art-of-tenure:668e2e12323c` exists. There is no `latest` tag.
@@ -42,6 +42,7 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **NO-WAIT-FOR-MANAGEMENT** — No role waits for Management to continue. A change inside the `area` of its package merges when the automatic check of AUTO-OVERSIGHT shows no error and the human agrees (AGENTS.md rule 9); Management reviews it afterwards from the overview. Only these wait for Management, and Management answers them the same day: a change to a shared file of FILE-AREAS other than the status of its own package and Handoff rows, a change that contradicts another role's intent, and a proposal to the root intent (AGENTS.md rules 2 and 5). — from: Management, 2026-12-03
 - **BRANCH-NAME** — A branch is named `<role>/<package id>-<short name>` with the id of its work package of Record WorkPackage right after the slash, for example `development/O3-online-gates`, `quality/Q2-smoke-script` or `management/M2-remove-iso`. The automatic check reads the package from the branch name. A branch without a package id is reported, never refused. — from: Management, 2026-12-03
 - **AUTO-OVERSIGHT** — Management does not look at everything by hand. The workflow `.github/workflows/rotation-check.yml` runs `scripts/rotation-status.js`, which reads Record WorkPackage, Record Handoff and Record Decision of this intent. (a) On every pull request it fails only for an error in these records: an unknown id, a dependency loop, a `depends` that crosses roles without a Handoff row, a package set to Done while a Handoff row it gives is below `Ready`, or a Handoff row whose giver package belongs to another role. It lists, without failing, the changed files outside the `area` of the package. (b) Twice a day and on request it opens or updates one issue labelled `management` ("Management overview") that lists the errors, the rows to request now, the rows to receive, the packages to unblock and the open pull requests. A change of a status is therefore seen without anybody asking for it (DAILY-SYNC). — from: Management, 2026-12-03
+- **GAME-DESIGN-ROLE** — A group holds the role Game Design in rotation 4. It owns the look of the game outside the round in Style ServerRoom: the logo, the loading screen and the start screen, and the logo banner for the README. Further screens outside the round come to it only as a package that Management adds. It works in the packages of Record WorkPackage with role GameDesign and proposes their rules in `tenure.gameplay`, marked `proposed`. Textures stay with Development · Assets. The open rows of Record Decision stay with Management unless Management hands one over. — from: proposed by Claude for the Game Design team, 2026-12-03
 - **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
@@ -54,7 +55,7 @@ One piece of work of rotation 4. `gates` names the gates it makes pass. `done` i
 
 ```schema
 id: string required unique key
-role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+role: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 gates: string required
 depends: string
 area: string required
@@ -212,6 +213,12 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "this file, README.md"
   - done: "every row here is Done or Blocked with a named reason; the README links this intent"
   - status: Open
+- **G1** — Logo, loading screen and start screen in Style ServerRoom (GAME-DESIGN-ROLE, proposed). The logo is the mark beside "THE ART OF" over "TENURE" (`tenure.gameplay` LOGO). A loading screen with a progress bar that follows the real loading of textures and fonts (LOADING). The start screen of View StartScreen shows the logo, the premise, the Alias and the start action over a dimmed server room drawn from the game textures. The README shows the logo as a banner; Management places it, because README is in its area. Built on branch `game-design/logo-start-screen`, pull request #28. `client/index.html` and `client/src/main.js` belong to no package of this rotation; G1 changes their start part only and keeps every id the tests use.
+  - role: GameDesign
+  - gates: name-entry, version-visible
+  - area: "client/start.css, client/src/startScreen.js, client/assets/logo/**, client/assets/fonts/**, design/logo/**, design/README.md, client/index.html, client/src/main.js"
+  - done: "at `/` the loading screen ends in the start screen with the logo; Enter opens a round and Back returns to the start screen; no red on these screens (THREAT-RED); `npm test` passes; screenshots of the loading and start screen at 1440 × 900 and 390 × 844 in the pull request"
+  - status: InProgress
 
 ## Record: Handoff
 
@@ -223,8 +230,8 @@ What one role must hand to another before the receiver's package can be done. Ea
 
 ```schema
 id: string required unique key
-giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
-receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
+receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 from_package: string required
 gives: string required
 for_package: string required
@@ -396,7 +403,7 @@ Who makes each existing gate of `tenure.verification#Record:QualityGate` pass in
 
 ```schema
 gate: ref(tenure.verification#QualityGate.id) required unique key
-owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management, GameDesign "Game Design") required
 seen: string required
 packages: string required
 ```
@@ -515,7 +522,7 @@ Gates Management proposes for what rotation 4 adds. Quality Control adopts or re
 ```schema
 id: string required unique key
 stage: enum(Build, Candidate, Delivery) required
-owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment) required
+owner: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, GameDesign "Game Design") required
 blocking: boolean required
 checks: string required
 ```

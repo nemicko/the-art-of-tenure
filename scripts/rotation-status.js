@@ -28,6 +28,7 @@ export const ROLE_NAMES = {
   QualityControl: 'Quality Control',
   Deployment: 'Deployment',
   Management: 'Management',
+  GameDesign: 'Game Design',
 };
 
 const clean = (v) => v.trim().replace(/^"(.*)"$/s, '$1');
