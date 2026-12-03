@@ -53,6 +53,16 @@ export const ENEMY = Object.freeze({
     threat: 4,
     firstRoom: 3,
   }),
+  // Proposed (tenure.gameplay NEW-ENEMY): data only; firstRoom 6 keeps it out of every round until V1 builds it.
+  printer: Object.freeze({
+    attack: 'shot',
+    health: 60,
+    damage: 5,
+    attackSeconds: 2,
+    speedTilesPerSec: 0,
+    threat: 3,
+    firstRoom: 6,
+  }),
 });
 
 // tenure.gameplay DRONE-DISTANCE / DRONE-SIGHT, values read from Record Tuning (SHARED-RULES: never copied).
