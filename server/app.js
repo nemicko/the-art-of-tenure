@@ -3,10 +3,8 @@
 
 import express from 'express';
 import { fileURLToPath } from 'node:url';
-import { GENERATOR_VERSION, generateLevel } from '../shared/levelGenerator.js';
-import { LEVEL_FORMATS, contentTypeFor, serializeLevel } from '../shared/levelFormat.js';
+import { GENERATOR_VERSION } from '../shared/levelGenerator.js';
 import { normalizePlayerName, validatePlayerName } from '../shared/playerName.js';
-import { isValidSeed, normalizeSeed, randomSeed } from '../shared/rng.js';
 import { checkResult, sameResult } from '../shared/resultRules.js';
 import { randomBytes } from 'node:crypto';
 import { hashKey, keyMatches } from './auth.js';
@@ -29,25 +27,9 @@ export function createApp({ db, version = 'dev', testMode = false }) {
   app.get('/api/config', (_req, res) => res.json({ testMode, online: true }));
 
   // Nothing that needs the store works before it is reached.
-  app.use(['/api/players', '/api/aliases', '/api/results', '/api/leaderboard', '/api/levels'], (_req, res, next) => {
+  app.use(['/api/aliases', '/api/results', '/api/leaderboard'], (_req, res, next) => {
     if (db.ready === false) return res.status(503).json({ error: 'The game server is not ready yet.' });
     next();
-  });
-
-  // --- Players (name input) ------------------------------------------------
-
-  app.post('/api/players', async (req, res) => {
-    const error = validatePlayerName(req.body?.name);
-    if (error) return res.status(400).json({ error });
-    const { player, created } = await db.findOrCreatePlayer(normalizePlayerName(req.body.name));
-    res.status(created ? 201 : 200).json(player);
-  });
-
-  app.get('/api/players/:id', async (req, res) => {
-    const id = Number(req.params.id);
-    const player = Number.isInteger(id) ? await db.getPlayer(id) : null;
-    if (!player) return res.status(404).json({ error: 'Player not found.' });
-    res.json(player);
   });
 
   // --- Aliases and Results (tenure.results) ---------------------------------
@@ -108,45 +90,6 @@ export function createApp({ db, version = 'dev', testMode = false }) {
     res.json({ results: (await db.leaderboard(limit)).map(publicResult) });
   });
 
-  // --- Levels ---------------------------------------------------------------
-
-  /** Loads a level from the database, or generates and stores it. */
-  const loadOrGenerate = async (seed) => {
-    const stored = await db.getLevel(seed, GENERATOR_VERSION);
-    if (stored) return stored;
-    const level = generateLevel(seed);
-    await db.saveLevel(level);
-    return level;
-  };
-
-  app.get('/api/levels', async (_req, res) => {
-    res.json(await db.listLevels());
-  });
-
-  // Body: { seed?: string }. Without a seed a random one is chosen.
-  app.post('/api/levels', async (req, res) => {
-    const raw = req.body?.seed;
-    const seed = raw === undefined || raw === null || raw === '' ? randomSeed() : raw;
-    if (!isValidSeed(seed)) return res.status(400).json({ error: seedError(seed) });
-    res.status(201).json(await loadOrGenerate(normalizeSeed(seed)));
-  });
-
-  // ?format=json (default) or ?format=xml; ?download=1 to save as a file.
-  app.get('/api/levels/:seed', async (req, res) => {
-    const { seed } = req.params;
-    if (!isValidSeed(seed)) return res.status(400).json({ error: seedError(seed) });
-    const format = String(req.query.format ?? 'json').toLowerCase();
-    if (!LEVEL_FORMATS.includes(format)) {
-      return res.status(400).json({ error: `Format muss eines von ${LEVEL_FORMATS.join(', ')} sein.` });
-    }
-    const level = await loadOrGenerate(normalizeSeed(seed));
-    res.type(contentTypeFor(format));
-    if (req.query.download) {
-      res.attachment(`level-${level.seed}-v${level.generatorVersion}.${format}`);
-    }
-    res.send(serializeLevel(level, format));
-  });
-
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Unbekannter API-Pfad.' }));
 
   // --- Static client --------------------------------------------------------
@@ -171,13 +114,4 @@ export function createApp({ db, version = 'dev', testMode = false }) {
 async function placeOf(db, id) {
   const index = (await db.leaderboard(100000)).findIndex((r) => r.id === id);
   return index + 1;
-}
-
-function seedError(seed) {
-  try {
-    normalizeSeed(seed);
-    return null;
-  } catch (err) {
-    return err.message;
-  }
 }
