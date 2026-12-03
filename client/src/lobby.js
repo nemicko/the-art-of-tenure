@@ -43,11 +43,13 @@ export class Lobby {
     });
     net.on('state', (m) => this.game.applyView(m.view, m.events));
     net.on('outcome', (m) => this.game.applyOutcome(m));
+    net.on('ended', (m) => this.ended(m.message));
     net.on('actor-lost', (m) => this.game.say(`${ACTOR_LABEL(m.actor)} is out – you get a new role as soon as one is free.`));
     net.on('closed', () => this.dropped(net));
     await net.connect({ alias: player.alias, key: player.key });
     this.net = net;
     this.wanted = true;
+    if (this.game.running && this.game.mode === 'online') this.game.net = net; // a reconnect: inputs go over the new connection
   }
 
   /** The connection broke: try to log in again for a while; the server keeps the role for 30 seconds. */
@@ -58,8 +60,12 @@ export class Lobby {
       this.error(`Connection lost – reconnecting (${attempt}/10) …`);
       await new Promise((r) => setTimeout(r, 2000));
       try {
+        const before = this.info;
         await this.connect();
         this.error('');
+        // A round that still runs announces itself at once; otherwise it ended while we were away.
+        await new Promise((r) => setTimeout(r, 1500));
+        if (this.wanted && this.game.running && !this.game.state?.outcome && this.info === before) this.ended('The round has ended.');
         return;
       } catch {
         // try again
@@ -88,6 +94,16 @@ export class Lobby {
     $('lobby-members').innerHTML = m.members.map((x) => `<li>${escapeHtml(x.alias)}${x.alias === m.host ? ' (host)' : ''}</li>`).join('');
     $('lobby-start-round').hidden = m.host !== this.getPlayer().alias || m.started;
     if (m.started && !this.game.running) this.beginRound();
+  }
+
+  /** The round is over without a result (the host left): back to the lobby entry with the reason. */
+  ended(message) {
+    this.game.stop();
+    this.info = null;
+    $('lobby-room').hidden = true;
+    $('lobby-entry').hidden = false;
+    this.show('lobby-screen');
+    this.error(message);
   }
 
   beginRound() {

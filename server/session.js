@@ -103,6 +103,9 @@ export class Session {
   removeMember(alias) {
     if (alias === this.host) {
       // The host leaving ends the round: nobody else controls the player.
+      for (const m of this.members.values()) {
+        if (m.alias !== alias && !this.finished) m.send({ t: 'ended', message: 'The host has left. The round is over.' });
+      }
       this.members.clear();
       this.finished = true;
       return 'host-left';
@@ -225,6 +228,7 @@ export class Session {
       allies: s.allies.map((a) => ({ id: a.id, x: a.x, y: a.y, hp: a.hp })),
       enemies: s.enemies.map((e) => ({ id: e.id, type: e.type, x: e.x, y: e.y, hp: e.hp })),
       chests: s.chests.map((c) => ({ id: c.id, x: c.x, y: c.y, weapon: c.weapon, taken: c.taken })),
+      packs: s.packs.map((h) => ({ id: h.id, x: h.x, y: h.y })),
       shots: s.shots.map((x) => ({ id: x.id, owner: x.owner.startsWith('a') ? 'ally' : x.owner, x: x.x, y: x.y })),
       server: s.server ? { x: s.server.x, y: s.server.y, hp: s.server.hp, box: s.server.box } : null,
       // A tell and a false tell look the same. Sorted, because the simulation enters the Impostor first
