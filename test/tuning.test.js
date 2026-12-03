@@ -52,7 +52,7 @@ test('RoomPlan rows equal ROOM_PLAN', () => {
 
 test('the Tuning rows are read the same from a file with Windows line endings', () => {
   // The parser above splits on /\r?\n/, so a checkout with core.autocrlf=true gives the same rows.
-  const crlf = aim.replaceAll('\n', '\r\n');
+  const crlf = aim.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
   const lines = crlf.split(/\r?\n/);
   assert.equal(lines.length, aim.split('\n').length);
   assert.ok(lines.every((l) => !l.endsWith('\r')));
