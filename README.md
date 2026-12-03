@@ -31,9 +31,9 @@ https://the-art-of-tenure-druw3.ondigitalocean.app/
 | --- | --- | --- |
 | Development · Assets | A1 to A4, B2, U1, U2 | [`design/HANDOFF.md`](design/HANDOFF.md) (Textures), [`client/assets/README.md`](client/assets/README.md) |
 | Development · Online | O1 to O7, L1, S1, B1, V1, R1 | [`development/HANDOFF.md`](development/HANDOFF.md), [`docs/tasks/T20.md`](docs/tasks/T20.md) |
-| Quality Control | Q1 to Q9 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
+| Quality Control | Q1 to Q10 | [`verification/HANDOFF.md`](verification/HANDOFF.md) (its status table dates from `66afce094275`; Q1 updates it) |
 | Deployment | E1 to E4 | [`deploy/README.md`](deploy/README.md), section Deployment of [`development/HANDOFF.md`](development/HANDOFF.md) |
-| Game Design (proposed) | G1 to G4 | [`design/README.md`](design/README.md), View StartScreen of [`tenure.gameplay`](aim/tenure/gameplay/tenure.gameplay.aim) |
+| Game Design | G1 to G4 | [`design/README.md`](design/README.md), View StartScreen of [`tenure.gameplay`](aim/tenure/gameplay/tenure.gameplay.aim) |
 | Management | M1 to M3, Record Decision | [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim) itself |
 
 ## Running the scaffold

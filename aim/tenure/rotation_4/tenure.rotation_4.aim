@@ -12,7 +12,7 @@ owner: "Management"
 
 The goal of rotation 4: one image built from `main` passes every blocking gate of the stages Build and Candidate in `tenure.verification#Record:QualityGate`, is delivered to the shared browser URL and passes the Delivery gates there. On top of that, every texture key has its file, online rounds run on the agreed store, and Quality Control's checks run automatically. The rotation ends when Management records that result in the Process CloseRotation below.
 
-Six roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment**, **Management** and **Game Design** (proposed, GAME-DESIGN-ROLE). No group holds Architect in this rotation. Management takes the open decisions of Architect and Game Design (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
+Six roles work at the same time: **Development · Assets**, **Development · Online**, **Quality Control**, **Deployment**, **Management** and **Game Design** (GAME-DESIGN-ROLE, confirmed). No group holds Architect in this rotation. Management takes the open decisions of Architect and Game Design (Record Decision) and writes each one into the owning intent, marked `proposed`, under AGENTS.md rules 2 and 5.
 
 **Baseline**, seen by Management on 2026-12-03. This is not a Quality Control Evidence.
 - `main` is at `668e2e12323c`. Build image is green, and `ghcr.io/nemicko/the-art-of-tenure:668e2e12323c` exists. There is no `latest` tag.
@@ -55,7 +55,7 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **NO-WAIT-FOR-MANAGEMENT** — No role waits for Management to continue. A change inside the `area` of its package merges when the automatic check of AUTO-OVERSIGHT shows no error and the human agrees (AGENTS.md rule 9); Management reviews it afterwards from the overview. Only these wait for Management, and Management answers them the same day: a change to a shared file of FILE-AREAS other than the status of its own package and Handoff rows, a change that contradicts another role's intent, and a proposal to the root intent (AGENTS.md rules 2 and 5). — from: Management, 2026-12-03
 - **BRANCH-NAME** — A branch is named `<role>/<package id>-<short name>` with the id of its work package of Record WorkPackage right after the slash, for example `development/O3-online-gates`, `quality/Q2-smoke-script` or `management/M2-remove-iso`. The automatic check reads the package from the branch name. A branch without a package id is reported, never refused. — from: Management, 2026-12-03
 - **AUTO-OVERSIGHT** — Management does not look at everything by hand. The workflow `.github/workflows/rotation-check.yml` runs `scripts/rotation-status.js`, which reads Record WorkPackage, Record Handoff and Record Decision of this intent. (a) On every pull request it fails only for an error in these records: an unknown id, a dependency loop, a `depends` that crosses roles without a Handoff row, a package set to Done while a Handoff row it gives is below `Ready`, or a Handoff row whose giver package belongs to another role. It lists, without failing, the changed files outside the `area` of the package. (b) Twice a day and on request it opens or updates one issue labelled `management` ("Management overview") that lists the errors, the rows to request now, the rows to receive, the packages to unblock and the open pull requests. A change of a status is therefore seen without anybody asking for it (DAILY-SYNC). — from: Management, 2026-12-03
-- **GAME-DESIGN-ROLE** — A group holds the role Game Design in rotation 4. It owns the look of the game outside the round in Style ServerRoom: the logo, the loading screen and the start screen, and the logo banner for the README. Further screens outside the round come to it only as a package that Management adds. It works in the packages of Record WorkPackage with role GameDesign and proposes their rules in `tenure.gameplay`, marked `proposed`. Textures stay with Development · Assets. The open rows of Record Decision stay with Management unless Management hands one over. — from: proposed by Claude for the Game Design team, 2026-12-03
+- **GAME-DESIGN-ROLE** — A group holds the role Game Design in rotation 4. It owns the look of the game outside the round in Style ServerRoom: the logo, the loading screen and the start screen, and the logo banner for the README. Further screens outside the round come to it only as a package that Management adds. It works in the packages of Record WorkPackage with role GameDesign and proposes their rules in `tenure.gameplay`, marked `proposed`. Textures stay with Development · Assets. The open rows of Record Decision stay with Management unless Management hands one over. — from: proposed by Claude for the Game Design team, 2026-12-03; confirmed by Management, 2026-12-03 (GitHub issue 30), together with package G1, and extended by Management with the packages G2 to G4 (rules for the boss, the variety, the loot and the Allies), which Game Design writes as `proposed`
 - **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
@@ -322,6 +322,12 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "aim/tenure/verification/**, verification/**, test/e2e/**"
   - done: "each gate named here checks what G4 states, no gate demands a computer Ally in single player, and `node scripts/rotation-status.js --check` passes"
   - status: Blocked
+- **Q10** — Fix the finding of GitHub issue 58: two grunts that meet at a cover corner of map 1a stand still for good, far from the player (4 of 100 simulated rounds; observed grunts at (12.97, 4.66) and (12.39, 4.11), player at (5.88, 4.62), map 1a, not mirrored). GRUNT-CHASE states that a grunt moves towards the player on a shortest route, so standing still for good is a defect. Reproduce it first as a test in `test/enemyAI.test.js` with the observed positions, then fix `shared/enemyAI.js` (the likely place, not verified, is `nextStepToward`, which aims at tile centres and does not see other bodies). The fix adds no behaviour that no intent states: GRUNT-CHASE now also states the corner rule of Decision M9 (no diagonal step past a cover corner) and the rule between grunts of Decision M16 (they do not pass through each other and take the next best free step), both proposed by Management, and the fix builds exactly these.
+  - role: QualityControl
+  - gates: enemy-ai, stated-values
+  - area: "shared/enemyAI.js, test/enemyAI.test.js"
+  - done: "`test/enemyAI.test.js` has a test with the observed positions that fails before the fix and passes after it; in the simulation with two grunts, no Allies and a player who does not move, none of 100 rounds (25 seeds on each of the variants a and b, mirrored and not) leaves the grunts standing still for 20 s; `npm test` passes; the issue is closed by its opener after the check"
+  - status: Open
 - **Q1** — Adopt the gates. Write the rows of Record NewGate into `tenure.verification#Record:QualityGate`, or reject each one with a reason. Set `unit-tests` to blocking, because TESTED-BUILD now exists in `tenure.release`. Bring `verification/HANDOFF.md` up to `main` (its status table is from `66afce094275`).
   - role: QualityControl
   - gates: all
@@ -952,12 +958,12 @@ status: enum(open, decided) required
   - owner: "tenure ACTOR-CONTROL"
   - by: "day 3"
   - recommendation: "Confirm it and move it into ACTOR-CONTROL."
-  - status: open
+  - status: decided
 - **M9** — How a shortest path treats corners next to cover (open in SCENE.md).
   - owner: "tenure.gameplay GRUNT-CHASE"
   - by: "day 3"
   - recommendation: "No diagonal step past a cover corner."
-  - status: open
+  - status: decided
 
 - **M10** — The start flow: what a player sees first after the Alias (finding of 2026-12-03).
   - owner: "tenure.rotation_4 LANDING"
@@ -983,6 +989,11 @@ status: enum(open, decided) required
   - owner: "tenure.gameplay IMPOSTOR-ONE, tenure.online REMOTE-CONTROLLER"
   - by: "before G4 starts; blocks G4, R1, Q9"
   - recommendation: "Multiplayer keeps them: a round has the Impostor as one human player among the others, with tells, sabotage and accusation as written, and no computer Ally. In single player the Impostor, the tells, the sabotage and the accusation do not exist, and the round is won by destroying the Server. Game Design (G4) says exactly what changes."
+  - status: decided
+- **M16** — How do enemies treat each other's bodies: may one grunt stand in the way of another, may they pass through, or must they walk around each other?
+  - owner: "tenure.gameplay GRUNT-CHASE, BODY"
+  - by: "before Q10 needs a rule beyond GRUNT-CHASE; blocks nothing else"
+  - recommendation: "Grunts do not pass through each other, and a grunt that cannot step towards the player because another grunt is in the way takes the next best free step towards the player, so that none of them stands still for good while the player can be reached. Game Design confirms or changes this."
   - status: decided
 - **M15** — How does the player destroy the boss at the end?
   - owner: "tenure.gameplay BOSS-DETONATE, BOSS-FINALE"
