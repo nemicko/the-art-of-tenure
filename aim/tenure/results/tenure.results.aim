@@ -16,8 +16,8 @@ The round result that a player can submit and view in the shared leaderboard. Th
 ## Requirements
 
 - **LEADERBOARD-RESULT** — A player can submit a completed round under an alias and see the recorded result in the shared leaderboard. — from: proposed by Claude, 2026-12-01
-- **RESULT-CONTENT** — A result records the alias, the outcome (Server destroyed or player defeated), the loss reason (health or time limit), the round time, the rooms cleared, how many genuine Allies the player destroyed, how the Impostor ended, the Seed, the version of the level generator and the Version identifier of the game that played the round. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm
-- **IMPOSTOR-END** — How the Impostor ended is `exposed` when the player destroyed it, otherwise `wronglyAccused` when the player destroyed at least one genuine Ally, otherwise `undetected`. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm
+- **RESULT-CONTENT** (proposed) — A result records the alias, the outcome (Server destroyed or player defeated), the loss reason (health or time limit), the round time, the rooms cleared, how many genuine Allies the player destroyed (always 0 in single player), how the Impostor ended, the Seed, the version of the level generator and the Version identifier of the game that played the round. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm; rewritten for single player and multiplayer, proposed by Game Design (G4), 2026-12-03 (`tenure.rotation_4` Decisions M13 and M14)
+- **IMPOSTOR-END** (proposed) — In a round without an Impostor (single player, or multiplayer with fewer than two Allies) how the Impostor ended is `none`. Otherwise it is `exposed` when the player destroyed it, otherwise `wronglyAccused` when the player destroyed at least one genuine Ally, otherwise `undetected`. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm; rewritten for single player and multiplayer, proposed by Game Design (G4), 2026-12-03 (`tenure.rotation_4` Decisions M13 and M14)
 - **RESULT-RANK** — The leaderboard lists wins before losses. Wins are ordered by the shortest round time. Losses are ordered by the most rooms cleared, then by the shortest round time. Equal entries are ordered by the earlier submission, then by result id. — from: proposed by Claude, 2026-12-02, for the owner of this intent to confirm
 - **RESULT-PLAUSIBLE** — A submitted result that fails a check of SubmitResult is refused with a message that names the failed check, and nothing is stored. — from [tenure#Requirements[RESULT-OWNER]]
 - **SUBMIT-ONCE** — Submitting the same result id again under the same Alias with the same fields stores nothing new and answers with the stored result, so that a browser can retry after a lost answer. A known result id under another Alias or with other fields is refused. — from: proposed by Claude, 2026-12-02, after review
@@ -63,7 +63,7 @@ lossReason: enum(health, timeLimit "time limit")
 roundSeconds: decimal required min(0)
 roomsCleared: integer required min(0) max(5)
 genuineAlliesDestroyed: integer required min(0) max(2)
-impostorEnd: enum(exposed, wronglyAccused "wrongly accused", undetected) required
+impostorEnd: enum(exposed, wronglyAccused "wrongly accused", undetected, none "no Impostor") required
 seed: string required
 generatorVersion: integer required min(1)
 version: string required
@@ -141,7 +141,7 @@ lossReason: enum(health, timeLimit)
 roundSeconds: decimal required min(0)
 roomsCleared: integer required min(0) max(5)
 genuineAlliesDestroyed: integer required min(0) max(2)
-impostorEnd: enum(exposed, wronglyAccused, undetected) required
+impostorEnd: enum(exposed, wronglyAccused, undetected, none) required
 seed: string required
 generatorVersion: integer required min(1)
 version: string required
