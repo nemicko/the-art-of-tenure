@@ -111,8 +111,8 @@ async function session(base, { seed } = {}) {
     page.on('console', (m) => m.type() === 'error' && !/Failed to load resource/.test(m.text()) && pageErrors.push(`${base}: console: ${m.text()}`));
     step = 'load the page';
     await page.goto(`${base}/?debug${seed ? `&seed=${encodeURIComponent(seed)}` : ''}`);
-    step = 'show the level screen (#level-screen)';
-    await page.waitForSelector('#level-screen:not([hidden])', { timeout: 15000 });
+    step = 'show the start screen (#start-actions)'; // the level screen gave way to the start screen (PR #28, LANDING)
+    await page.waitForSelector('#start-actions:not([hidden])', { timeout: 15000 });
     step = 'start a run (#start-run)';
     await page.click('#start-run');
     step = 'start a round (window.tenureRound.state.room with ?debug)';
