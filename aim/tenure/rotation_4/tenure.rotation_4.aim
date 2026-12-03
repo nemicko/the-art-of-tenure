@@ -198,7 +198,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M6
   - area: "server/db.js, server/store/**, scripts/**, test/results.test.js, test/store.test.js"
   - done: "`npm test` runs `test/results.test.js` against both adapters (PostgreSQL through a service container in CI or `TEST_DATABASE_URL` locally) and both pass; the copy script carries 3 Aliases and 5 Results over with equal leaderboard order (test)"
-  - status: Open
+  - status: InProgress
 - **O2** — Measure the online state and send only changes. Measure bytes per second per browser with 10 clients (4 players, 6 spectators or computer Controllers). If the limit of Decision M7 is exceeded, send deltas.
   - role: Online
   - gates: online-load
@@ -225,27 +225,27 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: E3, L1
   - area: "server/app.js, client/**/level*, test/api.test.js"
   - done: "`grep -rn \"api/levels\\|api/players\" server client deploy` finds nothing; `npm test` and Build image are green"
-  - status: Open
+  - status: InProgress
 - **O6** — Simulation fixes from Decisions M1 to M3: new Tuning rows in `shared/tuning.js`, and the D4 behaviour once QC has changed the controller (Q4).
   - role: Online
   - gates: stated-values, enemy-ai, room-flow
   - depends: M1, M2, M3, Q4
   - area: "shared/sim.js, shared/tuning.js, shared/enemyControllers.js, test/sim.test.js, test/scene.test.js"
   - done: "`test/tuning.test.js` passes with the new rows; the D4 test in `test/scene.test.js` is no longer `todo` and passes"
-  - status: InProgress
+  - status: Done
 - **L1** — Start flow. G1 builds the start screen with the two buttons Single player and Multiplayer; L1 wires them (LANDING). Single player starts `openRound('run')`; Multiplayer opens the lobby (`Lobby.open`). Remove the level screen, the seed form, the map canvas, the JSON and XML links and the `createLevel` call from `client/src/main.js` and `client/src/api.js`. Keep the lecture hall demo at `?demo=1` and as one secondary link. `client/index.html` and `client/src/main.js` are shared with G1: G1 merges its markup first, L1 then works in small pull requests on top of it (FILE-AREAS).
   - role: Online
   - gates: landing, fresh-rounds
   - depends: M10, G1
   - area: "client/index.html, client/src/main.js, client/src/lobby.js, client/src/api.js, test/clientHtml.test.js"
   - done: "after the Alias, `client/index.html` shows two buttons, `Single player` and `Multiplayer`, and no `<canvas id=\"game-flat\">`; `grep -n \"createLevel\\|seed-form\\|download-json\" client` finds nothing; `test/clientHtml.test.js` asserts the two buttons and the missing viewer; `npm test` passes; one click on Single player starts a round and one click on Multiplayer shows the lobby (two screenshots in the PR)"
-  - status: Open
+  - status: Done
 - **S1** — Fresh seeds. Move the choice of the Seed into one pure function `roundSeed({ testMode, field, urlSeed })` in `shared/roundSeed.js` and use it in `client/src/round.js` for the whole round, for "Again (R)" and for the lecture hall scene. Outside test mode it returns a new `randomSeed()` and ignores `field` and `urlSeed`; in test mode the field wins over the URL parameter and that over a random Seed. The demo scene keeps its fixed seed unless test mode fixes another. The outcome screen shows the Seed of the round that ended (Decision M11).
   - role: Online
   - gates: fresh-rounds
   - area: "shared/roundSeed.js, client/src/round.js, client/src/main.js, test/roundSeed.test.js"
   - done: "`test/roundSeed.test.js` covers both modes and passes; `grep -n \"get('seed')\" client/src/round.js` finds the parameter only in the test-mode branch or in `roundSeed`; with `?debug`, three starts of Single player and one \"Again\" show four different `window.tenureRound.state.seed` (values in the PR)"
-  - status: InProgress
+  - status: Done
 - **Q7** — Browser checks for the landing and the seeds, added to Q3: after the Alias the page shows exactly the two choices and no map; three starts of Single player give three different Seeds; in test mode the same Seed twice gives the same Impostor and the same first room; Multiplayer opens the lobby.
   - role: QualityControl
   - gates: landing, fresh-rounds
@@ -272,7 +272,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M12
   - area: "design/rooms/**, design/HANDOFF.md"
   - done: "`node design/rooms/check.js` passes; every room has at least four variants; `test/sim.test.js` and `test/scene.test.js` pass; four seeds of room 1 show at least three different maps"
-  - status: Open
+  - status: Done
 - **G4** — Rewrite what names computer Allies and the Impostor, for Decisions M13 and M14, as `proposed`: ALLIES, ALLY-LOOK, IMPOSTOR-ONE, IMPOSTOR-SABOTAGE, FALSE-TELL, IMPOSTOR-EXPOSE, STRATEGIC-DECISION, ACCUSE-UNLOCK, SABOTAGE-PACE, WEAPON-JAM, JAM-REPAIR, FRIENDLY-RISK, LOG-OUT and HUD in `tenure.gameplay`; IMPOSTOR-KEPT, ACTOR-CONTROL and FRESH-ROUNDS in `tenure` as a proposal to the root intent; REMOTE-CONTROLLER, VISIBLE-STATE and CONTROLLER-HIDDEN in `tenure.online`; RESULT-CONTENT and IMPOSTOR-END in `tenure.results`. Say for each what holds in single player and what in multiplayer.
   - role: GameDesign
   - gates: one-game, rules-consistent
@@ -552,7 +552,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "the landing with two choices and `shared/roundSeed.js` in use, on `main`"
   - for_package: Q7
   - ready_when: "`test/clientHtml.test.js` and `test/roundSeed.test.js` pass on `main`, and `?debug` shows a new seed per start"
-  - status: Waiting
+  - status: Ready
 - **H17** — Decision M10: the shape of the landing.
   - giver: Management
   - receiver: Online
@@ -576,7 +576,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "`client/src/startScreen.js` and `client/start.css` with the buttons Single player and Multiplayer, merged on `main`"
   - for_package: L1
   - ready_when: "`main` has `client/src/startScreen.js` with both buttons and the screenshots of G1 are in its pull request"
-  - status: Ready
+  - status: Received
 - **H20** — Decision M12: two more map variants per room. Game Design receives it from Management.
   - giver: Management
   - receiver: GameDesign
@@ -584,7 +584,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "Decision M12 `decided`: the rooms get at least four variants"
   - for_package: G3
   - ready_when: "Decision M12 is `decided`"
-  - status: Ready
+  - status: Received
 - **H21** — Decision M4: repair keys and minigame pause. Game Design receives it from Management, as the base of the loot rules.
   - giver: Management
   - receiver: GameDesign

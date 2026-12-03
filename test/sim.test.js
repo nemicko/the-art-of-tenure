@@ -985,6 +985,7 @@ test('a whole round can be won: through the rooms to the Server', () => {
   }
   assert.equal(s.roomNumber, 5);
   s.server.hp = 1;
+  s.player.jam = null; // a sabotage of the Impostor may have jammed the weapon on the way, depending on the seed
   s.player.x = s.server.x - 4; s.player.y = s.server.y;
   run(s, hold({ aimX: s.server.x, aimY: s.server.y, fire: true }), 40);
   assert.equal(s.outcome?.reason, 'serverDestroyed');

@@ -65,7 +65,6 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
 
 .error { min-height: 1.2em; margin: 0; color: var(--danger); font-size: 0.9rem; }
 
-#level-screen:not([hidden]) { display: flex; flex-direction: column; }
 
 .toolbar {
   display: flex;
@@ -77,8 +76,6 @@ button.link { background: none; border: none; color: var(--accent); padding: 0; 
   border-bottom: 1px solid var(--border);
 }
 
-.seed-form { display: flex; align-items: center; gap: 0.5rem; }
-.downloads a { color: var(--accent); margin-left: 0.4rem; }
 
 #level-error { padding: 0 1rem; }
 

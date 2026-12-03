@@ -1,30 +1,21 @@
 // Client entry point: loading screen -> start screen with the Alias -> the playable round.
-// The level viewer of the scaffold stays reachable from the start screen footer.
+// Single player starts a whole round, Multiplayer opens the lobby (LANDING).
 
 import { api } from './api.js';
-import { FlatRenderer } from './flatRenderer.js';
 import { Lobby } from './lobby.js';
 import { RoundGame } from './round.js';
 import { Backdrop, runBoot } from './startScreen.js';
 import { normalizePlayerName, validatePlayerName } from '/shared/playerName.js';
-import { isValidSeed, normalizeSeed, randomSeed } from '/shared/rng.js';
 
 const PLAYER_KEY = 'tenure.player';
 
 const $ = (id) => document.getElementById(id);
 const nameScreen = $('name-screen');
-const levelScreen = $('level-screen');
 const roundScreen = $('round-screen');
 const lobbyScreen = $('lobby-screen');
 const nameForm = $('name-form');
 const nameInput = $('player-name');
 const nameError = $('name-error');
-const seedForm = $('seed-form');
-const seedInput = $('seed');
-const levelError = $('level-error');
-
-// One renderer per view, each on its own canvas; only the chosen one is shown (VIEW-SWITCH).
-let renderers = null;
 
 const backdrop = new Backdrop($('start-backdrop'));
 
@@ -32,17 +23,16 @@ function showScreen(screen) {
   if (screen === nameScreen) backdrop.start();
   else backdrop.stop();
   nameScreen.hidden = screen !== nameScreen;
-  levelScreen.hidden = screen !== levelScreen;
   roundScreen.hidden = screen !== roundScreen;
   lobbyScreen.hidden = screen !== lobbyScreen;
 }
 
-// --- Round (lecture hall demo) ----------------------------------------------
+// --- Round ----------------------------------------------
 
 let round = null;
 let playerForRounds = null;
 
-async function openRound(mode = 'demo') {
+async function openRound(mode = 'run') {
   showScreen(roundScreen);
   round ??= new RoundGame();
   round.player = playerForRounds;
@@ -66,7 +56,7 @@ $('start-online').addEventListener('click', () => {
   round ??= new RoundGame();
   lobby ??= new Lobby({
     game: round,
-    show: (id) => (id === 'level-screen' ? showStartScreen() : showScreen($(id))), // leaving the lobby goes back to the start
+    show: (id) => (id === 'name-screen' ? showStartScreen() : showScreen($(id))), // leaving the lobby goes back to the start
     getPlayer: () => playerForRounds,
     onUnknownAlias: () => {
       localStorage.removeItem(PLAYER_KEY);
@@ -180,54 +170,6 @@ nameForm.addEventListener('submit', async (event) => {
 });
 
 $('change-name').addEventListener('click', showNameScreen);
-$('level-back').addEventListener('click', showStartScreen);
-
-// --- Level --------------------------------------------------------------------
-
-function enterLevelScreen() {
-  showScreen(levelScreen);
-  renderers ??= { flat: new FlatRenderer($('game-flat')) }; // the game is 2D only (FLAT-VIEW)
-  const seedFromUrl = new URLSearchParams(location.search).get('seed');
-  loadLevel(seedFromUrl ?? randomSeed());
-}
-
-async function loadLevel(seed) {
-  levelError.textContent = '';
-  if (!isValidSeed(seed)) {
-    try {
-      normalizeSeed(seed);
-    } catch (err) {
-      levelError.textContent = err.message;
-    }
-    return;
-  }
-  const button = seedForm.querySelector('button');
-  button.disabled = true;
-  try {
-    const level = await api.createLevel(seed);
-    for (const r of Object.values(renderers)) r.setLevel(level);
-    seedInput.value = level.seed;
-    $('download-json').href = api.levelUrl(level.seed, 'json');
-    $('download-xml').href = api.levelUrl(level.seed, 'xml');
-    const ai = level.entities.filter((e) => e.faction === 'ai').length;
-    $('level-info').textContent =
-      `Seed ${level.seed} · ${level.width}×${level.height} · ${level.rooms.length} rooms · ${ai} AI spawns · Generator v${level.generatorVersion}`;
-    const url = new URL(location.href);
-    url.searchParams.set('seed', level.seed);
-    history.replaceState(null, '', url);
-  } catch (err) {
-    levelError.textContent = err.message;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-seedForm.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const value = seedInput.value.trim();
-  loadLevel(value === '' ? randomSeed() : value);
-  seedInput.blur(); // give the keys back to the camera
-});
 
 // --- Start ----------------------------------------------------------------------
 
