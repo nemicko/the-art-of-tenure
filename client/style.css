@@ -248,3 +248,88 @@ canvas[hidden] { display: none; }
 #round-screen canvas.roulette { width: 260px; height: 300px; }
 .roulette { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; image-rendering: pixelated; }
 .logout-feed { position: absolute; z-index: 3; left: 12px; bottom: 44px; margin: 0; padding: 0; list-style: none; color: #e0a64a; font-size: 0.85rem; pointer-events: none; }
+
+/* Pixel HUD over the play field (client/src/ui/hud.js, issue #40); the HTML HUD stays for tests and screen readers. */
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.hud-px { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.hud-px-piece { position: absolute; image-rendering: pixelated; image-rendering: crisp-edges; }
+.hud-px-piece[hidden] { display: none; }
+/* ==== Issue #40 rows 14-15: type scale (ui.html "5 · Typography") and View OutcomeScreen (screens.html "5. Outcome") ====
+   Title: Barlow Condensed 800 (the shipped title face, Impact as fallback). Labels and numbers: VT323 pixel face.
+   Colours are the Style ServerRoom tokens of start.css; red only for the lost-round alarm tag (THREAT-RED). */
+#round-screen {
+  --ty-title: 44px;   /* outcome heading; .ui-title 40 px, big 64 px */
+  --ty-sub: 22px;     /* amber pixel subtitle */
+  --ty-label: 18px;   /* pixel labels, upper case for HUD and keys */
+  --ty-num: 32px;     /* numbers */
+  --ty-body: 20px;    /* panel text */
+  --ty-cap: 15px;     /* captions */
+}
+#round-screen .subtitle { font-family: var(--sr-pixel); font-size: var(--ty-sub); line-height: 1; color: var(--sr-signal); letter-spacing: 0; }
+.ty-title { font: 800 var(--ty-title)/1 var(--sr-title); letter-spacing: -0.01em; color: var(--sr-ink); }
+.ty-label { font: var(--ty-label)/1.2 var(--sr-pixel); text-transform: uppercase; letter-spacing: 0.04em; color: var(--sr-muted); }
+.ty-num { font: var(--ty-num)/1 var(--sr-pixel); color: var(--sr-ink); }
+.ty-cap { font: var(--ty-cap)/1 var(--sr-pixel); color: var(--sr-muted); }
+
+#round-overlay { background: rgba(21, 25, 26, 0.78); z-index: 4; padding: 12px; }
+#round-overlay .oc-panel {
+  display: grid; grid-template-columns: minmax(0, 470px) minmax(0, 1fr); gap: 28px;
+  width: min(1120px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+  padding: 22px 30px 20px; background: var(--sr-panel); border: 1px solid var(--sr-line);
+  color: var(--sr-ink); font: var(--ty-body)/1.2 var(--sr-pixel); text-align: left;
+}
+#round-overlay .oc-panel:not(:has(#oc-reveal:not([hidden]))) { grid-template-columns: minmax(0, 1fr); width: min(530px, 100%); }
+@media (max-width: 900px) { #round-overlay .oc-panel { grid-template-columns: minmax(0, 1fr); } }
+#round-overlay .oc-col { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+#round-overlay .oc-col[hidden] { display: none; }
+#round-overlay .oc-tag { margin: 0 0 6px; font-size: var(--ty-label); text-transform: uppercase; letter-spacing: 0.06em; color: var(--sr-signal); }
+#round-overlay.oc-lost #oc-tag { color: #e5484d; }
+#round-overlay .oc-muted { color: var(--sr-muted); font-size: 17px; }
+#round-overlay #round-outcome { margin: 2px 0 6px; font: 800 var(--ty-title)/1 var(--sr-title); letter-spacing: -0.01em; color: var(--sr-ink); }
+#round-overlay .oc-detail { display: grid; grid-template-columns: 210px 1fr; gap: 6px 18px; margin: 0; width: 100%; font-size: 19px; }
+#round-overlay .oc-detail .oc-reason { grid-column: 1 / -1; font-size: var(--ty-body); margin-bottom: 10px; color: var(--sr-ink); }
+#round-overlay .oc-detail .oc-sep { display: none; }
+#round-overlay .oc-detail .oc-k { color: var(--sr-muted); }
+#round-overlay .oc-detail .oc-k::first-letter { text-transform: uppercase; }
+#round-overlay .oc-detail .oc-imp { color: var(--sr-machine); }
+#round-overlay .oc-detail .oc-time { color: var(--sr-signal); }
+#round-overlay .oc-facts { display: grid; grid-template-columns: 210px 1fr; gap: 6px 18px; margin: 6px 0 16px; width: 100%; font-size: 19px; }
+#round-overlay .oc-facts dt { color: var(--sr-muted); }
+#round-overlay .oc-facts dd { margin: 0; }
+#round-overlay .oc-facts .oc-machine { color: var(--sr-machine); }
+#round-overlay .submit { margin: 0 0 6px; font-size: 18px; color: var(--sr-signal); }
+#round-overlay .board { margin: 0 0 12px; padding-left: 1.6rem; font-size: 17px; color: var(--sr-ink); max-width: 100%; }
+#round-overlay .board:empty { display: none; }
+#round-overlay .board .mine { color: var(--sr-faculty); }
+#round-overlay #round-restart { font-size: 19px; text-transform: none; letter-spacing: 0; }
+#round-overlay #round-restart.primary { border-color: var(--sr-signal); background: var(--sr-signal); color: var(--sr-page); }
+#round-overlay #round-restart.primary:hover { border-color: var(--sr-ink); }
+#round-overlay .oc-version { margin: 14px 0 0; font-size: 16px; color: var(--sr-muted); }
+#round-overlay .oc-version:empty { display: none; }
+#round-overlay .oc-cards { display: flex; gap: 10px; margin: 0 0 14px; width: 100%; }
+#round-overlay .oc-card { flex: 1; min-width: 0; border: 1px solid var(--sr-line); background: #15191a; padding: 4px 6px 8px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+#round-overlay .oc-card.imp { border-color: var(--sr-machine); }
+#round-overlay .oc-fig { display: block; width: 96px; height: 96px; image-rendering: pixelated; }
+#round-overlay .oc-nm { font-size: 18px; color: var(--sr-ink); }
+#round-overlay .oc-ty { font-size: 15px; color: var(--sr-muted); }
+#round-overlay .oc-st { font-size: 15px; color: var(--sr-muted); }
+#round-overlay .oc-card.imp .oc-st { color: var(--sr-machine); }
+#round-overlay .oc-card.gone .oc-st { color: var(--sr-faculty); }
+#round-overlay .oc-timeline { width: 100%; }
+#round-overlay .oc-timeline canvas { display: block; max-width: 100%; image-rendering: pixelated; }
+#round-overlay .oc-note { margin: 6px 0 0; font-size: 15px; color: var(--sr-muted); }
+#round-overlay #round-restart:focus { outline: 1px solid var(--sr-ink); outline-offset: 2px; }
+/* ==== end of issue #40 rows 14-15 ==== */
+/* Repair panel, legend and cursor drawn as pixel canvases (client/src/ui/controls.js, issue #40) */
+.ui-px { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.ui-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+#repair-panel.repair { top: auto; right: auto; bottom: 60px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: transparent; display: block; }
+#repair-panel.repair[hidden] { display: none; }
+#round-screen footer.legend { flex-wrap: nowrap; padding: 0.4rem 1.2rem; }
+/* Issue 40, rows 7-10: the pixel overlay of client/src/ui/alerts.js. The text list stays for screen readers and checks. */
+#logout-feed { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.alerts { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.alerts canvas { position: absolute; image-rendering: pixelated; }
+.alerts .alerts-warning, .alerts .alerts-banner, .alerts .alerts-hint { left: 50%; transform: translateX(-50%); }
+.alerts .alerts-hint { bottom: 12px; }
+.alerts .alerts-feed { left: 12px; bottom: 52px; }

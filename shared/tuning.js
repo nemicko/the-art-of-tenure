@@ -48,6 +48,37 @@ export const TUNING = Object.freeze({
   allyShotSpeedTilesPerSec: 14,
   slideBotBodyRadiusTiles: 0.6,
   serverBodyRadiusTiles: 1,
+  // Proposed by Game Design (G2), 2026-12-03: boss, loot, variety and feel. Not read by the simulation yet (B1, V1).
+  bossStage2HealthPercent: 66,
+  bossStage3HealthPercent: 33,
+  bossStageAnnounceSeconds: 2,
+  serverMoveSpeedTilesPerSec: 1.2,
+  bossKeepDistanceTiles: 5,
+  bossDetonateHoldSeconds: 2,
+  bossDetonateFuseSeconds: 3,
+  bossBlastRadiusTiles: 4,
+  bossBlastDamage: 40,
+  bossFinaleSeconds: 4,
+  chestHealthPercent: 50,
+  chestHealthAmount: 30,
+  boostDamagePercent: 150,
+  boostSeconds: 10,
+  extraChestsPerRoom: 1,
+  extraChestMinDistanceTiles: 6,
+  hiddenChestPercent: 50,
+  hiddenChestRevealTiles: 2,
+  printerFanShots: 3,
+  printerFanDegrees: 40,
+  printerShotSpeedTilesPerSec: 6,
+  printerShotRangeTiles: 10,
+  roomEventPercent: 50,
+  powerCutSightTiles: 4,
+  wetFloorSpeedPercent: 70,
+  alarmSpeedPercent: 130,
+  hitFlashSeconds: 0.1,
+  screenShakeSeconds: 0.25,
+  bossIntroSeconds: 3,
+  roomBreatherSeconds: 2,
 });
 
 const sabotage = (o) => Object.freeze(o);
@@ -96,6 +127,8 @@ export const ENEMIES = Object.freeze({
   grunt: Object.freeze({ attack: 'contact', health: 24, damage: 6, attackSeconds: 0.8, speedTilesPerSec: 3, threat: 1, firstRoom: 1 }),
   drone: Object.freeze({ attack: 'shot', health: 36, damage: 7, attackSeconds: 1.2, speedTilesPerSec: 2.5, threat: 2, firstRoom: 2 }),
   'slide-bot': Object.freeze({ attack: 'contact', health: 120, damage: 18, attackSeconds: 1.2, speedTilesPerSec: 1.5, threat: 4, firstRoom: 3 }),
+  // Proposed (NEW-ENEMY): firstRoom 6 keeps it out of every round until V1 builds its behaviour.
+  printer: Object.freeze({ attack: 'shot', health: 60, damage: 5, attackSeconds: 2, speedTilesPerSec: 0, threat: 3, firstRoom: 6 }),
 });
 
 export const ENEMY_LABELS = Object.freeze({

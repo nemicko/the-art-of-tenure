@@ -265,7 +265,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M4
   - area: "aim/tenure/gameplay/**, shared/tuning.js, design/HANDOFF.md"
   - done: "`tenure.gameplay` has the requirements named here, each with an observable outcome and marked `proposed`; every number is a Tuning, Enemy or Weapon row; `test/tuning.test.js` passes; `node scripts/rotation-status.js --check` passes"
-  - status: Open
+  - status: Done
 - **G3** — Two more map variants for each of the five rooms in `design/rooms/rooms.json` (Decision M12), with the same wall, floor and cover tiles, markers on floor, enemy spawns at least six tiles from the entrance, and the cover of ROOM-MAPS.
   - role: GameDesign
   - gates: fresh-rounds, stated-values
@@ -279,7 +279,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M13, M14
   - area: "aim/tenure/gameplay/**, aim/tenure/tenure.aim, aim/tenure/online/**, aim/tenure/results/**"
   - done: "each rule listed here says what holds in single player and in multiplayer, marked `proposed`, the impact set of each is checked (AIM §12) and `node scripts/rotation-status.js --check` passes"
-  - status: Open
+  - status: Done
 - **B1** — Build the boss fight in the simulation as G2 writes it: stages with their attacks, movement of the Server in the final room, the detonation and the explosion sequence, then the win. The Server stays driven by the rules and deterministic (`tenure#Requirements[SHARED-RULES]`); test mode can start the fight at a chosen stage.
   - role: Online
   - gates: boss-case, stated-values
@@ -614,7 +614,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "BOSS-STAGES, BOSS-MOVES, BOSS-DETONATE and BOSS-FINALE in `tenure.gameplay` with every number as a Tuning or Enemy row"
   - for_package: B1
   - ready_when: "the four requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
-  - status: Requested
+  - status: Ready
 - **H24** — The rules of the variety, the loot and the feel. Online asks Game Design.
   - giver: GameDesign
   - receiver: Online
@@ -622,7 +622,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "NEW-ENEMY, ROOM-EVENTS, CHEST-LOOT, CHEST-COUNT and FEEL-AND-PACE in `tenure.gameplay` with every number as a row"
   - for_package: V1
   - ready_when: "the five requirements exist in `tenure.gameplay` and `test/tuning.test.js` passes with their rows"
-  - status: Requested
+  - status: Ready
 - **H25** — The rules of the boss and the variety for the look. Assets asks Game Design.
   - giver: GameDesign
   - receiver: Assets
@@ -630,7 +630,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "the stages, the detonation and the new enemy with their names, so that each gets a manifest key"
   - for_package: B2
   - ready_when: "BOSS-STAGES, BOSS-DETONATE, BOSS-FINALE and NEW-ENEMY exist in `tenure.gameplay`"
-  - status: Waiting
+  - status: Ready
 - **H26** — The rewritten rules for Allies and Impostor. Online asks Game Design.
   - giver: GameDesign
   - receiver: Online
@@ -638,7 +638,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "ALLIES and the other requirements named in G4, each saying what holds in single player and in multiplayer"
   - for_package: R1
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
-  - status: Requested
+  - status: Ready
 - **H27** — The rewritten rules for Allies and Impostor. Quality Control asks Game Design.
   - giver: GameDesign
   - receiver: QualityControl
@@ -646,7 +646,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "the requirements of G4, so that the gates allies, impostor-case, jam-case, sabotage-case and sabotage-pace can be adapted"
   - for_package: Q9
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally"
-  - status: Waiting
+  - status: Ready
 - **H29** — The rewritten rules for Allies and Impostor, for the screens that show them. Assets asks Game Design.
   - giver: GameDesign
   - receiver: Assets
@@ -654,7 +654,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "ALLIES, IMPOSTOR-EXPOSE, FALSE-TELL, ACCUSE-UNLOCK and LOG-OUT in `tenure.gameplay`, each saying what holds in single player and in multiplayer"
   - for_package: U2
   - ready_when: "ALLIES in `tenure.gameplay` says that a single-player round has no Ally, and IMPOSTOR-EXPOSE says what the screen shows in multiplayer"
-  - status: Waiting
+  - status: Ready
 - **H28** — The boss and the variety on `main`. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
