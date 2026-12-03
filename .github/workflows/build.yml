@@ -4,32 +4,63 @@ name: Build image
 # Quality Control checks exactly this image; Deploy later ships it by digest.
 # The game is tested and its container checked before the push.
 # Pull requests run all checks but push nothing.
+#
+# Tags (tenure.release SAME-BUILD, deploy/README.md "Image tags"):
+#   :<version>  12-char commit SHA, pushed once and never overwritten.
+#   :latest     moved forward to the newest image from main that passed
+#               every check, without a rebuild. The automatic delivery of
+#               the newest main build follows it (Deployment, E4).
+#   :stable     not set here; only Deploy release (deploy.yml, job deploy)
+#               sets it after Quality Control checked the image.
+# The run reports image, version and digest as outputs of the job `publish`
+# and as machine-readable lines in its step summary.
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
 
+# Least privilege: nothing may write by default. Only the job `publish`,
+# which runs only for main, gets `packages: write`.
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: build-${{ github.sha }}
   cancel-in-progress: false
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    env:
-      PUBLISH: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-    steps:
-      - uses: actions/checkout@v4
+env:
+  # jq filter: every org.opencontainers.image.revision label in the output of
+  # `imagetools inspect --format '{{json .Image}}'`, for a single image as
+  # well as for an image index. The Dockerfile sets it from SOURCE_REVISION.
+  REVISION_LABELS: '[.. | objects | .Labels? | objects | .["org.opencontainers.image.revision"] | strings] | unique | join(" ")'
 
-      - uses: actions/setup-node@v4
+jobs:
+  # Pull requests (also from forks), other branches and manual runs outside
+  # main: tests, build, smoke test and Quality Control's checks; no push and
+  # no write permission.
+  build:
+    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      PUBLISH: 'false'
+    # The same steps run in `publish` (YAML anchor). Steps that need the
+    # registry check env.PUBLISH and are skipped here.
+    steps: &build-steps
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # No token is left in .git/config for the code that runs below.
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
 
+      # A failing test stops the job here, so nothing is built or pushed
+      # (TESTED-BUILD, gate unit-tests).
       - name: Tests
         if: hashFiles('package.json') != ''
         run: |
@@ -49,32 +80,44 @@ jobs:
           echo "version=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         if: env.PUBLISH == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A published version is never overwritten: a rerun keeps the first image.
+      # A published version is never overwritten: a rerun keeps the first
+      # image, but only if it was built from this very commit (SAME-BUILD).
       - name: Look for an already published image
         id: existing
         if: env.PUBLISH == 'true'
         env:
+          IMAGE: ${{ steps.meta.outputs.image }}
           REF: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
         run: |
-          if out=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}' 2>&1); then
-            echo "digest=$out" >> "$GITHUB_OUTPUT"
-            echo "::notice::$REF already exists and is kept"
-          elif ! grep -qiE 'not found|manifest unknown' <<<"$out"; then
-            echo "::error::cannot inspect $REF: $out"; exit 1
+          err="$RUNNER_TEMP/existing.err"
+          if ! digest=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}' 2>"$err"); then
+            if grep -qiE 'not found|manifest unknown' "$err"; then
+              echo "$REF is not published yet; building it"
+              exit 0
+            fi
+            echo "::error::cannot inspect $REF: $(cat "$err")"; exit 1
           fi
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::unexpected digest for $REF: $digest"; exit 1; }
+          revision=$(docker buildx imagetools inspect "$IMAGE@$digest" --format '{{json .Image}}' | jq -r "$REVISION_LABELS")
+          if [ "$revision" != "$GITHUB_SHA" ]; then
+            echo "::error::$REF already exists but its revision label is '${revision:-missing}', not $GITHUB_SHA. A published version is never overwritten and is not reused either (SAME-BUILD). Find out who pushed $IMAGE@$digest before anything else happens with this version."
+            exit 1
+          fi
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "::notice::$REF already exists, was built from $GITHUB_SHA and is kept ($digest)"
 
       - name: Build
         if: steps.existing.outputs.digest == ''
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ${{ steps.meta.outputs.context }}
           file: ${{ steps.meta.outputs.file }}
@@ -93,6 +136,56 @@ jobs:
           VERSION: ${{ steps.meta.outputs.version }}
         run: ./deploy/smoke-test.sh "$REF" "$VERSION" "$GITHUB_SHA"
 
+      # Quality Control's checks of the built image (Q2, Q3, gate e2e-smoke).
+      # They turn on by themselves once Quality Control delivers the scripts;
+      # the contract is in deploy/README.md. A failure pushes nothing.
+      - name: Quality Control container check
+        if: steps.existing.outputs.digest == '' && steps.meta.outputs.file == 'Dockerfile'
+        timeout-minutes: 15
+        env:
+          REF: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          EXPECTED_VERSION: ${{ steps.meta.outputs.version }}
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: |
+          if [ ! -f verification/smoke.sh ]; then
+            echo "::notice::verification/smoke.sh does not exist yet; Quality Control's container check is skipped"
+            exit 0
+          fi
+          bash verification/smoke.sh "$REF"
+
+      - name: Quality Control browser checks
+        if: steps.existing.outputs.digest == '' && steps.meta.outputs.file == 'Dockerfile'
+        timeout-minutes: 20
+        env:
+          REF: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
+          EXPECTED_VERSION: ${{ steps.meta.outputs.version }}
+          EXPECTED_REVISION: ${{ github.sha }}
+        run: |
+          if [ ! -f package.json ] || ! jq -e '.scripts["verify:e2e"] | strings' package.json >/dev/null; then
+            echo "::notice::package.json has no script verify:e2e yet; Quality Control's browser checks are skipped"
+            exit 0
+          fi
+          name=tenure-e2e-$GITHUB_RUN_ID
+          trap 'docker rm -f -v "$name" >/dev/null 2>&1 || true' EXIT
+          # Same limits as the shared server; test mode is a start setting of
+          # the same image (TEST-MODE), never of the shared URL.
+          docker run -d --name "$name" -p 127.0.0.1::8080 --memory 192m --cap-drop ALL \
+            -e TENURE_TEST_MODE=1 "$REF" >/dev/null
+          url=http://$(docker port "$name" 8080/tcp | head -n1)
+          for _ in $(seq 1 30); do
+            curl -fsS --max-time 3 "$url/api/health" >/dev/null 2>&1 && break
+            sleep 1
+          done
+          if ! curl -fsS --max-time 3 "$url/api/health" >/dev/null; then
+            echo "::error::the container for the browser checks did not become healthy"
+            docker logs "$name" >&2 || true
+            exit 1
+          fi
+          if ! npm run verify:e2e -- "$url"; then
+            docker logs "$name" >&2 || true
+            exit 1
+          fi
+
       - name: Push
         id: push
         if: env.PUBLISH == 'true' && steps.existing.outputs.digest == ''
@@ -101,22 +194,129 @@ jobs:
         run: |
           docker push "$REF"
           digest=$(docker buildx imagetools inspect "$REF" --format '{{.Manifest.Digest}}')
+          [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::unexpected digest for $REF: $digest"; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
-      - name: Hand-over summary for Quality Control
-        if: env.PUBLISH == 'true'
+      # :latest follows main forward only. It moves when this commit is the
+      # head of main, or when it is newer than the commit :latest names now,
+      # so a rerun of an old commit or a slow older run never moves it back.
+      # It points to the same digest; nothing is rebuilt (gate latest-tag).
+      # It runs only after tests, smoke test and Quality Control's checks
+      # passed; a kept image passed them in the run that first pushed it.
+      - name: Move latest
+        id: latest
+        if: env.PUBLISH == 'true' && (steps.existing.outputs.digest != '' || steps.push.outputs.digest != '')
         env:
+          IMAGE: ${{ steps.meta.outputs.image }}
           DIGEST: ${{ steps.existing.outputs.digest || steps.push.outputs.digest }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="$IMAGE:latest"
+          err="$RUNNER_TEMP/latest.err"
+          current="" current_rev=""
+          if out=$(docker buildx imagetools inspect "$latest" --format '{{.Manifest.Digest}}' 2>"$err"); then
+            current=$out
+            current_rev=$(docker buildx imagetools inspect "$IMAGE@$current" --format '{{json .Image}}' | jq -r "$REVISION_LABELS")
+          elif ! grep -qiE 'not found|manifest unknown' "$err"; then
+            echo "::error::cannot inspect $latest: $(cat "$err")"; exit 1
+          fi
+
+          if [ "$current" = "$DIGEST" ]; then
+            echo "result=already this image" >> "$GITHUB_OUTPUT"
+            echo "here=true" >> "$GITHUB_OUTPUT"
+            echo "$latest already is $DIGEST"; exit 0
+          fi
+
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          why=""
+          if [ -z "$current" ]; then
+            why="there was no latest yet"
+          elif [ "$GITHUB_SHA" = "$head" ]; then
+            why="this commit is the head of main"
+          elif [[ $current_rev =~ ^[0-9a-f]{40}$ ]]; then
+            # A failed comparison fails the step; it never counts as "not newer".
+            status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$current_rev...$GITHUB_SHA" --jq .status) \
+              || { echo "::error::cannot compare $current_rev with $GITHUB_SHA; latest was not moved"; exit 1; }
+            if [ "$status" = "ahead" ]; then why="this commit is newer than ${current_rev::12}"; fi
+          fi
+
+          if [ -z "$why" ]; then
+            echo "result=kept at ${current_rev:-unknown revision}: this commit is not newer" >> "$GITHUB_OUTPUT"
+            echo "::notice::$latest stays at ${current_rev:-an image without revision label} ($current): $GITHUB_SHA is not the head of main and not newer"
+            exit 0
+          fi
+
+          docker buildx imagetools create --prefer-index=false -t "$latest" "$IMAGE@$DIGEST"
+          moved=$(docker buildx imagetools inspect "$latest" --format '{{.Manifest.Digest}}')
+          [ "$moved" = "$DIGEST" ] || { echo "::error::$latest is $moved after the move, expected $DIGEST"; exit 1; }
+          echo "result=moved here ($why)" >> "$GITHUB_OUTPUT"
+          echo "here=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::$latest -> $DIGEST ($why)"
+
+      # Also written when only moving latest failed, so the version can still
+      # be handed over.
+      - name: Hand-over summary for Quality Control
+        if: ${{ !cancelled() && env.PUBLISH == 'true' && (steps.existing.outputs.digest != '' || steps.push.outputs.digest != '') }}
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          FILE: ${{ steps.meta.outputs.file }}
+          DIGEST: ${{ steps.existing.outputs.digest || steps.push.outputs.digest }}
+          LATEST: ${{ steps.latest.outputs.result || 'not moved, see the step Move latest' }}
+          LATEST_HERE: ${{ steps.latest.outputs.here }}
         run: |
           {
             echo "### Release candidate"
             echo ""
             echo "| | |"
             echo "|---|---|"
-            echo "| Version | \`${{ steps.meta.outputs.version }}\` |"
-            echo "| Source revision | \`${{ github.sha }}\` |"
-            echo "| Built from | \`${{ steps.meta.outputs.file }}\` |"
-            echo "| Image | \`${{ steps.meta.outputs.image }}@$DIGEST\` |"
+            echo "| Version | \`$VERSION\` |"
+            echo "| Source revision | \`$GITHUB_SHA\` |"
+            echo "| Built from | \`$FILE\` |"
+            echo "| Image | \`$IMAGE@$DIGEST\` |"
+            echo "| Version tag | \`$IMAGE:$VERSION\` (never overwritten) |"
+            echo "| latest | \`$IMAGE:latest\`: $LATEST |"
             echo ""
-            echo "Run locally: \`docker run --rm -p 8080:8080 ${{ steps.meta.outputs.image }}@$DIGEST\`"
+            if [ "$LATEST_HERE" = true ]; then
+              echo "\`latest -> $VERSION $DIGEST\`"
+              echo ""
+            fi
+            echo "Run exactly this image: \`docker run --rm -p 8080:8080 $IMAGE@$DIGEST\`"
+            echo ""
+            echo "With test mode for Quality Control: \`docker run --rm -p 8080:8080 -e TENURE_TEST_MODE=1 $IMAGE@$DIGEST\`"
+            echo ""
+            echo "Deploy release takes the version \`$VERSION\` and ships this digest; it never takes \`latest\` or \`stable\` as a version."
+            echo ""
+            echo "Machine-readable:"
+            echo ""
+            echo '```'
+            echo "image=$IMAGE"
+            echo "version=$VERSION"
+            echo "revision=$GITHUB_SHA"
+            echo "digest=$DIGEST"
+            if [ "$LATEST_HERE" = true ]; then echo "latest -> $VERSION $DIGEST"; fi
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # The same line as an annotation, readable through the checks API.
+          echo "::notice title=Release candidate::image=$IMAGE version=$VERSION revision=$GITHUB_SHA digest=$DIGEST"
+
+  # Pushes to main and manual runs on main: the same steps with the right to
+  # push the image. Only merged code runs here.
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: 'true'
+    # For jobs that follow in this workflow. A workflow started by
+    # workflow_run resolves :<first 12 chars of head_sha> to its digest, or
+    # reads the "Release candidate" annotation of this job.
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      version: ${{ steps.meta.outputs.version }}
+      digest: ${{ steps.existing.outputs.digest || steps.push.outputs.digest }}
+      latest: ${{ steps.latest.outputs.here }}
+    steps: *build-steps
