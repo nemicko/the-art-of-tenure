@@ -39,6 +39,9 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **WAIT-WITHOUT-GUESSING** — While a needed row is not `Ready`, the receiver works on packages that do not depend on it, or on the part of its own package that does not. It builds no stand-in for the missing result and invents no value (NO-UNSTATED-GAMEPLAY). When nothing else is left it sets its package to Blocked with the row id as the reason, and says so in its handoff. — from: Management, 2026-12-03
 - **LEAVE-READY** — A team that gives up a role leaves it so that the next team can continue without asking a person: in its last pull request every package it worked on has its true status, every Handoff row it gave is `Ready` or still `Waiting` with the reason, every request it opened is answered or named, and the four lines of RoleSwitch step 7 are in the pull request. Unfinished work stays on its branch, and the branch name is in the pull request. — from: Management, 2026-12-03
 - **TAKEOVER-START** — A team that takes a role starts with Process TakeOverRole. It needs only the README section "Current rotation", this intent and the page of its role, never a conversation with the previous team. — from: Management, 2026-12-03
+- **NO-WAIT-FOR-MANAGEMENT** — No role waits for Management to continue. A change inside the `area` of its package merges when the automatic check of AUTO-OVERSIGHT shows no error and the human agrees (AGENTS.md rule 9); Management reviews it afterwards from the overview. Only these wait for Management, and Management answers them the same day: a change to a shared file of FILE-AREAS other than the status of its own package and Handoff rows, a change that contradicts another role's intent, and a proposal to the root intent (AGENTS.md rules 2 and 5). — from: Management, 2026-12-03
+- **BRANCH-NAME** — A branch is named `<role>/<package id>-<short name>` with the id of its work package of Record WorkPackage right after the slash, for example `development/O3-online-gates`, `quality/Q2-smoke-script` or `management/M2-remove-iso`. The automatic check reads the package from the branch name. A branch without a package id is reported, never refused. — from: Management, 2026-12-03
+- **AUTO-OVERSIGHT** — Management does not look at everything by hand. The workflow `.github/workflows/rotation-check.yml` runs `scripts/rotation-status.js`, which reads Record WorkPackage, Record Handoff and Record Decision of this intent. (a) On every pull request it fails only for an error in these records: an unknown id, a dependency loop, a `depends` that crosses roles without a Handoff row, a package set to Done while a Handoff row it gives is below `Ready`, or a Handoff row whose giver package belongs to another role. It lists, without failing, the changed files outside the `area` of the package. (b) Twice a day and on request it opens or updates one issue labelled `management` ("Management overview") that lists the errors, the rows to request now, the rows to receive, the packages to unblock and the open pull requests. A change of a status is therefore seen without anybody asking for it (DAILY-SYNC). — from: Management, 2026-12-03
 - **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
@@ -222,6 +225,7 @@ What one role must hand to another before the receiver's package can be done. Ea
 id: string required unique key
 giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
 receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+from_package: string required
 gives: string required
 for_package: string required
 ready_when: string required
@@ -233,6 +237,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H1** — Decision M1: sight wins over distance for the drone.
   - giver: Management
   - receiver: QualityControl
+  - from_package: "decision M1"
   - gives: "`tenure.gameplay#Requirements[DRONE-DISTANCE]` (proposed 2026-12-03)"
   - for_package: Q4
   - ready_when: "DRONE-DISTANCE says a drone never gives up sight to gain distance"
@@ -240,6 +245,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H2** — Decisions M1 to M3: drone rule, shot speeds, body radii.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M1, decision M2, decision M3"
   - gives: "DRONE-DISTANCE; Tuning rows serverShotSpeedTilesPerSec, serverShotRangeTiles, allyShotSpeedTilesPerSec, slideBotBodyRadiusTiles, serverBodyRadiusTiles"
   - for_package: O6
   - ready_when: "the five Tuning rows are in `tenure.gameplay` and `shared/tuning.js`; `test/tuning.test.js` passes"
@@ -247,6 +253,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H3** — Decision M5: a human Controller is shown only at the end.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M5"
   - gives: "`tenure.online#Requirements[CONTROLLER-HIDDEN]`"
   - for_package: O4
   - ready_when: "CONTROLLER-HIDDEN exists in `tenure.online`"
@@ -254,6 +261,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H4** — Decision M6: one image, SQLite by default, PostgreSQL with `DATABASE_URL`.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M6"
   - gives: "`tenure.online#Requirements[ONLINE-STORE]` and `tenure#Requirements[STORE-LOCAL]` as amended"
   - for_package: O1
   - ready_when: "ONLINE-STORE names `/api/health` 503 and the copy script"
@@ -261,6 +269,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H5** — Decision M7: at most 20 KB/s per browser with 10 clients.
   - giver: Management
   - receiver: Online
+  - from_package: "decision M7"
   - gives: "`tenure.online#Requirements[STATE-BUDGET]`"
   - for_package: O2
   - ready_when: "STATE-BUDGET exists in `tenure.online`"
@@ -268,6 +277,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H6** — The retention check of `deploy/smoke-test.sh` without `/api/levels`. Online asks Deployment.
   - giver: Deployment
   - receiver: Online
+  - from_package: "E3"
   - gives: "`deploy/smoke-test.sh` that uses only `/api/aliases`, `/api/results` and `/api/leaderboard`"
   - for_package: O5
   - ready_when: "`grep -n \"api/levels\" deploy/smoke-test.sh` finds nothing on `main` and Build image is green"
@@ -275,6 +285,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H7** — The D4 fix in the drone controller. Online asks Quality Control.
   - giver: QualityControl
   - receiver: Online
+  - from_package: "Q4"
   - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
   - for_package: O6
   - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
@@ -282,6 +293,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H8** — Named tests for the online gates. Quality Control asks Online.
   - giver: Online
   - receiver: QualityControl
+  - from_package: "O3"
   - gives: "tests of `test/lobby.test.js` and `test/net.test.js` whose names contain the gate ids online-round, online-visible-state and online-reconnect"
   - for_package: Q3
   - ready_when: "`npm test` lists one test per online gate id"
@@ -289,6 +301,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H9** — Texture files for the asset gates. Quality Control asks Assets.
   - giver: Assets
   - receiver: QualityControl
+  - from_package: "A1, A2"
   - gives: "`client/assets/manifest.json` with `file` set for every `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5` key"
   - for_package: Q3
   - ready_when: "the check of gate assets-complete passes on `main`"
@@ -296,6 +309,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H10** — The browser checks as one command for the pipeline. Deployment asks Quality Control.
   - giver: QualityControl
   - receiver: Deployment
+  - from_package: "Q3"
   - gives: "`npm run verify:e2e -- <url>` with a JSON report and an exit code"
   - for_package: E1
   - ready_when: "the command runs against a locally started image and exits 0 on a good image and 1 on a broken one"
@@ -303,6 +317,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H11** — The Evidence for the first delivery. Deployment asks Quality Control.
   - giver: QualityControl
   - receiver: Deployment
+  - from_package: "Q6"
   - gives: "link of a `qc-evidence` issue that names the candidate version and has verdict Passed"
   - for_package: E4
   - ready_when: "the issue exists, names the version of the candidate, and its verdict is Passed"
@@ -310,6 +325,7 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H12** — The delivered version. Quality Control asks Deployment, for the `qc-delivery` issue.
   - giver: Deployment
   - receiver: QualityControl
+  - from_package: "E4"
   - gives: "`https://<TENURE_HOST>/version.json` shows the delivered version"
   - for_package: Q6
   - ready_when: "`curl https://<TENURE_HOST>/version.json` shows the version named in the Evidence"
@@ -317,9 +333,18 @@ status: enum(Waiting, Requested, Ready, Received) required
 - **H13** — The `DATABASE_URL` contract. Deployment asks Online.
   - giver: Online
   - receiver: Deployment
+  - from_package: "O1"
   - gives: "the image that reads `DATABASE_URL` and answers `/api/health` with 503 until the database is reached; the copy script"
   - for_package: E4
   - ready_when: "O1 is Done: `test/results.test.js` passes against both adapters"
+  - status: Waiting
+- **H14** — The delivery that Management records when it closes the rotation. Management asks Deployment.
+  - giver: Deployment
+  - receiver: Management
+  - from_package: "E4"
+  - gives: "the GitHub Release of the delivery with version, digest, Evidence link, time, deliverer and the replaced version"
+  - for_package: M3
+  - ready_when: "`gh release list` shows the release of the candidate named in CloseRotation"
   - status: Waiting
 
 ## Process: RoleSwitch

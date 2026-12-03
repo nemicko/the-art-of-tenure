@@ -8,6 +8,8 @@ https://the-art-of-tenure-druw3.ondigitalocean.app/
 
 **Rotation 4.** Who does what, how it is checked and when it is done: [`tenure.rotation_4`](aim/tenure/rotation_4/tenure.rotation_4.aim). The earlier round, the [Hörsaal demo](aim/tenure/hoersaal_demo/tenure.hoersaal_demo.aim), is finished; its [role index](docs/work-packages/hoersaal-demo/README.md) stays for reference. When a new rotation starts, Management changes this section to its intent (`tenure.rotation_4` CloseRotation step 4), and `AGENTS.md` rule 10 follows the link.
 
+**Oversight runs by itself.** The workflow [Rotation check](.github/workflows/rotation-check.yml) checks the records of the rotation on every pull request and writes the issue "Management overview" (label `management`) twice a day: what to request, receive and unblock, and which pull requests are open. Check by hand with `node scripts/rotation-status.js --check`. Name branches `<role>/<package id>-<short name>`.
+
 **New team or new role? Start here.**
 
 1. Fetch and merge `origin/main`, then read `AGENTS.md`.
