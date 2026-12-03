@@ -20,6 +20,7 @@ import { Roulette } from './roulette.js';
 import { PixelHud } from './ui/hud.js';
 import { renderOutcome, renderOutcomeDetail } from './ui/outcome.js';
 import { cursorFor, cursorMode, drawLegend, drawRepair, legendGroups } from './ui/controls.js';
+import { Alerts, feedLine } from './ui/alerts.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -106,6 +107,7 @@ export class RoundGame {
     this.renderer = new RoundRenderer(this.canvas); // the one view (FLAT-VIEW)
     this.roulette = new Roulette(this.canvas.parentElement); // the wheel of a weapon chest (CHEST-ROULETTE)
     this.pixelHud = new PixelHud(this.canvas.parentElement); // the pixel HUD over the play field (issue #40)
+    this.alerts = new Alerts(this.canvas.parentElement); // warnings, accusation, banner, event feed (issue 40)
     this.roomsData = null;
     this.state = null;
     this.running = false;
@@ -189,6 +191,7 @@ export class RoundGame {
     this.syncRoom();
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.seenEnemies = null; // spawn strips play again in a new round
+    this.alerts.reset();
     this.acc = 0;
     $('round-overlay').hidden = true;
     this.submitted = false;
@@ -269,6 +272,7 @@ export class RoundGame {
     this.sendAt = 0;
     this.fx = { flash: {}, hurt: 0, aimLine: true };
     this.seenEnemies = null;
+    this.alerts.reset();
     this.renderer.room = null; // the first state hands over its room
     $('round-overlay').hidden = true;
     $('round-submit').textContent = '';
@@ -399,6 +403,7 @@ export class RoundGame {
     this.renderer.draw(this.state, this.fx);
     this.roulette.draw();
     this.renderHud();
+    this.alerts.update(this.state, dt, { accuse: this.accuse, canAccuse: this.mode !== 'online' || this.state.you?.actor === PLAYER_ID });
     this.renderTestLog();
     this.renderOnline();
     if (this.mode === 'online' && this.state && now - this.sendAt >= 33) this.sendInput(now);
@@ -431,6 +436,7 @@ export class RoundGame {
   consume() {
     for (const ev of this.state.events.splice(0)) {
       this.sound.play(ev.type === 'tell' ? `tell:${ev.sabotage}` : ev.type, soundFor(ev));
+      this.alerts.event(ev);
       if (ev.type === 'fire') {
         const pl = this.state.player;
         const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
@@ -494,7 +500,7 @@ export class RoundGame {
     if (ev.x === undefined) return;
     this.fx.logout = [...(this.fx.logout ?? []), { key: `ally-${String(ev.ally).replace(/\D/g, '')}`, x: ev.x, y: ev.y, left: 0.7, seconds: 0.7 }];
     const li = document.createElement('li');
-    li.textContent = `Colleague ${String(ev.ally).replace(/\D/g, '')} left the game`;
+    li.textContent = feedLine(ev).text;
     $('logout-feed').append(li);
     setTimeout(() => li.remove(), 5000);
   }
