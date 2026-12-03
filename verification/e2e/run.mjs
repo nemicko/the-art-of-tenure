@@ -450,7 +450,9 @@ function caseWeapons(run, base) {
     let minGap = Infinity;
     for (let i = 1; i < ticks.length; i++) minGap = Math.min(minGap, ticks[i] - ticks[i - 1]);
     const spreads = groups.filter((g) => g.length > 1).map((g) => {
-      const a = g.map((x) => (x.angle * 180) / Math.PI);
+      // Angles relative to the first pellet, wrapped to -180..180, so a group across ±180° measures its true spread.
+      const a0 = (g[0].angle * 180) / Math.PI;
+      const a = g.map((x) => ((((x.angle * 180) / Math.PI - a0 + 540) % 360) + 360) % 360 - 180);
       return Math.max(...a) - Math.min(...a);
     });
     const hits = rec.events.filter((e) => (e.type === 'hit' || e.type === 'server-hit') && e.owner === 'player' && shots.some((x) => x.id === e.shot));
