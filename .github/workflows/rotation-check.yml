@@ -67,6 +67,23 @@ jobs:
             echo "_Updated by the workflow Rotation check. Management reads this issue twice a day (tenure.rotation_4 DAILY-SYNC)._"
           } >> "$RUNNER_TEMP/report.md"
 
+      - name: Open issues per role
+        run: |
+          {
+            echo "## Open issues per role (ISSUES-FOR-ROLE)"
+            echo
+            for label in development-assets development-online quality-control deployment management game-design; do
+              echo "### $label"
+              gh issue list --state open --label "$label" --limit 30 --json number,title,labels \
+                --jq 'if length == 0 then "- none" else .[] | "- #\(.number) \(.title)"  end'
+              echo
+            done
+            echo "### without a role label"
+            gh issue list --state open --limit 100 --json number,title,labels \
+              --jq '[.[] | select(([.labels[].name] | map(select(. == "development-assets" or . == "development-online" or . == "quality-control" or . == "deployment" or . == "management" or . == "game-design" or . == "development")) | length) == 0)] | if length == 0 then "- none" else .[] | "- #\(.number) \(.title)" end'
+            echo
+          } >> "$RUNNER_TEMP/report.md"
+
       - name: Write the overview issue
         run: |
           gh label create management --description "Overview of Management (tenure.rotation_4)" --color 5319e7 2>/dev/null || true
