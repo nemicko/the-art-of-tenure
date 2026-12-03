@@ -2263,6 +2263,180 @@
           0.6
         ]
       }
+    },
+    "weapon-red-pen": {
+      "file": "weapon-red-pen.png",
+      "kind": "icon",
+      "description": "Roter Stift als Symbol (in der Hand des Spielers)",
+      "flat": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          24,
+          16
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "shot-ally": {
+      "file": "shot-ally.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (shot-ally, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          8,
+          8
+        ],
+        "frames": 2,
+        "fps": 8,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "fx-shot-back": {
+      "file": "fx-shot-back.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (fx-shot-back, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          8,
+          8
+        ],
+        "frames": 2,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "fx-impact-wall-ink": {
+      "file": "fx-impact-wall-ink.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (fx-impact-wall-ink, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          10,
+          10
+        ],
+        "frames": 3,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "fx-impact-wall-chalk": {
+      "file": "fx-impact-wall-chalk.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (fx-impact-wall-chalk, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          10,
+          10
+        ],
+        "frames": 3,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
+    },
+    "fx-impact-wall-card": {
+      "file": "fx-impact-wall-card.png",
+      "kind": "figure",
+      "description": "Ein Kollege (Ally): warme Farben, gleiche Figur für echte Allies und den Imposter. (fx-impact-wall-card, aus den Modellen der Grafik)",
+      "flat": {
+        "frame": [
+          10,
+          10
+        ],
+        "frames": 3,
+        "fps": 12,
+        "anchor": [
+          0.5,
+          0.5
+        ]
+      },
+      "iso": {
+        "frame": [
+          32,
+          48
+        ],
+        "frames": 1,
+        "fps": 0,
+        "anchor": [
+          0.5,
+          0.8
+        ]
+      }
     }
   }
 }

@@ -241,7 +241,10 @@ export class RoundRenderer {
     for (const c of state.chests) this.chest(c);
     for (const h of state.packs ?? []) this.healthPack(h);
     const order = [...state.enemies, ...state.allies, state.player].sort((a, b) => a.y - b.y);
-    for (const a of order) this.flatActor(a, fx);
+    for (const a of order) {
+      this.flatActor(a, fx);
+      if (a.id === 'player') this.heldWeapon(a);
+    }
     for (const entry of fx.logout ?? []) this.logoutFigure(entry);
     for (const e of state.enemies) {
       const [x, y] = this.pt(e.x, e.y);
@@ -474,6 +477,22 @@ export class RoundRenderer {
     ctx.fillRect(x - r, y - r * 0.2, r * 2, r * 0.25);
   }
 
+  /** The held weapon in the hand of the player, turned towards the aim (the icon of the weapon, laid flat). */
+  heldWeapon(p) {
+    const w = p.weapons?.[p.held];
+    if (!w || p.hp <= 0 || !assets.has(`weapon-${w}`, 'flat')) return;
+    const { ctx } = this;
+    const [x, y] = this.pt(p.x, p.y);
+    const angle = Math.atan2(p.aimY - p.y, p.aimX - p.x);
+    const left = Math.cos(angle) < 0;
+    ctx.save();
+    ctx.translate(Math.round(x + Math.cos(angle) * 0.42 * 32 * this.zoom), Math.round(y + Math.sin(angle) * 0.42 * 32 * this.zoom + 0.1 * 32 * this.zoom));
+    ctx.rotate(left ? angle + Math.PI : angle);
+    if (left) ctx.scale(1, -1); // the gun never stands upside down
+    assets.draw(ctx, `weapon-${w}`, 'flat', 0, 0, this.zoom * 0.7);
+    ctx.restore();
+  }
+
   /** A health pack on the floor (HEALTH-PACK): a cup of coffee that steams. */
   healthPack(h) {
     const { ctx } = this;
@@ -508,7 +527,8 @@ export class RoundRenderer {
     const { ctx } = this;
     const [x, y] = this.pt(s.x, s.y);
     // The shots of the player and of the Allies are ink rounds, the others are red (threats).
-    const key = s.owner === 'player' || s.owner === 'ally' || /^a\d$/.test(s.owner) ? 'shot-player' : 'shot-enemy';
+    const ally = s.owner === 'ally' || /^a\d$/.test(s.owner);
+    const key = ally && assets.has('shot-ally', 'flat') ? 'shot-ally' : s.owner === 'player' || ally ? 'shot-player' : 'shot-enemy';
     if (assets.draw(ctx, key, 'flat', x, y, this.zoom, performance.now() / 1000)) return;
     ctx.fillStyle = s.owner === 'player' ? C.shotPlayer : C.shotEnemy;
     const r = Math.max(2, 3 * this.zoom);

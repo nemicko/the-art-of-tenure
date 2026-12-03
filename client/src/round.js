@@ -425,7 +425,10 @@ export class RoundGame {
         const pl = this.state.player;
         const len = Math.hypot(pl.aimX - pl.x, pl.aimY - pl.y) || 1;
         this.addEffect(`fx-flash-${ev.weapon}`, ev.x + ((pl.aimX - pl.x) / len) * 0.55, ev.y + ((pl.aimY - pl.y) / len) * 0.55, { scale: 2 });
-      } else if (ev.type === 'wall') this.addEffect('fx-impact-wall', ev.x, ev.y, { scale: 2 });
+      } else if (ev.type === 'wall') {
+        const variant = { 'red-pen': 'ink', 'chalk-shotgun': 'chalk', 'citation-gun': 'card' }[ev.weapon];
+        this.addEffect(variant && assets.has(`fx-impact-wall-${variant}`, 'flat') ? `fx-impact-wall-${variant}` : 'fx-impact-wall', ev.x, ev.y, { scale: 2 });
+      } else if (ev.type === 'back-shot') this.addEffect('fx-shot-back', this.state.player.x, this.state.player.y, { scale: 3 });
       else if (ev.type === 'server-hit') this.addEffect('fx-impact-enemy', ev.x, ev.y, { scale: 2 });
       else if (ev.type === 'ally-hit') this.addEffect('fx-impact-person', ev.x, ev.y, { scale: 2 });
       else if (ev.type === 'defeated') this.addEffect(`${ev.enemy}-logout`, ev.x, ev.y);

@@ -367,7 +367,7 @@ function actPlayer(state, input) {
       // SHOT-FLIGHT: the pellets are spread evenly over spreadDegrees around the aimed direction.
       const offset = weapon.pellets > 1 ? -weapon.spreadDegrees / 2 + (i * weapon.spreadDegrees) / (weapon.pellets - 1) : 0;
       const angle = base + (offset * Math.PI) / 180;
-      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse);
+      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse, p.weapons[p.held]);
     }
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
   }
@@ -538,7 +538,7 @@ function actEnemy(state, enemy, input) {
   addShot(state, enemy.id, enemy.x, enemy.y, angle, TUNING.droneShotSpeedTilesPerSec, def.damage, TUNING.droneShotRangeTiles);
 }
 
-function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false) {
+function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false, weapon = null) {
   state.shots.push({
     id: state.nextShotId++,
     owner,
@@ -550,6 +550,7 @@ function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false
     damage,
     left: range,
     accuse,
+    weapon, // the weapon of a player shot, for the look of its impact; no rule reads it
   });
 }
 
@@ -573,7 +574,7 @@ function moveShots(state) {
         hitServer(state, srv, shot);
         ended = true;
       } else if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen) && !(insideServer && shot.owner === SERVER_ID)) {
-        state.events.push({ type: 'wall', x: shot.x, y: shot.y });
+        state.events.push({ type: 'wall', x: shot.x, y: shot.y, weapon: shot.weapon });
         ended = true;
       } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
         const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
