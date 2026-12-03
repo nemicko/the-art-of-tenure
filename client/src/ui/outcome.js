@@ -32,12 +32,12 @@ function span(cls, text) {
  * separators are hidden spans, so tests and screen readers read the same sentence.
  */
 export function renderOutcomeDetail(el, { reason, impostor, time, cleared, total }) {
-  const text = `${reason} The Impostor was ${impostor}. Round time ${time} · rooms cleared ${cleared}/${total}`;
+  const text = `${reason} The Impostor was ${impostor}. Round time ${time} · rooms cleared ${cleared}${total == null ? '' : `/${total}`}`;
   el.replaceChildren(
     span('oc-reason', reason), span('oc-sep', ' '),
     span('oc-k', 'The Impostor was'), span('oc-sep', ' '), span('oc-v oc-imp', `${impostor}.`), span('oc-sep', ' '),
     span('oc-k', 'Round time'), span('oc-sep', ' '), span('oc-v oc-time', time), span('oc-sep', ' · '),
-    span('oc-k', 'rooms cleared'), span('oc-sep', ' '), span('oc-v', `${cleared}/${total}`),
+    span('oc-k', 'rooms cleared'), span('oc-sep', ' '), span('oc-v', total == null ? `${cleared}` : `${cleared}/${total}`),
   );
   if (el.textContent !== text) el.textContent = text; // never change what the round reports
   el.classList.add('oc-detail');
