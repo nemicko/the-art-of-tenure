@@ -6,6 +6,7 @@
 
 import { WebSocketServer } from 'ws';
 import { normalizePlayerName } from '../shared/playerName.js';
+import { stateEncoder } from '../shared/protocol.js';
 import { DT } from '../shared/sim.js';
 import { keyMatches } from './auth.js';
 import { Lobby } from './lobby.js';
@@ -35,8 +36,9 @@ export function attachOnline({ server, db, roomsData, version = 'dev', onResult 
   function connect(ws) {
     let client = null;
     let window = { start: Date.now(), count: 0 };
+    const encode = stateEncoder(); // only the changes since the last state of this connection (STATE-BUDGET)
     const send = (message) => {
-      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message));
+      if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message.t === 'state' ? encode(message) : message));
     };
     const fail = (message, check) => {
       send({ t: 'error', message, check });
