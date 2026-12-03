@@ -272,7 +272,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - depends: M12
   - area: "design/rooms/**, design/HANDOFF.md"
   - done: "`node design/rooms/check.js` passes; every room has at least four variants; `test/sim.test.js` and `test/scene.test.js` pass; four seeds of room 1 show at least three different maps"
-  - status: Open
+  - status: Done
 - **G4** — Rewrite what names computer Allies and the Impostor, for Decisions M13 and M14, as `proposed`: ALLIES, ALLY-LOOK, IMPOSTOR-ONE, IMPOSTOR-SABOTAGE, FALSE-TELL, IMPOSTOR-EXPOSE, STRATEGIC-DECISION, ACCUSE-UNLOCK, SABOTAGE-PACE, WEAPON-JAM, JAM-REPAIR, FRIENDLY-RISK, LOG-OUT and HUD in `tenure.gameplay`; IMPOSTOR-KEPT, ACTOR-CONTROL and FRESH-ROUNDS in `tenure` as a proposal to the root intent; REMOTE-CONTROLLER, VISIBLE-STATE and CONTROLLER-HIDDEN in `tenure.online`; RESULT-CONTENT and IMPOSTOR-END in `tenure.results`. Say for each what holds in single player and what in multiplayer.
   - role: GameDesign
   - gates: one-game, rules-consistent
@@ -584,7 +584,7 @@ status: enum(Waiting, Requested, Ready, Received) required
   - gives: "Decision M12 `decided`: the rooms get at least four variants"
   - for_package: G3
   - ready_when: "Decision M12 is `decided`"
-  - status: Ready
+  - status: Received
 - **H21** — Decision M4: repair keys and minigame pause. Game Design receives it from Management, as the base of the loot rules.
   - giver: Management
   - receiver: GameDesign
