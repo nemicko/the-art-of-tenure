@@ -33,6 +33,14 @@ export const TUNING = Object.freeze({
   droneShotRangeTiles: 8,
   droneShotSpeedTilesPerSec: 6,
   droneAimSeconds: 0.5,
+  // Proposed by Management, 2026-12-03 (tenure.rotation_4 M2 and M3). Not yet read by
+  // shared/sim.js, which still uses SERVER_SHOT_SPEED, SERVER_SHOT_RANGE and bodyRadiusTiles
+  // (work package O6 of Development · Online).
+  serverShotSpeedTilesPerSec: 9,
+  serverShotRangeTiles: 14,
+  allyShotSpeedTilesPerSec: 14,
+  slideBotBodyRadiusTiles: 0.6,
+  serverBodyRadiusTiles: 1,
 });
 
 const sabotage = (o) => Object.freeze(o);
