@@ -11,7 +11,7 @@
 
 import { createRng, hashSeed, normalizeSeed } from './rng.js';
 import { TILE_CHARS, circleBlocked, isSolidAt, loadRoom, moveCircle, tileAt, tileCenter } from './room.js';
-import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS } from './tuning.js';
+import { BACK_SHOT_DAMAGE, ENEMIES, FINAL_ROOM, GOLD_CHEST_CHANCE, REPAIR, ROOM_PLAN, SABOTAGE, TUNING, WEAPONS, WEAPON_RARITY } from './tuning.js';
 
 /** One simulation step is 1/60 second. */
 export const DT = 1 / 60;
@@ -40,6 +40,14 @@ export const PLAYER_ID = 'player';
 export const EFFECTS = {};
 
 
+/** The weapons of the chests of rooms 2 and 3; two gold chests in one round are not possible (CHEST-ROULETTE). */
+function goldChests(fixed, others, chestDraw) {
+  if (fixed) return { 2: fixed, 3: fixed };
+  const two = chestDraw(others[0]);
+  const three = two === others[0] ? chestDraw(others[1]) : others[1];
+  return { 2: two, 3: three };
+}
+
 /**
  * Starts a round.
  *   roomsData  : the parsed design/rooms/rooms.json
@@ -54,7 +62,11 @@ export const EFFECTS = {};
 export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, enemies, chestWeapon, singleRoom = false, impostorId, testMode = false, allies = ALLY_IDS.length }) {
   const normalized = normalizeSeed(seed);
   const rng = createRng(hashSeed(normalized));
-  const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen'));
+  const others = shuffle(rng, Object.keys(WEAPONS).filter((w) => w !== 'red-pen' && WEAPON_RARITY[w] === 'common'));
+  // CHEST-ROULETTE: each chest of rooms 2 and 3 is gold with a small chance. A stream of its own keeps every other draw of the round as it was.
+  const goldRng = createRng(hashSeed(`${normalized}:chest-roulette`));
+  const gold = Object.keys(WEAPONS).find((w) => WEAPON_RARITY[w] === 'gold');
+  const chestDraw = (common) => (gold && goldRng.chance(GOLD_CHEST_CHANCE) ? gold : common);
   const state = {
     seed: normalized,
     rng,
@@ -86,7 +98,7 @@ export function createRound({ roomsData, seed, roomNumber = 1, variant, mirror, 
       cooldown: 0,
       jam: null, // a jammed weapon (WEAPON-JAM): the progress of each repair way
     },
-    chestWeapons: { 2: chestWeapon ?? others[0], 3: chestWeapon ?? others[1] },
+    chestWeapons: goldChests(chestWeapon, others, chestDraw),
     impostorExposed: false, // the player destroyed the Impostor
     genuineAlliesDestroyed: 0, // wrong accusations
     impostorId: null, // set below: exactly one Ally works for the Server (IMPOSTOR-ONE)
@@ -140,6 +152,7 @@ export function enterRoom(state, number, { variant, mirror, enemies } = {}) {
   state.cleared = false;
   state.enemies = list;
   state.shots = [];
+  state.packs = []; // health packs of the room (HEALTH-PACK)
   state.chests = room.chests.map((cell, i) => ({
     id: `c${number}-${i + 1}`,
     ...tileCenter(cell),
@@ -218,6 +231,7 @@ export function observe(state) {
     allies: state.allies.map((a) => ({ ...a })),
     enemies: state.enemies.map((e) => ({ ...e })),
     chests: state.chests.map((c) => ({ ...c })),
+    packs: (state.packs ?? []).map((h) => ({ ...h })),
     shots: state.shots.map((s) => ({ ...s })),
   };
 }
@@ -271,6 +285,7 @@ export function step(state, controllers = {}) {
     if (state.server) actServer(state);
   }
   moveShots(state);
+  collectPacks(state);
   settle(state);
   passExit(state);
   impostorStep(state);
@@ -352,7 +367,7 @@ function actPlayer(state, input) {
       // SHOT-FLIGHT: the pellets are spread evenly over spreadDegrees around the aimed direction.
       const offset = weapon.pellets > 1 ? -weapon.spreadDegrees / 2 + (i * weapon.spreadDegrees) / (weapon.pellets - 1) : 0;
       const angle = base + (offset * Math.PI) / 180;
-      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse);
+      addShot(state, 'player', p.x, p.y, angle, SHOT_SPEED, weapon.damage, weapon.rangeTiles, accuse, p.weapons[p.held]);
     }
     state.events.push({ type: 'fire', weapon: p.weapons[p.held], x: p.x, y: p.y });
   }
@@ -523,7 +538,7 @@ function actEnemy(state, enemy, input) {
   addShot(state, enemy.id, enemy.x, enemy.y, angle, TUNING.droneShotSpeedTilesPerSec, def.damage, TUNING.droneShotRangeTiles);
 }
 
-function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false) {
+function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false, weapon = null) {
   state.shots.push({
     id: state.nextShotId++,
     owner,
@@ -535,6 +550,7 @@ function addShot(state, owner, x, y, angle, speed, damage, range, accuse = false
     damage,
     left: range,
     accuse,
+    weapon, // the weapon of a player shot, for the look of its impact; no rule reads it
   });
 }
 
@@ -558,7 +574,7 @@ function moveShots(state) {
         hitServer(state, srv, shot);
         ended = true;
       } else if (isSolidAt(state.room, shot.x, shot.y, state.exitOpen) && !(insideServer && shot.owner === SERVER_ID)) {
-        state.events.push({ type: 'wall', x: shot.x, y: shot.y });
+        state.events.push({ type: 'wall', x: shot.x, y: shot.y, weapon: shot.weapon });
         ended = true;
       } else if (shot.owner === PLAYER_ID || shot.owner.startsWith('a')) {
         const target = state.enemies.find((e) => Math.hypot(e.x - shot.x, e.y - shot.y) <= ENEMY_RADIUS);
@@ -831,10 +847,33 @@ function finish(state, result, reason) {
   state.events.push({ type: result === 'win' ? 'won' : 'lost', reason });
 }
 
+/** HEALTH-PACK: the player touching a pack (within twice the body radius of its centre) takes it and regains health. */
+function collectPacks(state) {
+  if (!state.packs?.length) return;
+  const p = state.player;
+  const reach = TUNING.bodyRadiusTiles * 2;
+  const rest = [];
+  for (const pack of state.packs) {
+    if (p.hp > 0 && Math.hypot(pack.x - p.x, pack.y - p.y) <= reach) {
+      const heal = Math.min(TUNING.healthPackHeal, TUNING.playerMaxHealth - p.hp);
+      p.hp += heal;
+      state.events.push({ type: 'pack-taken', heal, hp: p.hp, x: pack.x, y: pack.y });
+    } else rest.push(pack);
+  }
+  state.packs = rest;
+}
+
 /** Removes the defeated, opens the exit of a cleared room and ends the round on a loss. */
 function settle(state) {
   const p = state.player;
-  for (const e of state.enemies.filter((x) => x.hp <= 0)) state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
+  for (const e of state.enemies.filter((x) => x.hp <= 0)) {
+    state.events.push({ type: 'defeated', target: e.id, enemy: e.type, x: e.x, y: e.y });
+    // HEALTH-PACK: the drop is drawn from the seed, the room and the enemy, so it needs no random state.
+    if (createRng(hashSeed(`${state.seed}:pack:${state.roomNumber}:${e.id}`)).next() * 100 < TUNING.healthPackDropPercent) {
+      state.packs.push({ id: `h${state.roomNumber}-${e.id}`, x: e.x, y: e.y });
+      state.events.push({ type: 'pack-dropped', x: e.x, y: e.y });
+    }
+  }
   state.enemies = state.enemies.filter((e) => e.hp > 0);
 
   if (state.server && state.server.hp <= 0) finish(state, 'win', 'serverDestroyed'); // a win beats a loss in the same step
