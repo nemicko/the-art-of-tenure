@@ -32,6 +32,12 @@ Where the detail is: `design/HANDOFF.md` (Game Design), `development/HANDOFF.md`
 - **NO-UNSTATED-GAMEPLAY** — No role builds gameplay that no intent states. T21 to T23 (terminals, scanner, airlock vote, director, items) stay blocked in rotation 4 unless Management writes their requirements into `tenure.gameplay` or `tenure.online` first. — from: AGENTS.md "Game design rules", 2026-12-03
 - **DECISION-FIRST** — A work package that depends on a row of Record Decision starts only when that row is `decided`. Management decides each row by the `by` it states, writes the decision into the owning intent and links the pull request in the row. — from: Management, 2026-12-03
 - **DAILY-SYNC** — Every role fetches `origin/main`, merges it into its branch and reads this intent before every pull request (AGENTS.md rule 1). Management checks open pull requests at least twice a day. It updates the statuses here and names the merge order of open pull requests in its own pull request. — from: Management, 2026-12-03
+- **HANDOFF-ROWS** — Every dependency of a work package on a package or decision of another role is a row of Record Handoff: who gives, who receives, what is handed over, and the check that says it is ready. A `depends` entry of Record WorkPackage that crosses roles and has no row there is a gap that Management closes at the next DAILY-SYNC. — from: Management, 2026-12-03
+- **ROLE-SWITCH** — At the start of a session, and again before the end of it or before the agent takes another role, every agent runs Process RoleSwitch for its role. The process says what to hand over, what to ask for and what to wait for, using only Record Handoff and Record WorkPackage. An agent never needs to be told these by a human. — from: Management, 2026-12-03
+- **ASK-EARLY** — A receiver whose package has a Handoff row in status `Waiting` asks the giver in its first session, not when its own work is finished: it opens one request issue (template `handoff-request`, labels `handoff` and the giver's role) that names the row id, and sets the row to `Requested` in its pull request. A row is never requested twice. — from: Management, 2026-12-03
+- **GIVE-ON-DONE** — A giver who sets a package to Done sets, in the same pull request, every Handoff row it gives to `Ready`, names the commit, image or command that proves it in the row's `ready_when` outcome, and answers the open request issue with the link to that pull request. — from: Management, 2026-12-03
+- **WAIT-WITHOUT-GUESSING** — While a needed row is not `Ready`, the receiver works on packages that do not depend on it, or on the part of its own package that does not. It builds no stand-in for the missing result and invents no value (NO-UNSTATED-GAMEPLAY). When nothing else is left it sets its package to Blocked with the row id as the reason, and says so in its handoff. — from: Management, 2026-12-03
+- **RECEIVE-CHECKED** — A receiver sets a row to `Received` only after it ran the `ready_when` check itself on `main` or on the named image. A check that does not pass reopens the row to `Requested` with the observed output in the request issue. — from: Management, 2026-12-03
 
 ## Record: WorkPackage
 
@@ -153,9 +159,9 @@ status: enum(Open, InProgress, Done, Blocked) required
 - **Q6** — First Evidence. Run every gate on the candidate that Management names in CloseRotation. Record one `qc-evidence` issue with the template, then a `qc-delivery` issue after the delivery. Create the labels `qc-evidence`, `qc-delivery`, `qc-finding` and one label per role (they are missing today).
   - role: QualityControl
   - gates: all Candidate and Delivery gates
-  - depends: Q2, Q3, E4
+  - depends: Q2, Q3
   - area: "GitHub issues and labels"
-  - done: "`gh label list` shows the labels; one Evidence issue names version, digest and a verdict per gate; its link is the `qc_evidence` of E4"
+  - done: "`gh label list` shows the labels, including `handoff`; one Evidence issue names version, digest and a verdict per gate; its link is the `qc_evidence` of E4. The `qc-delivery` issue follows after E4 and does not block this package (E4 needs the Evidence first, so a dependency of Q6 on E4 would be circular)."
   - status: Open
 - **E1** — Tags in `build.yml`. Keep the immutable `:<version>` tag (12-character SHA, never overwritten). Also move `:latest` to every image pushed from `main`, so that every role can run the newest build. Deploy never uses `latest`: it resolves only `:<version>` to its digest (SAME-BUILD). Add Quality Control's e2e step (Q3) before the push.
   - role: Deployment
@@ -174,7 +180,7 @@ status: enum(Open, InProgress, Done, Blocked) required
   - gates: results-kept, image-contract
   - area: "deploy/smoke-test.sh"
   - done: "smoke test uses `/api/aliases`, `/api/results` and `/api/leaderboard` only; Build image is green"
-  - status: Open
+  - status: Done
 - **E4** — First delivery. Set the repository variables `TENURE_HOST`, `DEPLOY_SSH_TARGET` and `DEPLOY_KNOWN_HOSTS` and the secret `DEPLOY_SSH_KEY`, and get the shared URL answering. Run Deploy release with the version and the Evidence link of Q6. Before the run, check that the Evidence names this version and verdict Passed (CHECKED-ONLY). For M6: put `DATABASE_URL` into the server's `.env` only, never into the image or repository (NO-SECRETS).
   - role: Deployment
   - gates: same-digest, live-version, results-kept
@@ -201,6 +207,139 @@ status: enum(Open, InProgress, Done, Blocked) required
   - area: "this file, README.md"
   - done: "every row here is Done or Blocked with a named reason; the README links this intent"
   - status: Open
+
+## Record: Handoff
+
+### Summary
+
+What one role must hand to another before the receiver's package can be done. Each row is one dependency that crosses roles. `ready_when` is the check the receiver runs itself (RECEIVE-CHECKED). Status moves `Waiting` → `Requested` (receiver asked) → `Ready` (giver delivered) → `Received` (receiver checked). Rows for Management decisions start at `Ready`, because Management has decided them.
+
+### Schema
+
+```schema
+id: string required unique key
+giver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+receiver: enum(Assets "Development · Assets", Online "Development · Online", QualityControl "Quality Control", Deployment, Management) required
+gives: string required
+for_package: string required
+ready_when: string required
+status: enum(Waiting, Requested, Ready, Received) required
+```
+
+### Rows
+
+- **H1** — Decision M1: sight wins over distance for the drone.
+  - giver: Management
+  - receiver: QualityControl
+  - gives: "`tenure.gameplay#Requirements[DRONE-DISTANCE]` (proposed 2026-12-03)"
+  - for_package: Q4
+  - ready_when: "DRONE-DISTANCE says a drone never gives up sight to gain distance"
+  - status: Ready
+- **H2** — Decisions M1 to M3: drone rule, shot speeds, body radii.
+  - giver: Management
+  - receiver: Online
+  - gives: "DRONE-DISTANCE; Tuning rows serverShotSpeedTilesPerSec, serverShotRangeTiles, allyShotSpeedTilesPerSec, slideBotBodyRadiusTiles, serverBodyRadiusTiles"
+  - for_package: O6
+  - ready_when: "the five Tuning rows are in `tenure.gameplay` and `shared/tuning.js`; `test/tuning.test.js` passes"
+  - status: Ready
+- **H3** — Decision M5: a human Controller is shown only at the end.
+  - giver: Management
+  - receiver: Online
+  - gives: "`tenure.online#Requirements[CONTROLLER-HIDDEN]`"
+  - for_package: O4
+  - ready_when: "CONTROLLER-HIDDEN exists in `tenure.online`"
+  - status: Ready
+- **H4** — Decision M6: one image, SQLite by default, PostgreSQL with `DATABASE_URL`.
+  - giver: Management
+  - receiver: Online
+  - gives: "`tenure.online#Requirements[ONLINE-STORE]` and `tenure#Requirements[STORE-LOCAL]` as amended"
+  - for_package: O1
+  - ready_when: "ONLINE-STORE names `/api/health` 503 and the copy script"
+  - status: Ready
+- **H5** — Decision M7: at most 20 KB/s per browser with 10 clients.
+  - giver: Management
+  - receiver: Online
+  - gives: "`tenure.online#Requirements[STATE-BUDGET]`"
+  - for_package: O2
+  - ready_when: "STATE-BUDGET exists in `tenure.online`"
+  - status: Ready
+- **H6** — The retention check of `deploy/smoke-test.sh` without `/api/levels`. Online asks Deployment.
+  - giver: Deployment
+  - receiver: Online
+  - gives: "`deploy/smoke-test.sh` that uses only `/api/aliases`, `/api/results` and `/api/leaderboard`"
+  - for_package: O5
+  - ready_when: "`grep -n \"api/levels\" deploy/smoke-test.sh` finds nothing on `main` and Build image is green"
+  - status: Ready
+- **H7** — The D4 fix in the drone controller. Online asks Quality Control.
+  - giver: QualityControl
+  - receiver: Online
+  - gives: "`shared/enemyAI.js` and a passing D4 test in `test/enemyAI.test.js`"
+  - for_package: O6
+  - ready_when: "`test/enemyAI.test.js` has a D4 test that passes on `main`; `shared/enemyAI.js` blocks sight with the chest"
+  - status: Waiting
+- **H8** — Named tests for the online gates. Quality Control asks Online.
+  - giver: Online
+  - receiver: QualityControl
+  - gives: "tests of `test/lobby.test.js` and `test/net.test.js` whose names contain the gate ids online-round, online-visible-state and online-reconnect"
+  - for_package: Q3
+  - ready_when: "`npm test` lists one test per online gate id"
+  - status: Waiting
+- **H9** — Texture files for the asset gates. Quality Control asks Assets.
+  - giver: Assets
+  - receiver: QualityControl
+  - gives: "`client/assets/manifest.json` with `file` set for every `*-walk`, `*-shoot`, `*-logout` and `cover-1` to `cover-5` key"
+  - for_package: Q3
+  - ready_when: "the check of gate assets-complete passes on `main`"
+  - status: Waiting
+- **H10** — The browser checks as one command for the pipeline. Deployment asks Quality Control.
+  - giver: QualityControl
+  - receiver: Deployment
+  - gives: "`npm run verify:e2e -- <url>` with a JSON report and an exit code"
+  - for_package: E1
+  - ready_when: "the command runs against a locally started image and exits 0 on a good image and 1 on a broken one"
+  - status: Waiting
+- **H11** — The Evidence for the first delivery. Deployment asks Quality Control.
+  - giver: QualityControl
+  - receiver: Deployment
+  - gives: "link of a `qc-evidence` issue that names the candidate version and has verdict Passed"
+  - for_package: E4
+  - ready_when: "the issue exists, names the version of the candidate, and its verdict is Passed"
+  - status: Waiting
+- **H12** — The delivered version. Quality Control asks Deployment, for the `qc-delivery` issue.
+  - giver: Deployment
+  - receiver: QualityControl
+  - gives: "`https://<TENURE_HOST>/version.json` shows the delivered version"
+  - for_package: Q6
+  - ready_when: "`curl https://<TENURE_HOST>/version.json` shows the version named in the Evidence"
+  - status: Waiting
+- **H13** — The `DATABASE_URL` contract. Deployment asks Online.
+  - giver: Online
+  - receiver: Deployment
+  - gives: "the image that reads `DATABASE_URL` and answers `/api/health` with 503 until the database is reached; the copy script"
+  - for_package: E4
+  - ready_when: "O1 is Done: `test/results.test.js` passes against both adapters"
+  - status: Waiting
+
+## Process: RoleSwitch
+
+### Summary
+
+What every agent does at the start of a session and again before it ends or before it takes another role, so that handovers, requests and waiting follow from this intent and not from a person's memory.
+
+### Steps
+
+1. Run `git fetch --all --prune`, merge `origin/main` and read this intent again (DAILY-SYNC). Name your role as in Record WorkPackage.
+2. Ask first. For every row of Record Handoff with your role as `receiver` and status `Waiting`, open one request issue with the template `handoff-request` and set the row to `Requested` in your pull request — [satisfies](aim:tenure.rotation_4#Requirements[ASK-EARLY])
+3. Receive. For every row with your role as `receiver` and status `Ready`, run its `ready_when` yourself. Set the row to `Received` when it passes, or to `Requested` with the observed output when it does not — [satisfies](aim:tenure.rotation_4#Requirements[RECEIVE-CHECKED])
+4. Work on the open packages of your role in the order of Record WorkPackage, skipping those whose `depends` rows are not `Received` (or, for decisions, not `decided`) — [satisfies](aim:tenure.rotation_4#Requirements[WAIT-WITHOUT-GUESSING])
+5. Give. For every package of yours that you set to Done, set every row with your role as `giver` and that `for_package` to `Ready` in the same pull request, and answer its request issue with the link to that pull request — [satisfies](aim:tenure.rotation_4#Requirements[GIVE-ON-DONE])
+6. Wait. For every package of yours that you cannot continue, set `Blocked` and name the row id in the pull request. Do not build a stand-in for the missing result.
+7. Hand over in four lines in the pull request: handed over (row ids set to Ready), asked (row ids set to Requested), waiting for (row ids still not Received), next (the package you start next or the role that takes over).
+8. When you take another role, run this process again from step 1 for that role.
+
+### Ensures
+
+- After the process, no row with your role as `receiver` is still `Waiting`, and no package of yours that is Done leaves a row of your `giver` role below `Ready` — [satisfies](aim:tenure.rotation_4#Requirements[ROLE-SWITCH])
 
 ## Record: GateOwner
 
@@ -559,7 +698,7 @@ How Management closes rotation 4 and hands it over.
 
 ### Steps
 
-1. Choose the candidate: the newest `main` image after every Open work package is Done or Blocked with a reason. Name its version and digest.
+1. Choose the candidate: the newest `main` image after every Open work package is Done or Blocked with a reason, and every row of Record Handoff is `Received` or named as open in the handoff. Name its version and digest.
 2. Quality Control runs `verification/smoke.sh` and the browser checks against that digest, and records the Evidence (Q6).
 3. Deployment delivers that digest with the Evidence link (E4). Quality Control records the delivery check.
 4. Management sets every status here, writes the open rows and Decisions as the handoff for rotation 5, and links this intent in the README.
