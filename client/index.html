@@ -142,11 +142,14 @@
         </div>
         <div class="stage">
           <div id="repair-panel" class="repair" hidden>
+            <canvas id="repair-canvas" class="ui-px" aria-hidden="true"></canvas>
+            <div class="ui-text">
             <strong>Weapon jammed</strong>
             <span id="repair-minigame" class="way"><b>1</b> Minigame <i class="meter"><i id="repair-minigame-fill"></i></i></span>
             <span id="repair-wait" class="way active"><b>2</b> Wait <i class="meter"><i id="repair-wait-fill"></i></i></span>
             <span id="repair-mash" class="way"><b>3</b> Mash (Space) <i class="meter"><i id="repair-mash-fill"></i></i></span>
             <div id="repair-bar" class="repair-bar" hidden><span class="zone"></span><span id="repair-marker" class="marker"></span></div>
+            </div>
           </div>
           <ul id="logout-feed" class="logout-feed" aria-live="polite"></ul>
           <div id="online-panel" class="onlinepanel" hidden></div>
@@ -177,6 +180,8 @@
           </div>
         </div>
         <footer class="legend">
+          <canvas id="legend-canvas" class="ui-px" aria-hidden="true"></canvas>
+          <span class="ui-text">
           <span class="key">WASD / Arrows</span> Move
           <span class="key">Mouse</span> Aim
           <span class="key">Left click</span> Fire
@@ -185,6 +190,7 @@
           <span id="key-shift" class="key shift-key">Hold Shift</span> <span id="key-shift-label" class="shift-key">Accuse</span>
           <span class="key">Space</span> Repair (1 · 2 · 3 chooses)
           <span class="key">R</span> Restart
+          </span>
           <span id="round-status" class="status"></span>
         </footer>
       </section>

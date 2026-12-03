@@ -251,3 +251,10 @@ canvas[hidden] { display: none; }
 #round-screen canvas.roulette { width: 260px; height: 300px; }
 .roulette { position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; image-rendering: pixelated; }
 .logout-feed { position: absolute; z-index: 3; left: 12px; bottom: 44px; margin: 0; padding: 0; list-style: none; color: #e0a64a; font-size: 0.85rem; pointer-events: none; }
+
+/* Repair panel, legend and cursor drawn as pixel canvases (client/src/ui/controls.js, issue #40) */
+.ui-px { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+.ui-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+#repair-panel.repair { top: auto; right: auto; bottom: 60px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: transparent; display: block; }
+#repair-panel.repair[hidden] { display: none; }
+#round-screen footer.legend { flex-wrap: nowrap; padding: 0.4rem 1.2rem; }
